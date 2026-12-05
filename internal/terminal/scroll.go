@@ -91,6 +91,9 @@ func (model *richRootModel) tooSmall() bool {
 func (model *richRootModel) scrollHelp() string {
 	if model.form != nil {
 		if form, ok := model.form.(*richHuhForm); ok {
+			if form.selectionList != nil {
+				return form.help()
+			}
 			return form.help() + " · alt+↑/↓ scroll · esc cancel"
 		}
 		return "enter submit · alt+↑/↓ scroll · esc cancel"

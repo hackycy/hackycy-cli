@@ -44,6 +44,7 @@ func newRichForm(handler *InteractionHandler, request InteractionRequest, id uin
 type richHuhForm struct {
 	form           *huh.Form
 	selectionOrder *multiSelectionOrder
+	selectionList  *selectionList
 	request        InteractionRequest
 	width          int
 	color          bool
@@ -126,6 +127,15 @@ func (form *richHuhForm) focusLine() int {
 }
 
 func (form *richHuhForm) help() string {
+	if list := form.selectionList; list != nil {
+		if list.selected >= 0 {
+			return "esc stop"
+		}
+		if form.handlesEscape() {
+			return "type filter · enter apply · esc stop"
+		}
+		return "↑/↓ select · / filter · enter open · esc stop"
+	}
 	if form.handlesEscape() {
 		return "type filter · enter apply"
 	}

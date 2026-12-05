@@ -4,20 +4,27 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 
 	"github.com/hackycy/hackycy-cli/internal/logging"
 	"github.com/hackycy/hackycy-cli/internal/terminal"
 )
 
-const (
-	selectStep   = "select-packages"
-	continueStep = "continue-opening"
-)
+type packageOpening struct {
+	opened bool
+	err    error
+}
 
-var packageChecklist = terminal.WorkChecklistLabels{
-	Active: "Opening", Completed: "Opened", Skipped: "Not selected", Confirm: "Open next", Decline: "Stop",
+func (opening packageOpening) status() string {
+	switch {
+	case opening.opened && opening.err != nil:
+		return "Opened · Last attempt failed"
+	case opening.opened:
+		return "Opened"
+	case opening.err != nil:
+		return "Failed"
+	default:
+		return "Pending"
+	}
 }
 
 func openInteractively(options *Options, names []string) (runErr error) {
@@ -25,178 +32,130 @@ func openInteractively(options *Options, names []string) (runErr error) {
 	defer cancel()
 	interactiveOptions := *options
 	interactiveOptions.Context = ctx
+
+	const step = "open-settings"
 	run, err := options.Terminal.OpenConsole(ctx, terminal.ConsoleDescriptor{
-		Command: "ycy npm open package-settings",
-		FormCatalog: []terminal.ConsoleFormStep{
-			{ID: selectStep, Name: "Select packages"},
-			{ID: continueStep, Name: "Open settings"},
-		},
+		Command:     "ycy npm open package-settings",
+		FormCatalog: []terminal.ConsoleFormStep{{ID: step, Name: "Open package settings"}},
 	})
 	if err != nil {
 		return err
 	}
-
-	rows := make([]terminal.OperationPhase, len(names))
-	for index, name := range names {
-		rows[index] = terminal.OperationPhase{ID: name, Name: name, State: terminal.PhasePending}
+	choice := terminal.SelectionList{Message: "Select an npm package", ConsoleStepID: step, BusyLabel: "Opening"}
+	for _, name := range names {
+		choice.Options = append(choice.Options, terminal.InteractionOption{Label: name, Value: name})
 	}
-	var failures []terminal.PresentationBlock
+
+	results := make(map[string]packageOpening, len(names))
 	stopped := false
 	defer func() {
-		outcome := terminal.Succeeded
-		if len(failures) > 0 {
-			runErr = errors.Join(runErr, fmt.Errorf("failed to open %d npm package settings page(s)", len(failures)))
+		summary, result, failures := packageResults(names, results)
+		if len(failures.Blocks) > 0 {
+			runErr = errors.Join(runErr, fmt.Errorf("failed to open %d npm package settings page(s)", len(failures.Blocks)))
 		}
+		outcome := terminal.Succeeded
 		switch {
-		case ctx.Err() != nil:
+		case options.Context.Err() != nil || errors.Is(runErr, context.Canceled):
 			outcome = terminal.Cancelled
-			// The Work session can also cancel an in-flight opener on Esc.
-			if parentErr := options.Context.Err(); parentErr != nil && !errors.Is(runErr, parentErr) {
-				runErr = errors.Join(runErr, parentErr)
-			}
 		case runErr != nil:
 			outcome = terminal.Failed
 		case stopped:
 			outcome = terminal.Cancelled
 		}
-		summary, result := packageResults(rows)
 		runErr = errors.Join(runErr, run.Finish(terminal.FinishRequest{Outcome: outcome, Summary: summary}, &result), run.Close())
-		if len(failures) > 0 {
-			runErr = errors.Join(runErr, terminal.WritePlain(options.Terminal.DiagnosticWriter(), terminal.PresentationDocument{Blocks: failures}))
+		if len(failures.Blocks) > 0 {
+			runErr = errors.Join(runErr, terminal.WritePlain(options.Terminal.DiagnosticWriter(), failures))
 		}
 	}()
 
-	answer, err := run.Ask(packageSelection(names))
-	if errors.Is(err, terminal.ErrInteractionCancelled) {
+	selections := make(chan string, 1)
+	descriptions := make(chan string, 1)
+	pickerDone := make(chan error, 1)
+	go func() {
+		pickerDone <- terminal.SelectRepeatedly(run, choice, selections, descriptions)
+	}()
+
+	type attemptResult struct {
+		name string
+		err  error
+	}
+	completed := make(chan attemptResult, 1)
+	save := func(attempt attemptResult) string {
+		opening := results[attempt.name]
+		if attempt.err == nil {
+			opening.opened = true
+		}
+		opening.err = attempt.err
+		results[attempt.name] = opening
+		return opening.status()
+	}
+
+	var pickerErr error
+	opening := false
+selecting:
+	for {
+		select {
+		case pickerErr = <-pickerDone:
+			break selecting
+		case name := <-selections:
+			select {
+			case pickerErr = <-pickerDone:
+				break selecting
+			default:
+			}
+			// The selector keeps further selections disabled until it receives
+			// the corresponding description.
+			opening = true
+			go func() {
+				completed <- attemptResult{name: name, err: openPackage(&interactiveOptions, name)}
+			}()
+		case attempt := <-completed:
+			opening = false
+			if attempt.err == nil || !errors.Is(attempt.err, ctx.Err()) {
+				descriptions <- save(attempt)
+			}
+		}
+	}
+	cancel()
+	if opening {
+		// Wait for the launcher to release its resources. An attempt that
+		// succeeded before cancellation still belongs in the final result.
+		attempt := <-completed
+		if !errors.Is(attempt.err, ctx.Err()) {
+			save(attempt)
+		}
+	}
+	if pickerErr == terminal.ErrInteractionCancelled {
 		stopped = true
 		return nil
 	}
-	if err != nil {
-		return err
-	}
-	selected := make(map[string]bool, len(answer.Values))
-	for _, name := range answer.Values {
-		selected[name] = true
-	}
-	phases := make([]terminal.PhaseDefinition, len(rows))
-	for index := range rows {
-		row := &rows[index]
-		phases[index] = terminal.PhaseDefinition{ID: row.ID, Name: row.Name, Skipped: !selected[row.ID]}
-		if !selected[row.ID] {
-			row.State = terminal.PhaseSkipped
-		}
-	}
-	if len(selected) == 0 {
-		return nil
-	}
-	work, err := terminal.StartWork(run, terminal.WorkCatalog{
-		ID: "open-settings", Label: "npm package settings", Phases: phases, RequestCancel: cancel, Checklist: &packageChecklist,
-	})
-	if err != nil {
-		return err
-	}
-
-	for index := range rows {
-		row := &rows[index]
-		if row.State == terminal.PhaseSkipped {
-			continue
-		}
-		answer, err := run.Ask(terminal.InteractionRequest{
-			Kind: terminal.InteractionConfirm, Message: "Open settings for " + row.Name + "?",
-			PlainPrompt: "Open settings for " + row.Name + "? [Enter to open, n to stop]: ",
-			HasDefault:  true, Default: terminal.InteractionAnswer{Confirmed: true},
-			ConsoleStepID: continueStep, TranscriptLabel: "Open next package",
-		})
-		if errors.Is(err, terminal.ErrInteractionCancelled) || (err == nil && !answer.Confirmed) {
-			stopped = true
-			return nil
-		}
-		if ctx.Err() != nil && (err == nil || errors.Is(err, ctx.Err())) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if err := work.Update(terminal.OperationPhase{ID: row.ID, State: terminal.PhaseActive}); err != nil {
-			return err
-		}
-		openErr := openPackage(&interactiveOptions, row.Name)
-		switch {
-		case openErr == nil:
-			row.State = terminal.PhaseCompleted
-		case ctx.Err() != nil:
-			// An interrupted launch was not confirmed by the system.
-			return nil
-		default:
-			row.State = terminal.PhaseFailed
-			failures = append(failures, terminal.PresentationBlock{Text: logging.RedactDiagnostic(openErr.Error())})
-		}
-		if ctx.Err() != nil {
-			return nil
-		}
-		if err := work.Update(terminal.OperationPhase{ID: row.ID, State: row.State}); err != nil {
-			return err
-		}
-	}
-	return nil
+	return pickerErr
 }
 
-func packageSelection(names []string) terminal.InteractionRequest {
-	choices := make([]terminal.InteractionOption, len(names))
-	for index, name := range names {
-		choices[index] = terminal.InteractionOption{Label: name, Value: name}
-	}
-	return terminal.InteractionRequest{
-		Kind: terminal.InteractionMultiSelect, Message: "Select npm packages",
-		Description: fmt.Sprintf("%d found · All selected by default", len(names)),
-		Options:     choices, HasDefault: true, Default: terminal.InteractionAnswer{Values: names},
-		ConsoleStepID: selectStep, TranscriptLabel: "Select packages",
-		PlainPrompt:  "Packages to open [Enter for all, comma-separated numbers, none, q to cancel]: ",
-		CancelValues: []string{"q"},
-		ParsePlain:   func(line string) (terminal.InteractionAnswer, error) { return parsePackageSelection(line, names) },
-	}
-}
-
-func parsePackageSelection(line string, names []string) (terminal.InteractionAnswer, error) {
-	if strings.EqualFold(line, "none") {
-		return terminal.InteractionAnswer{}, nil
-	}
-	var answer terminal.InteractionAnswer
-	for item := range strings.SplitSeq(line, ",") {
-		number, err := strconv.Atoi(strings.TrimSpace(item))
-		if err != nil || number < 1 || number > len(names) {
-			return terminal.InteractionAnswer{}, fmt.Errorf("enter package numbers between 1 and %d, or none", len(names))
-		}
-		answer.Values = append(answer.Values, names[number-1])
-	}
-	return answer, nil
-}
-
-func packageResults(rows []terminal.OperationPhase) (terminal.PresentationDocument, terminal.PresentationDocument) {
-	var opened, pending, failed, skipped int
-	result := terminal.PresentationDocument{Blocks: make([]terminal.PresentationBlock, 1, len(rows)+1)}
-	for _, row := range rows {
-		var status string
-		var role terminal.VisualRole
-		switch row.State {
-		case terminal.PhaseCompleted:
-			status, role = "Opened", terminal.VisualRoleSuccess
+func packageResults(names []string, results map[string]packageOpening) (terminal.PresentationDocument, terminal.PresentationDocument, terminal.PresentationDocument) {
+	var opened, pending, failed int
+	result := terminal.PresentationDocument{Blocks: make([]terminal.PresentationBlock, 1, len(names)+1)}
+	var failures terminal.PresentationDocument
+	for _, name := range names {
+		opening := results[name]
+		role := terminal.VisualRoleMuted
+		if opening.opened {
 			opened++
-		case terminal.PhaseFailed:
-			status, role = "Failed", terminal.VisualRoleError
+			role = terminal.VisualRoleSuccess
+		}
+		if opening.err != nil {
 			failed++
-		case terminal.PhaseSkipped:
-			status, role = "Not selected", terminal.VisualRoleMuted
-			skipped++
-		default:
-			status, role = "Pending", terminal.VisualRoleMuted
+			role = terminal.VisualRoleError
+			failures.Blocks = append(failures.Blocks, terminal.PresentationBlock{Text: logging.RedactDiagnostic(opening.err.Error())})
+		}
+		if !opening.opened && opening.err == nil {
 			pending++
 		}
-		result.Blocks = append(result.Blocks, terminal.PresentationBlock{Role: role, Text: fmt.Sprintf("  %-12s  %s", status, row.Name)})
+		result.Blocks = append(result.Blocks, terminal.PresentationBlock{Role: role, Text: fmt.Sprintf("  %-12s  %s", opening.status(), name)})
 	}
 	result.Blocks[0] = terminal.PresentationBlock{
 		Role: terminal.VisualRoleTitle,
-		Text: fmt.Sprintf("Opened %d · Pending %d · Failed %d · Not selected %d", opened, pending, failed, skipped),
+		Text: fmt.Sprintf("Opened %d · Pending %d · Failed %d", opened, pending, failed),
 	}
-	return terminal.PresentationDocument{Blocks: result.Blocks[:1]}, result
+	return terminal.PresentationDocument{Blocks: result.Blocks[:1]}, result, failures
 }

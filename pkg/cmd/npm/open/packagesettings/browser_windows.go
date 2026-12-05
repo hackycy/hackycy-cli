@@ -11,6 +11,18 @@ import (
 )
 
 func openURL(ctx context.Context, address string) error {
+	result := make(chan error, 1)
+	go func() { result <- openWindowsURL(ctx, address) }()
+	select {
+	case err := <-result:
+		return err
+	case <-ctx.Done():
+		// ShellExecute cannot be interrupted after handing the request to Windows.
+		return ctx.Err()
+	}
+}
+
+func openWindowsURL(ctx context.Context, address string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -25,5 +37,8 @@ func openURL(ctx context.Context, address string) error {
 		return fmt.Errorf("initialize Windows shell: %w", err)
 	}
 	defer windows.CoUninitialize()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	return windows.ShellExecute(0, nil, target, nil, nil, windows.SW_SHOWNORMAL)
 }

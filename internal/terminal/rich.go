@@ -564,6 +564,13 @@ func (model *richRootModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		model.configureForm()
 		close(value.ack)
 		return model, model.form.Init()
+	case richSelectionCompletedMsg:
+		if form, ok := model.form.(*richHuhForm); ok && model.formID == value.id && form.selectionList != nil {
+			form.completeSelection(value.description)
+			model.scroll.reveal = true
+		}
+		close(value.ack)
+		return model, nil
 	case richFormSubmittedMsg:
 		if value.id == model.formID && model.form != nil {
 			model.finishFormRow(value.id, PhaseCompleted, "answer captured")
@@ -724,6 +731,11 @@ func (model *richRootModel) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if model.tooSmall() && value.String() != "esc" && value.String() != "ctrl+c" {
 			return model, nil
+		}
+		if form, ok := model.form.(*richHuhForm); ok && form.selectionList != nil {
+			if handled, command := model.updateSelectionList(form, value); handled {
+				return model, command
+			}
 		}
 		if model.checklistConfirm() {
 			switch value.String() {

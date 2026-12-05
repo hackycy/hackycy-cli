@@ -49,22 +49,24 @@ func TestPackageSettingsOpeningSequence(t *testing.T) {
 		"https://www.npmjs.com/package/gamma/access",
 	}
 	for _, test := range []struct {
-		name, input string
-		batch, fail bool
-		wantOpen    []int
-		wantResult  []string
-		wantError   string
+		name, input    string
+		batch          bool
+		failAttempts   []int
+		wantOpen       []int
+		wantResult     []string
+		wantDiagnostic string
+		wantError      string
 	}{
-		{name: "confirm requires a second enter", input: "\n", wantResult: []string{"Pending 3"}},
-		{name: "continue by default", input: "\n\n\n\n", wantOpen: []int{0, 1, 2}, wantResult: []string{"Opened 3"}},
-		{name: "subset in catalog order", input: "3,1,3\n\n\n", wantOpen: []int{0, 2}, wantResult: []string{"Opened 2", "Not selected 1", "Not selected  beta"}},
-		{name: "stop after one", input: "\n\nn\n", wantOpen: []int{0}, wantResult: []string{"Opened 1", "Pending 2"}},
-		{name: "cancel selection", input: "q\n", wantResult: []string{"Pending 3"}},
-		{name: "empty selection", input: "none\n\n", wantResult: []string{"Not selected 3"}},
-		{name: "invalid input reprompts", input: "4\n2\n\n", wantOpen: []int{1}, wantResult: []string{"Opened 1", "Not selected 2"}},
-		{name: "failure still permits next", input: "\n\n\n\n", fail: true, wantOpen: []int{0, 1, 2}, wantResult: []string{"Opened 2", "Failed 1"}, wantError: "failed to open 1"},
+		{name: "open in chosen order and repeat", input: "3\n1\n3\nq\n", wantOpen: []int{2, 0, 2}, wantResult: []string{"Opened 2 · Pending 1 · Failed 0"}, wantDiagnostic: "gamma - Opened"},
+		{name: "keep choosing after all opened", input: "3\n2\n1\n2\nq\n", wantOpen: []int{2, 1, 0, 1}, wantResult: []string{"Opened 3 · Pending 0 · Failed 0"}},
+		{name: "stop before opening", input: "q\n", wantResult: []string{"Pending 3"}},
+		{name: "invalid input reprompts", input: "\n4\n3,1\n2\nq\n", wantOpen: []int{1}, wantResult: []string{"Opened 1 · Pending 2"}, wantDiagnostic: "enter a number between 1 and 3"},
+		{name: "failure still permits next", input: "2\n1\nq\n", failAttempts: []int{1}, wantOpen: []int{1, 0}, wantResult: []string{"Opened 1 · Pending 1 · Failed 1"}, wantError: "failed to open 1"},
+		{name: "retry clears failure", input: "2\n2\nq\n", failAttempts: []int{1}, wantOpen: []int{1, 1}, wantResult: []string{"Opened 1 · Pending 2 · Failed 0"}, wantDiagnostic: "beta - Failed"},
+		{name: "failure preserves previous success", input: "2\n2\nq\n", failAttempts: []int{2}, wantOpen: []int{1, 1}, wantResult: []string{"Opened 1 · Pending 2 · Failed 1", "Opened · Last attempt failed  beta"}, wantError: "failed to open 1"},
+		{name: "repeated failures count once", input: "2\n2\nq\n", failAttempts: []int{1, 2}, wantOpen: []int{1, 1}, wantResult: []string{"Failed 1"}, wantError: "failed to open 1"},
 		{name: "batch", batch: true, wantOpen: []int{0, 1, 2}},
-		{name: "batch failures", batch: true, fail: true, wantOpen: []int{0, 1, 2}, wantError: "failed to open 1"},
+		{name: "batch failures", batch: true, failAttempts: []int{2}, wantOpen: []int{0, 1, 2}, wantError: "failed to open 1"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var out, diagnostics bytes.Buffer
@@ -85,7 +87,7 @@ func TestPackageSettingsOpeningSequence(t *testing.T) {
 					t.Fatalf("stdout at open = %q, want %q", got, want)
 				}
 				requests = append(requests, address)
-				if test.fail && address == addresses[1] {
+				if slices.Contains(test.failAttempts, len(requests)) {
 					return errors.New("launcher failed")
 				}
 				return nil
@@ -109,8 +111,11 @@ func TestPackageSettingsOpeningSequence(t *testing.T) {
 					t.Errorf("result missing %q: %s", status, out.String())
 				}
 			}
-			if test.fail && !strings.Contains(diagnostics.String(), addresses[1]) {
-				t.Errorf("failure reason missing from stderr: %s", diagnostics.String())
+			if test.wantDiagnostic != "" && !strings.Contains(diagnostics.String(), test.wantDiagnostic) {
+				t.Errorf("stderr missing %q: %s", test.wantDiagnostic, diagnostics.String())
+			}
+			if count := strings.Count(diagnostics.String(), "launcher failed"); (test.wantError != "" && count != 1) || (test.wantError == "" && count != 0) {
+				t.Errorf("stderr reported %d unresolved failures: %s", count, diagnostics.String())
 			}
 		})
 	}
@@ -124,8 +129,8 @@ func TestPackageSettingsSingleEmptyAndInvalid(t *testing.T) {
 		error   bool
 		opens   int
 	}{
-		{name: "single", content: `{"name":"example"}`, input: "\n\n", opens: 1},
-		{name: "single confirmation only", content: `{"name":"example"}`, input: "\n"},
+		{name: "single", content: `{"name":"example"}`, input: "1\nq\n", opens: 1},
+		{name: "single cancellation", content: `{"name":"example"}`, input: "q\n"},
 		{name: "empty", content: `{"name":"example","private":true}`},
 		{name: "invalid", content: `{`, error: true},
 	} {
@@ -202,7 +207,7 @@ func TestPackageSettingsKeepsPendingRowsWhenLaunchIsInterrupted(t *testing.T) {
 	writeFixture(t, root, "package.json", `{"name":"first","workspaces":["second"]}`)
 	writeFixture(t, root, "second/package.json", `{"name":"second"}`)
 	var out, diagnostics bytes.Buffer
-	options := testOptions(t, root, terminal.PlainInteractive, "\n\n\n", &out, &diagnostics)
+	options := testOptions(t, root, terminal.PlainInteractive, "1\n", &out, &diagnostics)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	options.Context = ctx

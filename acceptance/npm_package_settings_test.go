@@ -44,17 +44,20 @@ func TestStandaloneNPMPackageSettings(t *testing.T) {
 		writeStandaloneZIPFile(t, bin, launcher, `#!/bin/sh
 if [ "$1" = 'open' ]; then shift; fi
 printf '%s\n' "$1" >> "$YCY_NPM_TEST_LOG"
-case "$1" in */example-beta/access) if [ "$YCY_NPM_TEST_FAIL" = 1 ]; then exit 4; fi;; esac
-if [ "$YCY_NPM_TEST_FAIL" = slow ]; then /bin/sleep 0.6; fi
+if [ "$YCY_NPM_TEST_FAIL" = slow ]; then exec /bin/sleep 30; fi
+case "$YCY_NPM_TEST_FAIL" in delay|delay-fail) /bin/sleep 0.2;; esac
+case "$1:$YCY_NPM_TEST_FAIL" in */example-beta/access:1|*/example-beta/access:delay-fail) exit 4;; esac
 `)
 		if err := os.Chmod(filepath.Join(bin, launcher), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	addresses := "https://www.npmjs.com/package/@example/a/access\n" +
-		"https://www.npmjs.com/package/example-beta/access\n" +
-		"https://www.npmjs.com/package/example-gamma/access\n"
-	const list = "Found 3 npm packages:\n  @example/a\n  example-beta\n  example-gamma\n"
+	const (
+		first = "https://www.npmjs.com/package/@example/a/access\n"
+		beta  = "https://www.npmjs.com/package/example-beta/access\n"
+		gamma = "https://www.npmjs.com/package/example-gamma/access\n"
+		list  = "Found 3 npm packages:\n  @example/a\n  example-beta\n  example-gamma\n"
+	)
 	newCommand := func(ctx context.Context, log, term, fail string, args ...string) *exec.Cmd {
 		command := exec.CommandContext(ctx, binary, append([]string{"npm", "open", "package-settings"}, args...)...)
 		command.Dir = invocationDirectory
@@ -91,98 +94,102 @@ if [ "$YCY_NPM_TEST_FAIL" = slow ]; then /bin/sleep 0.6; fi
 			!strings.Contains(diagnostics.String(), "failed to open 1") {
 			t.Fatalf("batch diagnostics = %q", diagnostics.String())
 		}
-		assertNPMOpenLog(t, log, addresses)
+		assertNPMOpenLog(t, log, first+beta+gamma)
 	})
 	for _, test := range []struct {
 		name, term, fail string
-		selectKeys       string
-		steps            []string
-		interrupt        bool
+		steps            []npmInputStep
 		wantLog          string
-		wantResult       []string
+		wantSummary      string
 		wantCode         int
 	}{
-		{name: "plain stop", term: "dumb", selectKeys: "\r", steps: []string{"n\r"}, wantResult: []string{"Pending 3"}},
-		{name: "plain interrupt", term: "dumb", selectKeys: "\r", interrupt: true, wantResult: []string{"Pending 3"}, wantCode: 1},
-		{name: "rich cancel selection", term: "xterm-256color", selectKeys: "\x1b", wantResult: []string{"Pending 3"}},
-		{name: "rich select subset", term: "xterm-256color", selectKeys: "\x1b[B \r", steps: []string{"\r", "\r"}, wantLog: "https://www.npmjs.com/package/@example/a/access\nhttps://www.npmjs.com/package/example-gamma/access\n", wantResult: []string{"Opened 2", "Not selected 1", "Not selected  example-beta"}},
-		{name: "rich stop after first", term: "xterm-256color", fail: "slow", selectKeys: "\r", steps: []string{"\r", "\x1b"}, wantLog: "https://www.npmjs.com/package/@example/a/access\n", wantResult: []string{"Opened 1", "Pending 2"}},
-		{name: "rich continue after failure", term: "xterm-256color", fail: "1", selectKeys: "\r", steps: []string{"\r", "\r", "\r"}, wantLog: addresses, wantResult: []string{"Opened 2", "Failed 1"}, wantCode: 1},
+		{name: "plain stops on q and Enter", term: "dumb",
+			steps: []npmInputStep{{keys: "q\r"}}, wantSummary: "Opened 0 · Pending 3 · Failed 0"},
+		{name: "rich stops on Esc alone", term: "xterm-256color",
+			steps: []npmInputStep{{keys: "\x1b"}}, wantSummary: "Opened 0 · Pending 3 · Failed 0"},
+		{name: "rich stops on Esc while filtering", term: "xterm-256color",
+			steps: []npmInputStep{{keys: "/", waitFor: "type filter"}, {keys: "\x1b"}}, wantSummary: "Opened 0 · Pending 3 · Failed 0"},
+		{name: "plain selects by number and reopens", term: "dumb",
+			steps: []npmInputStep{
+				{keys: "x3\r", waitFor: "enter a number between 1 and 3"},
+				{keys: "3\r", waitFor: "3) example-gamma - Opened"},
+				{keys: "1\r", waitFor: "1) @example/a - Opened"},
+				{keys: "3\r", waitFor: "3) example-gamma - Opened"},
+				{keys: "q\r"},
+			}, wantLog: gamma + first + gamma, wantSummary: "Opened 2 · Pending 1 · Failed 0"},
+		{name: "rich selects in chosen order and keeps focus", term: "xterm-256color", fail: "delay",
+			steps: []npmInputStep{
+				{keys: "\x1b[B\x1b[B\r", waitFor: "enter open · esc stop"},
+				{keys: "\r", waitFor: "enter open · esc stop"},
+				{keys: "\x1b[A\r", waitFor: "enter open · esc stop"},
+				{keys: "\x1b[A\r", waitFor: "enter open · esc stop"},
+				{keys: "\r", waitFor: "enter open · esc stop"},
+				{keys: "\x1b"},
+			}, wantLog: gamma + gamma + beta + first + first, wantSummary: "Opened 3 · Pending 0 · Failed 0"},
+		{name: "rich continues after failure", term: "xterm-256color", fail: "delay-fail",
+			steps: []npmInputStep{
+				{keys: "\x1b[B\r", waitFor: "enter open · esc stop"},
+				{keys: "\x1b[B\r", waitFor: "enter open · esc stop"},
+				{keys: "\x1b"},
+			}, wantLog: beta + gamma, wantSummary: "Opened 1 · Pending 1 · Failed 1", wantCode: 1},
+		{name: "rich cancels a slow launch", term: "xterm-256color", fail: "slow",
+			steps:   []npmInputStep{{keys: "\x1b[B\r", waitFor: "- Opening"}, {keys: "\r\r\x1b"}},
+			wantLog: beta, wantSummary: "Opened 0 · Pending 3 · Failed 0"},
+		{name: "plain interrupt", term: "dumb", steps: []npmInputStep{{interrupt: true}},
+			wantSummary: "Opened 0 · Pending 3 · Failed 0", wantCode: 1},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 			defer cancel()
 			log := filepath.Join(t.TempDir(), "open.log")
 			command := newCommand(ctx, log, test.term, test.fail)
-			var stdout bytes.Buffer
-			command.Stdout = &stdout
-			process, err := terminaltest.StartPTYWithSize(command, 100, 22)
-			if err != nil {
-				if errors.Is(err, terminaltest.ErrPTYUnsupported) {
-					t.Skip(err)
-				}
-				t.Fatal(err)
-			}
-			var screen npmPTYBuffer
-			readDone := make(chan struct{})
-			go func() {
-				_, _ = io.Copy(&screen, process.Terminal())
-				close(readDone)
-			}()
-			defer func() { _ = process.Close(); <-readDone }()
+			process, screen, stdout := startNPMPTY(t, command, 100, 22)
 			rich := test.term != "dumb"
-			waitForNPMPrompt(t, ctx, process, &screen, "All selected by default", rich)
+			prompt := "Enter a number to open or q to quit"
+			if rich {
+				prompt = "enter open · esc stop"
+			}
+			waitForNPMPrompt(t, ctx, process, screen, prompt, rich)
 			assertNPMOpenLog(t, log, "")
-			if _, err := io.WriteString(process.Terminal(), test.selectKeys); err != nil {
-				t.Fatal(err)
-			}
-			if test.interrupt {
-				waitForNPMPrompt(t, ctx, process, &screen, "Enter to open", false)
-				assertNPMOpenLog(t, log, "")
-				if err := command.Process.Signal(os.Interrupt); err != nil {
-					t.Fatal(err)
-				}
-			}
-			for index, keys := range test.steps {
-				want := "Enter to open"
-				if rich {
-					want = "Enter [Open next]"
-					if index == 1 {
-						want = "Opened 1 · Pending"
-					} else if index == 2 {
-						want = "Failed 1"
-					}
-				}
-				waitForNPMPrompt(t, ctx, process, &screen, want, false)
-				assertNPMOpenLog(t, log, strings.Join(strings.SplitAfter(test.wantLog, "\n")[:index], ""))
-				if _, err := io.WriteString(process.Terminal(), keys); err != nil {
-					t.Fatal(err)
-				}
-				if test.fail == "slow" && index == 0 {
-					waitForNPMPrompt(t, ctx, process, &screen, "Opening 1", false)
-					if _, err := io.WriteString(process.Terminal(), "\r"); err != nil {
+			for _, step := range test.steps {
+				offset := len(screen.String())
+				if step.interrupt {
+					if err := command.Process.Signal(os.Interrupt); err != nil {
 						t.Fatal(err)
 					}
+				} else {
+					sendNPMInput(t, process, step.keys)
+				}
+				if step.waitFor != "" {
+					waitForNPMOutputAfter(t, ctx, process, screen, step.waitFor, offset)
+				}
+				if test.fail == "slow" && step.waitFor != "" {
+					waitForNPMOpenCount(t, ctx, log, 1)
 				}
 			}
-			err = process.Wait()
+			err := process.Wait()
 			if ctx.Err() != nil || exitCode(err) != test.wantCode {
 				t.Fatalf("interactive exit = %v, context %v, stdout %q, terminal %q", err, ctx.Err(), stdout.String(), screen.String())
 			}
-			for _, status := range test.wantResult {
-				if !strings.Contains(stdout.String(), status) {
-					t.Errorf("stdout is missing %q: %q", status, stdout.String())
-				}
+			lines := strings.Split(strings.TrimSuffix(stdout.String(), "\n"), "\n")
+			if len(lines) != 4 || lines[0] != test.wantSummary || terminaltest.ContainsTerminalControl(stdout.Bytes()) {
+				t.Errorf("stdout = %q; want the summary %q and 3 package rows", stdout.String(), test.wantSummary)
 			}
 			assertNPMOpenLog(t, log, test.wantLog)
+			if test.fail == "delay" && !strings.Contains(screen.String(), "Opened") {
+				t.Errorf("terminal did not mark an opened package: %q", screen.String())
+			}
+			if test.fail == "delay-fail" && !strings.Contains(screen.String(), "Failed") {
+				t.Errorf("terminal did not mark a failed package: %q", screen.String())
+			}
 			if rich {
-				waitForNPMPrompt(t, ctx, process, &screen, "\x1b[?1049l", false)
-				waitForNPMPrompt(t, ctx, process, &screen, "\x1b[?1002l", false)
+				waitForNPMPrompt(t, ctx, process, screen, "\x1b[?1049l", false)
+				waitForNPMPrompt(t, ctx, process, screen, "\x1b[?1002l", false)
 			}
 		})
 	}
-	t.Run("rich long checklist scrolls and keeps every result", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	t.Run("rich long list scrolls to and opens its last package", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
 		workspace := t.TempDir()
 		writeStandaloneZIPFile(t, workspace, "package.json", `{"private":true,"workspaces":["packages/*"]}`)
@@ -194,52 +201,80 @@ if [ "$YCY_NPM_TEST_FAIL" = slow ]; then /bin/sleep 0.6; fi
 			writeStandaloneZIPFile(t, workspace, filepath.Join("packages", name, "package.json"), fmt.Sprintf(`{"name":%q}`, name))
 		}
 		log := filepath.Join(t.TempDir(), "open.log")
-		command := newCommand(ctx, log, "xterm-256color", "")
+		command := newCommand(ctx, log, "xterm-256color", "delay")
 		command.Dir = workspace
-		var stdout bytes.Buffer
-		command.Stdout = &stdout
-		process, err := terminaltest.StartPTYWithSize(command, 60, 13)
-		if err != nil {
-			if errors.Is(err, terminaltest.ErrPTYUnsupported) {
-				t.Skip(err)
-			}
-			t.Fatal(err)
-		}
-		var screen npmPTYBuffer
-		readDone := make(chan struct{})
-		go func() {
-			_, _ = io.Copy(&screen, process.Terminal())
-			close(readDone)
-		}()
-		defer func() { _ = process.Close(); <-readDone }()
-		send := func(keys string) {
-			t.Helper()
-			if _, err := io.WriteString(process.Terminal(), keys); err != nil {
-				t.Fatal(err)
-			}
-		}
-		waitForNPMPrompt(t, ctx, process, &screen, "scroll-package-00", true)
-		send("\r")
-		waitForNPMPrompt(t, ctx, process, &screen, "Enter [Open next]", false)
+		process, screen, stdout := startNPMPTY(t, command, 60, 13)
+		waitForNPMPrompt(t, ctx, process, screen, "scroll-package-00", true)
 		if strings.Contains(screen.String(), "workspace-last-package") {
 			t.Fatal("last row was shown before scrolling")
 		}
-		send("\x1b[F") // End scrolls to the final row without changing the next package.
-		waitForNPMPrompt(t, ctx, process, &screen, "workspace-last-package", false)
+		sendNPMInput(t, process, "\x1b[F")
+		waitForNPMPrompt(t, ctx, process, screen, "workspace-last-package", false)
 		assertNPMOpenLog(t, log, "")
-		send("\r")
-		waitForNPMPrompt(t, ctx, process, &screen, "Opened 1 · Pending 71", false)
-		send("\x1b[D\r") // Choose the Stop button rather than opening the next package.
+		offset := len(screen.String())
+		sendNPMInput(t, process, "\r")
+		waitForNPMOutputAfter(t, ctx, process, screen, "enter open · esc stop", offset)
+		sendNPMInput(t, process, "\x1b")
 		if err := process.Wait(); err != nil {
 			t.Fatalf("stop = %v; terminal %q", err, screen.String())
 		}
-		assertNPMOpenLog(t, log, "https://www.npmjs.com/package/scroll-package-00/access\n")
+		assertNPMOpenLog(t, log, "https://www.npmjs.com/package/workspace-last-package/access\n")
 		result := strings.Split(strings.TrimSpace(stdout.String()), "\n")
-		if len(result) != 73 || !strings.Contains(result[1], "Opened        scroll-package-00") || !strings.Contains(result[72], "Pending       workspace-last-package") {
+		if len(result) != 73 || !strings.Contains(result[1], "Pending       scroll-package-00") || !strings.Contains(result[72], "Opened        workspace-last-package") {
 			t.Fatalf("final result did not retain all 72 package statuses: %q", stdout.String())
 		}
-		waitForNPMPrompt(t, ctx, process, &screen, "\x1b[?1049l", false)
+		waitForNPMPrompt(t, ctx, process, screen, "\x1b[?1049l", false)
 	})
+}
+
+type npmInputStep struct {
+	keys, waitFor string
+	interrupt     bool
+}
+
+func startNPMPTY(t *testing.T, command *exec.Cmd, width, height uint16) (*terminaltest.PTYProcess, *npmPTYBuffer, *bytes.Buffer) {
+	t.Helper()
+	var stdout bytes.Buffer
+	command.Stdout = &stdout
+	process, err := terminaltest.StartPTYWithSize(command, width, height)
+	if err != nil {
+		if errors.Is(err, terminaltest.ErrPTYUnsupported) {
+			t.Skip(err)
+		}
+		t.Fatal(err)
+	}
+	var screen npmPTYBuffer
+	readDone := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(&screen, process.Terminal())
+		close(readDone)
+	}()
+	t.Cleanup(func() { _ = process.Close(); <-readDone })
+	return process, &screen, &stdout
+}
+
+func sendNPMInput(t *testing.T, process *terminaltest.PTYProcess, keys string) {
+	t.Helper()
+	if _, err := io.WriteString(process.Terminal(), keys); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func waitForNPMOpenCount(t *testing.T, ctx context.Context, log string, count int) {
+	t.Helper()
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		data, _ := os.ReadFile(log)
+		if strings.Count(string(data), "\n") >= count {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("waiting for %d browser launches: %v, log %q", count, ctx.Err(), data)
+		case <-tick.C:
+		}
+	}
 }
 
 func assertNPMOpenLog(t *testing.T, file, want string) {
@@ -268,11 +303,21 @@ func (buffer *npmPTYBuffer) String() string {
 
 func waitForNPMPrompt(t *testing.T, ctx context.Context, process *terminaltest.PTYProcess, screen *npmPTYBuffer, want string, respond bool) {
 	t.Helper()
+	waitForNPMOutput(t, ctx, process, screen, want, 0, respond)
+}
+
+func waitForNPMOutputAfter(t *testing.T, ctx context.Context, process *terminaltest.PTYProcess, screen *npmPTYBuffer, want string, offset int) {
+	t.Helper()
+	waitForNPMOutput(t, ctx, process, screen, want, offset, false)
+}
+
+func waitForNPMOutput(t *testing.T, ctx context.Context, process *terminaltest.PTYProcess, screen *npmPTYBuffer, want string, offset int, respond bool) {
+	t.Helper()
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
 	for {
 		output := screen.String()
-		if strings.Contains(output, want) {
+		if strings.Contains(output[offset:], want) {
 			return
 		}
 		if respond && (strings.Contains(output, "\x1b]11;?") || strings.Contains(output, "\x1b[6n")) {
