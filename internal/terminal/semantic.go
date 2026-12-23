@@ -57,6 +57,9 @@ type ConsoleDescriptor struct {
 	Status      string
 	Metadata    []ConsoleMetadata
 	FormCatalog []ConsoleFormStep
+	// Pinned replaces the blank line above the scrolling region. Plain runs
+	// print it once to diagnostics, and transcripts omit it.
+	Pinned ConsoleMetadata
 }
 
 // FinishOutcome is the durable semantic outcome for one finite command run.

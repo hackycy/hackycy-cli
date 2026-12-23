@@ -64,6 +64,7 @@ func TestOpenConsoleRichPreflightFailureFallsBackToPlain(t *testing.T) {
 	})
 	run, err := runtime.OpenConsole(context.Background(), ConsoleDescriptor{
 		Command: "YCY / config",
+		Pinned:  ConsoleMetadata{Label: "CWD", Value: "/work/目录  name\n\t\x1b[31m\u202e"},
 		FormCatalog: []ConsoleFormStep{
 			{ID: "workspace", Name: "Workspace"},
 		},
@@ -81,6 +82,9 @@ func TestOpenConsoleRichPreflightFailureFallsBackToPlain(t *testing.T) {
 	}
 	if err := run.Close(); err != nil {
 		t.Fatalf("Close() error = %v", err)
+	}
+	if got, prefix := diagnostics.String(), "CWD  /work/目录  name\\n\\t\\x1b[31m\\u202e\nWorkspace"; !strings.HasPrefix(got, prefix) || strings.Count(got, "CWD  ") != 1 {
+		t.Fatalf("fallback diagnostics = %q, want prefix %q exactly once", got, prefix)
 	}
 }
 

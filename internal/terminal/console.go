@@ -3,7 +3,9 @@ package terminal
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -71,6 +73,14 @@ func normalizeConsoleDescriptor(descriptor ConsoleDescriptor) (ConsoleDescriptor
 	if err != nil {
 		return ConsoleDescriptor{}, err
 	}
+	var pinned ConsoleMetadata
+	if descriptor.Pinned != (ConsoleMetadata{}) {
+		pinned.Label, err = normalizeConsoleField(descriptor.Pinned.Label, "pinned label", true)
+		if err != nil {
+			return ConsoleDescriptor{}, err
+		}
+		pinned.Value = escapeConsoleLine(descriptor.Pinned.Value)
+	}
 
 	return ConsoleDescriptor{
 		Command:     command,
@@ -78,7 +88,21 @@ func normalizeConsoleDescriptor(descriptor ConsoleDescriptor) (ConsoleDescriptor
 		Status:      status,
 		Metadata:    metadata,
 		FormCatalog: formCatalog,
+		Pinned:      pinned,
 	}, nil
+}
+
+func escapeConsoleLine(value string) string {
+	var line strings.Builder
+	for _, character := range value {
+		if unicode.IsControl(character) || unicode.Is(unicode.Bidi_Control, character) || character == '\u2028' || character == '\u2029' {
+			quoted := strconv.QuoteRune(character)
+			line.WriteString(quoted[1 : len(quoted)-1])
+			continue
+		}
+		line.WriteRune(character)
+	}
+	return line.String()
 }
 
 func normalizeConsoleFormCatalog(catalog []ConsoleFormStep) ([]ConsoleFormStep, error) {

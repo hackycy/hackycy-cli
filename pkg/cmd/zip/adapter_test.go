@@ -165,6 +165,10 @@ func TestZIPPlainJourneyCreatesAStructuralArchive(t *testing.T) {
 	writeStandaloneZIPFile(t, project, "dist/assets/app.js", "console.log('app')")
 	writeStandaloneZIPFile(t, project, "dist/.secret", "not archived")
 	withZIPWorkingDirectory(t, project)
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
 	stdout, diagnostics := &bytes.Buffer{}, &bytes.Buffer{}
 	experience := terminalexperience.NewExperience(terminalexperience.ExperienceOptions{
 		Capabilities: terminalexperience.Capabilities{Interaction: terminalexperience.PlainInteractive},
@@ -173,15 +177,17 @@ func TestZIPPlainJourneyCreatesAStructuralArchive(t *testing.T) {
 		Diagnostics:  diagnostics,
 	})
 
-	err := runZIP(&Options{
-		Context:   context.Background(),
-		Directory: ".",
-		Open:      false,
-		WithDir:   "bundle",
-		Terminal:  experience,
+	err = runZIP(&Options{
+		Context:  context.Background(),
+		Open:     false,
+		WithDir:  "bundle",
+		Terminal: experience,
 	})
 	if err != nil || stdout.String() != "Done!\n" || !strings.Contains(diagnostics.String(), "Zip Directory") || !strings.Contains(diagnostics.String(), "Collecting files") || terminaltest.ContainsTerminalControl(append(stdout.Bytes(), diagnostics.Bytes()...)) {
 		t.Fatalf("Plain zip = (%v), streams = (%q, %q)", err, stdout.String(), diagnostics.String())
+	}
+	if got := diagnostics.String(); !strings.HasPrefix(got, "CWD  "+cwd+"\n") || strings.Count(got, "CWD  ") != 1 {
+		t.Fatalf("Plain zip should show the working directory once before the first prompt: %q", got)
 	}
 	archivePath := filepath.Join(project, "dist", "project.zip")
 	archive, err := archivezip.OpenReader(archivePath)

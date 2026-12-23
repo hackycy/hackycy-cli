@@ -40,6 +40,10 @@ func TestRunZIPRichPTYFourWayPlanningArchiveJourney(t *testing.T) {
 			releasePath := filepath.Join(t.TempDir(), "reveal-release")
 			enterPath := filepath.Join(t.TempDir(), "reveal-enter")
 			command := exec.Command(os.Args[0], "-test.run=^TestRunZIPRichPTYFourWayPlanningArchiveJourney$")
+			command.Dir = filepath.Join(t.TempDir(), "zip-launch-工作目录")
+			if err := os.Mkdir(command.Dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
 			command.Env = zipExtendedPTYEnvironment(map[string]string{
 				"NO_COLOR":                   map[bool]string{true: "", false: "1"}[testCase.color],
 				"TERM":                       "xterm-256color",
@@ -290,6 +294,15 @@ func runZIPExtendedPTYProcess(t *testing.T, command *exec.Cmd, width, height uin
 		}
 		if scenario != "write-failure" {
 			waitForZIPFile(t, enterPath)
+			if scenario == "success" && width == 40 {
+				if err := process.Resize(29, 9); err != nil {
+					t.Fatal(err)
+				}
+				waitForZIPPTYText(t, &output, "Resize to at least")
+				if err := process.Resize(width, height); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if err := os.WriteFile(releasePath, []byte("ok"), 0o600); err != nil {
 				t.Fatalf("release zip reveal: %v", err)
 			}
@@ -381,7 +394,7 @@ func assertZIPExtendedPTYOutput(t *testing.T, output string, color, wide bool) {
 		t.Fatalf("zip Rich PTY did not restore primary screen: %q", output)
 	}
 	live := zipExtendedPTYText(visible[enter:leave])
-	liveExpected := []string{"YCY / zip"}
+	liveExpected := []string{"YCY / zip", "CWD", "zip-launch-工作目录"}
 	if !wide {
 		liveExpected = append(liveExpected, "Select a package", "Select a directory", "Select file patterns", "Enter the name")
 	}
@@ -398,6 +411,12 @@ func assertZIPExtendedPTYOutput(t *testing.T, output string, color, wide bool) {
 		}
 	} else if !strings.Contains(live, "Zip Directory") && !strings.Contains(live, "directory") {
 		t.Fatalf("compact zip Rich PTY omitted bounded metadata: %q", output)
+	}
+	if !wide {
+		resize := strings.Index(live, "Resize to at least")
+		if resize < 0 || !strings.Contains(live[resize:], "zip-launch-工作目录") {
+			t.Fatalf("compact zip Rich PTY lost the working directory during resize: %q", output)
+		}
 	}
 	outputExpected := []string{"ZIP_ARCHIVE_OK", "Archive complete", "Archive created", "Collected 2; included 2; output demo-project.zip", "Archive ready", "Done!"}
 	if wide {
@@ -417,10 +436,10 @@ func assertZIPExtendedPTYOutput(t *testing.T, output string, color, wide bool) {
 			t.Fatalf("zip Rich PTY output missing phase %q: %q", expected, output)
 		}
 	}
-	if strings.Contains(output, "/private/") || strings.Contains(output, "https://") || strings.Contains(output, "must not archive") {
+	transcript := visible[leave:]
+	if strings.Contains(transcript, "/private/") || strings.Contains(transcript, "CWD") || strings.Contains(transcript, "zip-launch-工作目录") || strings.Contains(output, "https://") || strings.Contains(output, "must not archive") {
 		t.Fatalf("zip Rich PTY leaked unsafe archive context: %q", output)
 	}
-	transcript := visible[leave:]
 	ordered := []string{
 		"Discover workspace",
 		"Select source",

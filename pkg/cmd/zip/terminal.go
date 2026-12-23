@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"strings"
 	"sync"
@@ -51,7 +52,11 @@ func runZIP(options *Options) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	run, err := options.Terminal.OpenConsole(ctx, terminalZipConsoleDescriptor(options))
+	workingDirectory, err := os.Getwd()
+	if err != nil {
+		workingDirectory = "unavailable"
+	}
+	run, err := options.Terminal.OpenConsole(ctx, terminalZipConsoleDescriptor(options, workingDirectory))
 	if err != nil {
 		return err
 	}
@@ -122,7 +127,7 @@ func terminalZipIntroDocument() terminalexperience.PresentationDocument {
 	}}
 }
 
-func terminalZipConsoleDescriptor(options *Options) terminalexperience.ConsoleDescriptor {
+func terminalZipConsoleDescriptor(options *Options, workingDirectory string) terminalexperience.ConsoleDescriptor {
 	directory := "workspace"
 	withDir := "disabled"
 	reveal := "disabled"
@@ -146,6 +151,7 @@ func terminalZipConsoleDescriptor(options *Options) terminalexperience.ConsoleDe
 			{Label: "reveal", Value: reveal},
 		},
 		FormCatalog: terminalZipFormCatalog(),
+		Pinned:      terminalexperience.ConsoleMetadata{Label: "CWD", Value: workingDirectory},
 	}
 }
 
@@ -159,7 +165,19 @@ func terminalZipFormCatalog() []terminalexperience.ConsoleFormStep {
 }
 
 func zipDescriptorDirectory(value string) string {
-	return safeZipText(path.Clean(terminalexperience.PathLabel(value, "workspace")), "workspace")
+	directory := safeZipText(path.Clean(terminalexperience.PathLabel(value, "workspace")), "workspace")
+	// The directory argument is only a summary. Keep it within the Console
+	// metadata limit without splitting a UTF-8 character.
+	const maxSummaryBytes = 160
+	const ellipsis = "…"
+	if len(directory) <= maxSummaryBytes {
+		return directory
+	}
+	start := len(directory) - (maxSummaryBytes - len(ellipsis))
+	for !utf8.RuneStart(directory[start]) {
+		start++
+	}
+	return ellipsis + directory[start:]
 }
 
 func terminalZipPlanningNoteDocument(note PlanningNote) terminalexperience.PresentationDocument {

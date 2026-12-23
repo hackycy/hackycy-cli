@@ -44,6 +44,31 @@ func (model *richRootModel) focusBodyTop() int {
 	return lineCount(model.focusShell()) + 1
 }
 
+func (model *richRootModel) pinnedLine(width int) string {
+	field := model.console.Pinned
+	if field.Label == "" {
+		return ""
+	}
+	styles := richStyles(model.color)
+	prefix := field.Label + "  "
+	available := width - ansi.StringWidth(prefix)
+	if available <= 0 {
+		return styles[VisualRoleMuted].Render(consoleTruncate(field.Label, width))
+	}
+	value := field.Value
+	if excess := ansi.StringWidth(value) - available; excess > 0 {
+		value = ansi.TruncateLeft(value, excess+1, "…")
+		// TruncateLeft can keep a wide grapheme that straddles the cut.
+		if overflow := ansi.StringWidth(value) - available; overflow > 0 {
+			value = ansi.TruncateLeft(field.Value, excess+1+overflow, "…")
+		}
+		if value == "" {
+			value = "…"
+		}
+	}
+	return styles[VisualRoleMuted].Render(prefix) + styles[VisualRolePlain].Render(value)
+}
+
 func (model *richRootModel) focusTrail(width int) string {
 	if model.mode == richOutcomeMode {
 		return ""

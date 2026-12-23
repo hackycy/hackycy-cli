@@ -118,6 +118,13 @@ func (runtime *Runtime) OpenConsole(ctx context.Context, descriptor ConsoleDescr
 	if run.richFailure != nil {
 		return nil, run.richFailure
 	}
+	if descriptor.Pinned.Label != "" && run.ctx.Err() == nil && run.interactions.capabilities.Interaction == PlainInteractive {
+		if err := run.writeDiagnostic(PresentationDocument{Blocks: []PresentationBlock{
+			{Role: VisualRolePlain, Text: descriptor.Pinned.Label + "  " + descriptor.Pinned.Value},
+		}}); err != nil {
+			return nil, err
+		}
+	}
 	return run, nil
 }
 

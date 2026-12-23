@@ -803,14 +803,18 @@ func (model *richRootModel) View() tea.View {
 		return view
 	}
 	if model.tooSmall() {
-		view.Content = takeFirstLines(ansi.Hardwrap("Window too small · 窗口过小\nResize to at least 30×10\nesc cancel", model.width, true), model.height)
+		message := ansi.Hardwrap("Window too small · 窗口过小\nResize to at least 30×10\nesc cancel", model.width, true)
+		if pinned := model.pinnedLine(model.width); pinned != "" && lineCount(message) < model.height {
+			message += "\n" + pinned
+		}
+		view.Content = takeFirstLines(message, model.height)
 		return view
 	}
 	model.prepareScroll()
 	styles := richStyles(model.color)
 	body := model.scroll.viewport.View()
 	footer := styles[VisualRoleMuted].Render(model.scrollFooter())
-	content := model.focusShell() + "\n\n" + body + "\n" + footer
+	content := model.focusShell() + "\n" + model.pinnedLine(model.formWidth()) + "\n" + body + "\n" + footer
 	view.Content = content
 	if !model.mouseDisabled {
 		view.MouseMode = tea.MouseModeCellMotion

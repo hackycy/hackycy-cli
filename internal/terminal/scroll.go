@@ -202,11 +202,15 @@ func (model *richRootModel) prepareScroll() {
 }
 
 func (model *richRootModel) scrollBlocks(width int) []scrollBlock {
+	var blocks []scrollBlock
+	pinned := model.console.Pinned
+	if text := pinned.Label + "  " + pinned.Value; pinned.Label != "" && ansi.StringWidth(text) > width {
+		blocks = append(blocks, scrollBlock{"pinned", text})
+	}
 	if model.checklist != nil {
-		return model.checklistBlocks()
+		return append(blocks, model.checklistBlocks()...)
 	}
 	styles := richStyles(model.color)
-	var blocks []scrollBlock
 	// Keep the full command target accessible when the fixed header abbreviates it.
 	if ansi.StringWidth(stripTerminalControl(model.consoleCommand()+"  "+model.console.Target+"  "+model.consoleStatusLabel())) > width {
 		blocks = append(blocks, scrollBlock{"identity", stripTerminalControl(model.consoleCommand() + " · " + model.console.Target)})

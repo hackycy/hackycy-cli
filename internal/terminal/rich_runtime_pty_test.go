@@ -135,14 +135,14 @@ func TestRichRuntimeKeepsUIOnStderrWhenStdoutIsRedirected(t *testing.T) {
 	writeRichPTYInput(t, process, "\r")
 	finishRichPTYTest(t, process, readDone, output)
 
-	if got := durable.String(); !strings.HasPrefix(got, "redirected-result\n") || strings.Contains(got, "stderr notice") || strings.Contains(got, "Continue?") || containsPulseFrame(got) {
+	if got := durable.String(); !strings.HasPrefix(got, "redirected-result\n") || strings.Contains(got, "stderr notice") || strings.Contains(got, "Continue?") || strings.Contains(got, "/work/launch-dir") || containsPulseFrame(got) {
 		t.Fatalf("redirected stdout = %q", got)
 	}
 	if terminaltest.ContainsTerminalControl(durable.Bytes()) {
 		t.Fatalf("redirected stdout contains terminal control: %q", durable.String())
 	}
 	text := output.String()
-	if !strings.Contains(text, "stderr notice") || !strings.Contains(text, "deferred diagnostic") || !containsPulseFrame(text) {
+	if !strings.Contains(text, "stderr notice") || !strings.Contains(text, "deferred diagnostic") || !strings.Contains(text, "/work/launch-dir") || !containsPulseFrame(text) {
 		t.Fatalf("Rich stderr omitted UI or deferred diagnostics: %q", text)
 	}
 	if strings.Contains(text, "redirected-result") {
@@ -394,6 +394,7 @@ func runRichRedirectHelper(t *testing.T) {
 	})
 	run, err := experience.OpenConsole(context.Background(), terminal.ConsoleDescriptor{
 		Command: "YCY / terminal test",
+		Pinned:  terminal.ConsoleMetadata{Label: "CWD", Value: "/work/launch-dir"},
 		FormCatalog: []terminal.ConsoleFormStep{
 			{ID: "continue", Name: "Confirmation"},
 		},

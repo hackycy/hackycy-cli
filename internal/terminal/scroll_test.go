@@ -379,6 +379,53 @@ func TestConsoleScrollFramesFitAtBoundarySizes(t *testing.T) {
 	}
 }
 
+func TestConsolePinnedLineKeepsItsRowAcrossScrollingAndResize(t *testing.T) {
+	const tail = "/项目📦/archive-source"
+	path := "/launch-root" + strings.Repeat("/中文工作目录", 3) + tail
+	model, _ := scrollTestForm(t, InteractionSelect, 120, 40)
+	row := model.focusBodyTop() - 1
+	model.console.Pinned = ConsoleMetadata{Label: "CWD", Value: path}
+	for _, size := range [][2]int{{120, 40}, {40, 15}, {30, 10}, {120, 40}} {
+		model.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		view := model.View().Content
+		lines := strings.Split(view, "\n")
+		if len(lines) != size[1] || model.focusBodyTop()-1 != row || !model.scroll.focusVisible() || !strings.Contains(view, "item-000") {
+			t.Fatalf("%v: pinned directory changed the form layout: %s", size, view)
+		}
+		for _, line := range lines {
+			if ansi.StringWidth(line) > size[0] {
+				t.Fatalf("%v: line exceeds width: %q", size, line)
+			}
+		}
+		if size[0] == 120 {
+			if lines[row] != "CWD  "+path {
+				t.Fatalf("wide directory row = %q", lines[row])
+			}
+			continue
+		}
+		if !strings.HasPrefix(lines[row], "CWD  …") || !strings.HasSuffix(lines[row], tail) {
+			t.Fatalf("%v: compact directory row = %q", size, lines[row])
+		}
+	}
+	model.Update(tea.WindowSizeMsg{Width: 40, Height: 15})
+	beforeScroll := strings.Split(model.View().Content, "\n")[row]
+	for range model.scroll.viewport.TotalLineCount() {
+		model.Update(tea.KeyPressMsg{Code: tea.KeyUp, Mod: tea.ModAlt})
+	}
+	scrolled := strings.Split(model.View().Content, "\n")
+	body := scrolled[row+1:]
+	for index, line := range body {
+		body[index] = strings.TrimRight(line, " ")
+	}
+	if scrolled[row] != beforeScroll || !strings.Contains(strings.Join(body, ""), path) {
+		t.Fatalf("directory could not be read from the scrolling region: %q", scrolled)
+	}
+	model.Update(tea.WindowSizeMsg{Width: 27, Height: 8})
+	if view := model.View().Content; !strings.Contains(view, "Resize to at least 30×10") || !strings.Contains(view, "CWD  …") {
+		t.Fatalf("too-small view = %q", view)
+	}
+}
+
 func TestConsoleScrollOutcomePausesForCopyAndSmallWindow(t *testing.T) {
 	for _, message := range []tea.Msg{tea.KeyPressMsg{Code: 'g', Mod: tea.ModCtrl}, tea.WindowSizeMsg{Width: 10, Height: 3}} {
 		model := newRichRootModel(80, 24, false)
