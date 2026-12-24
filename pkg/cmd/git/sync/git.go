@@ -160,12 +160,44 @@ type commit struct {
 
 const commitFormat = "--format=%H%x00%P%x00%h %s"
 
+var errNoRecentCommits = errors.New("no synchronizable commits in the current source HEAD history")
+
 func parseCommit(record string) (commit, error) {
 	fields := strings.SplitN(record, "\x00", 3)
 	if len(fields) != 3 || fields[0] == "" {
 		return commit{}, errors.New("invalid source commit record")
 	}
 	return commit{id: fields[0], parents: strings.Fields(fields[1]), summary: fields[2]}, nil
+}
+
+func (git gitClient) recentCommits(ctx context.Context, source repository) ([]commit, error) {
+	head, err := git.run(ctx, source.root, nil, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	if err != nil {
+		return nil, err
+	}
+	if head.ExitCode == 1 {
+		return nil, errNoRecentCommits
+	}
+	if head.ExitCode != 0 {
+		return nil, gitError("rev-parse", head)
+	}
+	raw, err := git.read(ctx, source.root, "log", "-20", "--date-order", "--min-parents=1", "--max-parents=1",
+		"--no-show-signature", "--no-notes", commitFormat, strings.TrimSpace(string(head.Stdout)), "--")
+	if err != nil {
+		return nil, fmt.Errorf("read recent source commits: %w", err)
+	}
+	var commits []commit
+	for line := range strings.Lines(string(raw)) {
+		c, err := parseCommit(strings.TrimSuffix(line, "\n"))
+		if err != nil {
+			return nil, err
+		}
+		commits = append(commits, c)
+	}
+	if len(commits) == 0 {
+		return nil, errNoRecentCommits
+	}
+	return commits, nil
 }
 
 // A range's excluded boundary may itself be a merge or a root. Validate

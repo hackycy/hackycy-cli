@@ -3,12 +3,19 @@
 package acceptance
 
 import (
+	"bufio"
 	"bytes"
+	"context"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/hackycy/hackycy-cli/internal/terminaltest"
 )
 
 func TestGitSyncStandaloneBinary(t *testing.T) {
@@ -100,6 +107,8 @@ func TestGitSyncStandaloneBinary(t *testing.T) {
 			t.Fatal("target HEAD, index or worktree changed")
 		}
 	}
+	check(run(1, target, "-d"), "use ycy git sync <commit|range|list> <target>")
+	assertUnchanged()
 	for _, flags := range [][]string{nil, {"--dry-run"}} {
 		check(run(1, append([]string{hash, target}, flags...)...), "src/price", "Content conflict", "1 conflict detected", "Target repository unchanged")
 		assertUnchanged()
@@ -119,6 +128,32 @@ func TestGitSyncStandaloneBinary(t *testing.T) {
 	relative, err := filepath.Rel(nested, target)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, keys string
+		wantCode   int
+	}{
+		{name: "interactive preview", keys: " \x1b[B\x1b[B \r"},
+		{name: "interactive cancel", keys: "\x1b", wantCode: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stdout, screen, err := runGitSyncRichStandalone(t, binary, nested, relative, tc.keys)
+			if exitCode(err) != tc.wantCode || !strings.Contains(screen, "\x1b[?1049l") || !strings.Contains(screen, "\x1b[?1002l") {
+				t.Fatalf("interactive exit = %v, stdout = %q, terminal = %q", err, stdout, screen)
+			}
+			if tc.wantCode != 0 {
+				if stdout != "" || !strings.Contains(screen, "terminal interaction cancelled") {
+					t.Fatalf("cancelled sync stdout = %q, terminal = %q", stdout, screen)
+				}
+				return
+			}
+			first, second := strings.Index(stdout, "fix: correct price"), strings.Index(stdout, "revise calculation")
+			if first < 0 || second <= first || !strings.Contains(stdout, "5 files would be synchronized") ||
+				strings.Contains(stdout, "change page layout") || terminaltest.ContainsTerminalControl([]byte(stdout)) {
+				t.Fatalf("unexpected interactive preview: %q", stdout)
+			}
+		})
+		assertUnchanged()
 	}
 	check(run(0, hash[:10], relative, "-d"), "dry run", "fix: correct price", "5 files would be synchronized", "Target repository unchanged")
 	assertUnchanged()
@@ -160,4 +195,49 @@ func TestGitSyncStandaloneBinary(t *testing.T) {
 		read(index) != before || strings.TrimSpace(gitCMCommand(t, target, "rev-parse", "HEAD")) != head {
 		t.Fatal("range did not apply just the remaining net change to the worktree")
 	}
+}
+
+func runGitSyncRichStandalone(t *testing.T, binary, directory, target, keys string) (string, string, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, binary, "git", "sync", target, "-d")
+	command.Dir = directory
+	command.Env = environmentWith(map[string]string{"CI": "", "NO_COLOR": "1", "TERM": "xterm-256color", "GIT_CONFIG_NOSYSTEM": "1"})
+	var stdout, screen bytes.Buffer
+	command.Stdout = &stdout
+	process, err := terminaltest.StartPTYWithSize(command, 96, 26)
+	if errors.Is(err, terminaltest.ErrPTYUnsupported) {
+		t.Skip(err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer process.Close()
+	exited := make(chan error, 1)
+	go func() { exited <- process.Wait() }()
+	reader := bufio.NewReader(process.Terminal())
+	responded := false
+	for !bytes.HasSuffix(screen.Bytes(), []byte("space toggle")) {
+		b, err := reader.ReadByte()
+		if err != nil {
+			t.Fatalf("waiting for commit picker: %v, terminal = %q", err, screen.String())
+		}
+		screen.WriteByte(b)
+		if !responded && (bytes.HasSuffix(screen.Bytes(), []byte("\x1b]11;?")) || bytes.HasSuffix(screen.Bytes(), []byte("\x1b[6n"))) {
+			if _, err := io.WriteString(process.Terminal(), "\x1b]11;rgb:0000/0000/0000\x1b\\\x1b[1;1R"); err != nil {
+				t.Fatal(err)
+			}
+			responded = true
+		}
+	}
+	if _, err := io.WriteString(process.Terminal(), keys); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(&screen, reader)
+	err = <-exited
+	if ctx.Err() != nil {
+		t.Fatalf("interactive git sync: %v, terminal = %q", ctx.Err(), screen.String())
+	}
+	return stdout.String(), screen.String(), err
 }

@@ -14,10 +14,25 @@ import (
 
 func TestNewCmdSync(t *testing.T) {
 	factory := commandfactory.New(commandfactory.Options{})
-	for _, args := range [][]string{
-		{}, {"abcd"}, {"abcd", "../target", "extra"},
-		{"abcd", "../target"}, {"abcd", "../target", "-d"}, {"abcd", "../target", "--dry-run"},
-		{"abcd..efab", "../target"}, {"abcd^..efab", "../target", "-d"}, {"abcd,efab", "../target"},
+	for _, tc := range []struct {
+		args           []string
+		commit, target string
+		dryRun         bool
+	}{
+		{args: []string{}},
+		{args: []string{"abcd", "../target", "extra"}},
+		{args: []string{"", "../target"}},
+		{args: []string{""}},
+		{args: []string{"abcd", ""}},
+		{args: []string{"abcd"}, target: "abcd"},
+		{args: []string{"../target"}, target: "../target"},
+		{args: []string{"-d", "../target"}, target: "../target", dryRun: true},
+		{args: []string{"abcd", "../target"}, commit: "abcd", target: "../target"},
+		{args: []string{"abcd", "../target", "-d"}, commit: "abcd", target: "../target", dryRun: true},
+		{args: []string{"abcd", "../target", "--dry-run"}, commit: "abcd", target: "../target", dryRun: true},
+		{args: []string{"abcd..efab", "../target"}, commit: "abcd..efab", target: "../target"},
+		{args: []string{"abcd^..efab", "../target", "-d"}, commit: "abcd^..efab", target: "../target", dryRun: true},
+		{args: []string{"abcd,efab", "../target"}, commit: "abcd,efab", target: "../target"},
 	} {
 		var got *Options
 		cmd := NewCmdSync(factory, func(o *Options) error {
@@ -26,18 +41,17 @@ func TestNewCmdSync(t *testing.T) {
 		})
 		cmd.SetOut(io.Discard)
 		cmd.SetErr(io.Discard)
-		cmd.SetArgs(args)
+		cmd.SetArgs(tc.args)
 		err := cmd.ExecuteContext(t.Context())
-		dry := slices.Contains(args, "--dry-run") || slices.Contains(args, "-d")
-		if len(args) != 2 && !dry {
+		if tc.target == "" {
 			if err == nil || got != nil {
-				t.Fatalf("invalid args %q reached runner: %#v, %v", args, got, err)
+				t.Fatalf("invalid args %q reached runner: %#v, %v", tc.args, got, err)
 			}
 			continue
 		}
-		if err != nil || got == nil || got.Commit != args[0] || got.Target != "../target" || got.DryRun != dry ||
+		if err != nil || got == nil || got.Commit != tc.commit || got.Target != tc.target || got.DryRun != tc.dryRun ||
 			got.Context != t.Context() || got.Git != factory.GitRunner() || got.Terminal != factory.Terminal || got.WorkingDirectory == nil {
-			t.Fatalf("args %q: %#v, %v", args, got, err)
+			t.Fatalf("args %q: %#v, %v", tc.args, got, err)
 		}
 	}
 }
@@ -82,7 +96,7 @@ func TestRejectAmbiguousObjectPrefix(t *testing.T) {
 func TestMergeErrorsAreNotClean(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := localGit(&gitprocess.Runner{}).synchronize(ctx, "", "", "", false); !errors.Is(err, context.Canceled) {
+	if _, err := localGit(&gitprocess.Runner{}).synchronize(ctx, "", "", "", false, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation: %v", err)
 	}
 	for _, code := range []int{0, 1, 128} {

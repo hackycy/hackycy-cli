@@ -16,13 +16,19 @@ type result struct {
 	conflictStep   int
 }
 
-func (git gitClient) synchronize(ctx context.Context, cwd, spec, path string, dryRun bool) (res result, err error) {
+func (git gitClient) synchronize(ctx context.Context, cwd, spec, path string, dryRun bool, selectCommits func([]commit) ([]string, error)) (res result, err error) {
 	if err := git.checkVersion(ctx); err != nil {
 		return result{}, err
 	}
 	source, target, err := git.repositories(ctx, cwd, path)
 	if err != nil {
 		return result{}, err
+	}
+	if selectCommits != nil {
+		spec, err = git.selectRecentCommits(ctx, source, selectCommits)
+		if err != nil {
+			return result{}, err
+		}
 	}
 	head, err := git.cleanHead(ctx, target)
 	if err != nil {

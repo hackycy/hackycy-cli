@@ -1610,7 +1610,7 @@
     },
     {
       "path": "ycy git sync",
-      "use": "sync \u003ccommit|range|list\u003e \u003ctarget\u003e",
+      "use": "sync [commit|range|list] \u003ctarget\u003e",
       "aliases": [],
       "hidden": false,
       "deprecated": "",

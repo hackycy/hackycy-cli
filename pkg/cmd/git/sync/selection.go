@@ -20,6 +20,32 @@ type syncPlan struct {
 	steps     []mergeStep
 }
 
+func (git gitClient) selectRecentCommits(ctx context.Context, source repository, selectCommits func([]commit) ([]string, error)) (string, error) {
+	candidates, err := git.recentCommits(ctx, source)
+	if err != nil {
+		return "", err
+	}
+	selected, err := selectCommits(candidates)
+	if err != nil {
+		return "", err
+	}
+	chosen := make(map[string]bool, len(selected))
+	for _, id := range selected {
+		chosen[id] = true
+	}
+	var ordered []string
+	// Git lists descendants before ancestors. Apply the chosen commits in reverse.
+	for _, c := range slices.Backward(candidates) {
+		if chosen[c.id] {
+			ordered = append(ordered, c.id)
+		}
+	}
+	if len(ordered) == 0 || len(ordered) != len(selected) {
+		return "", errors.New("invalid recent commit selection")
+	}
+	return strings.Join(ordered, ","), nil
+}
+
 func (git gitClient) plan(ctx context.Context, source repository, spec string) (syncPlan, error) {
 	if strings.Contains(spec, "..") {
 		if strings.Contains(spec, ",") {

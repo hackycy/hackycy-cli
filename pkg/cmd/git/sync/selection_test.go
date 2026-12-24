@@ -2,6 +2,8 @@ package sync
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,6 +20,52 @@ func commitFile(t *testing.T, repo, name, contents, message string) string {
 	runGit(t, repo, "add", "--", name)
 	runGit(t, repo, "commit", "-qm", message)
 	return runGit(t, repo, "rev-parse", "HEAD")
+}
+
+func TestRecentCommitsFiltersAndLimitsSourceHEADHistory(t *testing.T) {
+	t.Setenv("GIT_COMMITTER_DATE", "2020-01-01T00:00:00Z")
+	source, _, first := fixture(t)
+	git := localGit(&gitprocess.Runner{})
+	candidates, err := git.recentCommits(t.Context(), repository{root: source})
+	if err != nil || len(candidates) != 1 || candidates[0].id != first {
+		t.Fatalf("only the non-root commit should be listed: %v, %v", candidates, err)
+	}
+	root := runGit(t, source, "rev-parse", "HEAD^")
+	var ids []string
+	for i := range 22 {
+		runGit(t, source, "commit", "--allow-empty", "-qm", fmt.Sprintf("candidate %d", i))
+		ids = append(ids, runGit(t, source, "rev-parse", "HEAD"))
+	}
+	t.Setenv("GIT_COMMITTER_DATE", "2020-01-02T00:00:00Z")
+	side := runGit(t, source, "commit-tree", "HEAD^{tree}", "-p", root, "-m", "merged branch")
+	unmerged := runGit(t, source, "commit-tree", "HEAD^{tree}", "-p", root, "-m", "unmerged branch")
+	runGit(t, source, "update-ref", "refs/heads/unmerged", unmerged)
+	merge := runGit(t, source, "commit-tree", "HEAD^{tree}", "-p", ids[len(ids)-1], "-p", side, "-m", "merge")
+	runGit(t, source, "checkout", "--detach", "-q", merge)
+	ids = append(ids, side)
+	candidates, err = git.recentCommits(t.Context(), repository{root: source})
+	if err != nil || len(candidates) != 20 {
+		t.Fatalf("got %d eligible commits, %v", len(candidates), err)
+	}
+	for i, c := range candidates {
+		if want := ids[len(ids)-1-i]; c.id != want {
+			t.Fatalf("candidate %d: %s, want %s", i+1, c.id, want)
+		}
+	}
+}
+
+func TestRecentCommitsWithEmptyOrShallowHistory(t *testing.T) {
+	source, _, _ := fixture(t)
+	git := localGit(&gitprocess.Runner{})
+	unborn := t.TempDir()
+	runGit(t, unborn, "init", "-q")
+	shallow := filepath.Join(t.TempDir(), "shallow")
+	runGit(t, source, "clone", "-q", "--no-local", "--depth=1", source, shallow)
+	for _, root := range []string{unborn, shallow} {
+		if _, err := git.recentCommits(t.Context(), repository{root: root}); !errors.Is(err, errNoRecentCommits) {
+			t.Errorf("recent commits in %s: %v", root, err)
+		}
+	}
 }
 
 func TestRangeBoundaries(t *testing.T) {
@@ -39,7 +87,7 @@ func TestRangeBoundaries(t *testing.T) {
 		{a + ".." + a, nil, nil},
 	} {
 		t.Run(tc.spec, func(t *testing.T) {
-			res, err := localGit(&gitprocess.Runner{}).synchronize(t.Context(), src, tc.spec, dst, true)
+			res, err := localGit(&gitprocess.Runner{}).synchronize(t.Context(), src, tc.spec, dst, true, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -79,11 +127,11 @@ func TestRangeMergesNetChangeOnly(t *testing.T) {
 	commitFile(t, dst, "code", "custom\n", "customization")
 	// Either intermediate commit conflicts with the customization, but the net change is empty.
 	git := localGit(&gitprocess.Runner{})
-	res, err := git.synchronize(t.Context(), src, b+"^.."+d, dst, false)
+	res, err := git.synchronize(t.Context(), src, b+"^.."+d, dst, false, nil)
 	if err != nil || len(res.changes) != 0 || len(res.conflicts) != 0 {
 		t.Fatalf("net change: %#v, %v", res, err)
 	}
-	res, err = git.synchronize(t.Context(), src, b+"^.."+c, dst, false)
+	res, err = git.synchronize(t.Context(), src, b+"^.."+c, dst, false, nil)
 	if err == nil || len(res.conflicts) != 1 {
 		t.Fatalf("expected range conflict: %#v, %v", res, err)
 	}
@@ -98,14 +146,14 @@ func TestListUsesInputOrderAndAcceptsOtherBranches(t *testing.T) {
 	runGit(t, src, "checkout", "-qb", "side", b+"^")
 	side := commitFile(t, src, "side", "branch\n", "other branch")
 	git := localGit(&gitprocess.Runner{})
-	res, err := git.synchronize(t.Context(), src, c+","+b, dst, false)
+	res, err := git.synchronize(t.Context(), src, c+","+b, dst, false, nil)
 	if err == nil || len(res.conflicts) != 1 {
 		t.Fatalf("out-of-order commits must conflict: %#v, %v", res, err)
 	}
 	if got := runGit(t, dst, "status", "--porcelain"); got != "" {
 		t.Fatal(got)
 	}
-	res, err = git.synchronize(t.Context(), src, side+","+b+","+c, dst, false)
+	res, err = git.synchronize(t.Context(), src, side+","+b+","+c, dst, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,13 +195,13 @@ func TestRejectBadSelectionsBeforeMerging(t *testing.T) {
 		{b + ".." + end, merge}, {b + ".." + merge, merge}, {merge + "^.." + end, merge},
 		{b + "," + gitlink, "submodule"}, {b + ".." + gitlink, "submodule"},
 	} {
-		_, err := git.synchronize(t.Context(), src, tc.spec, dst, false)
+		_, err := git.synchronize(t.Context(), src, tc.spec, dst, false, nil)
 		if err == nil || !strings.Contains(err.Error(), tc.message) {
 			t.Errorf("sync %q = %v, want %q", tc.spec, err, tc.message)
 		}
 	}
 	// An excluded boundary need not be a single-parent commit.
-	if _, err := localGit(native).synchronize(t.Context(), src, merge+".."+end, dst, true); err != nil {
+	if _, err := localGit(native).synchronize(t.Context(), src, merge+".."+end, dst, true, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -182,7 +230,7 @@ func TestListSkipsAnEditInTheSameFileAndWritesOnce(t *testing.T) {
 		}
 		return native.RunInputEnv(ctx, args, in, env)
 	}))
-	if _, err := git.synchronize(t.Context(), src, first+","+last, dst, false); err != nil {
+	if _, err := git.synchronize(t.Context(), src, first+","+last, dst, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	if merges != 2 || checks != 1 || writes != 1 {

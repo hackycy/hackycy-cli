@@ -62,7 +62,7 @@ func TestRejectInvalidInputs(t *testing.T) {
 	git := localGit(&gitprocess.Runner{})
 	expect := func(cwd, hash, path, message string) {
 		t.Helper()
-		_, err := git.synchronize(t.Context(), cwd, hash, path, false)
+		_, err := git.synchronize(t.Context(), cwd, hash, path, false, nil)
 		if err == nil || !strings.Contains(err.Error(), message) {
 			t.Fatalf("sync %s %s: %v, want %q", hash, path, err, message)
 		}
@@ -110,7 +110,7 @@ func TestDoesNotApplyToBusyOrDirtyTarget(t *testing.T) {
 	git := localGit(&gitprocess.Runner{})
 	reject := func(message string) {
 		t.Helper()
-		_, err := git.synchronize(t.Context(), source, id, target, false)
+		_, err := git.synchronize(t.Context(), source, id, target, false, nil)
 		if err == nil || !strings.Contains(err.Error(), message) {
 			t.Fatalf("sync: %v, want %q", err, message)
 		}
@@ -134,6 +134,18 @@ func TestDoesNotApplyToBusyOrDirtyTarget(t *testing.T) {
 	}
 }
 
+func TestInteractivePreviewChecksTargetAfterSelection(t *testing.T) {
+	source, target, id := fixture(t)
+	git := localGit(&gitprocess.Runner{})
+	_, err := git.synchronize(t.Context(), source, "", target, true, func([]commit) ([]string, error) {
+		put(t, target, "scratch", "added while selecting")
+		return []string{id}, nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "must be clean") {
+		t.Fatalf("preview for a target changed during selection: %v", err)
+	}
+}
+
 func TestNoWriteWhenPatchCheckFails(t *testing.T) {
 	source, target, _ := fixture(t)
 	put(t, source, "local", "incoming")
@@ -143,7 +155,7 @@ func TestNoWriteWhenPatchCheckFails(t *testing.T) {
 	put(t, filepath.Join(target, ".git", "info"), "exclude", "local\n")
 	put(t, target, "local", "ignored merchant settings")
 	for _, dryRun := range []bool{true, false} {
-		_, err := localGit(&gitprocess.Runner{}).synchronize(t.Context(), source, id, target, dryRun)
+		_, err := localGit(&gitprocess.Runner{}).synchronize(t.Context(), source, id, target, dryRun, nil)
 		if err == nil || !strings.Contains(err.Error(), "patch check failed") {
 			t.Fatalf("sync: %v", err)
 		}
@@ -195,7 +207,7 @@ func TestRecheckTargetAndCleanTemporaryObjects(t *testing.T) {
 				}
 				return out, err
 			}))
-			_, err := git.synchronize(ctx, source, spec, target, scenario == "dry run")
+			_, err := git.synchronize(ctx, source, spec, target, scenario == "dry run", nil)
 			switch scenario {
 			case "cancel", "cancel between commits":
 				if !errors.Is(err, context.Canceled) {
