@@ -167,7 +167,7 @@ func (app *App) rootCommandWithPresentationError(controls diagnosticControls, ca
 		switch command.CommandPath() {
 		case "ycy diff", "ycy fs", "ycy rm", "ycy export env", "ycy zip", "ycy tunnel server", "ycy tunnel connect", "ycy tunnel node",
 			"ycy upgrade", "ycy npm open package-settings",
-			"ycy git heat", "ycy git pulse", "ycy git fork", "ycy git cm",
+			"ycy git heat", "ycy git pulse", "ycy git fork", "ycy git cm", "ycy git sync",
 			"ycy config fork list", "ycy config fork add", "ycy config fork remove",
 			"ycy config cm list", "ycy config cm add", "ycy config cm use",
 			"ycy config cm set", "ycy config cm remove", "ycy config cm test",

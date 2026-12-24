@@ -33,6 +33,12 @@ func (runner *Runner) Run(ctx context.Context, arguments []string) (Output, erro
 // RunInput preserves the shared Git lifecycle while allowing byte-oriented
 // Git plumbing commands to receive standard input.
 func (runner *Runner) RunInput(ctx context.Context, arguments []string, input []byte) (Output, error) {
+	return runner.RunInputEnv(ctx, arguments, input, nil)
+}
+
+// RunInputEnv uses a complete environment for this child only. A nil
+// environment inherits the process environment, just like RunInput.
+func (runner *Runner) RunInputEnv(ctx context.Context, arguments []string, input []byte, env []string) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
@@ -42,6 +48,7 @@ func (runner *Runner) RunInput(ctx context.Context, arguments []string, input []
 		executable = runner.Executable
 	}
 	child := exec.Command(executable, arguments...)
+	child.Env = env
 	if input != nil {
 		child.Stdin = bytes.NewReader(input)
 	}

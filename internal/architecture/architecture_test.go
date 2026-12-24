@@ -92,6 +92,7 @@ var approvedPackageInventory = []string{
 	"pkg/cmd/git/fork",
 	"pkg/cmd/git/heat",
 	"pkg/cmd/git/pulse",
+	"pkg/cmd/git/sync",
 	"pkg/cmd/npm",
 	"pkg/cmd/npm/open",
 	"pkg/cmd/npm/open/packagesettings",

@@ -6,6 +6,7 @@ import (
 	"github.com/hackycy/hackycy-cli/pkg/cmd/git/fork"
 	"github.com/hackycy/hackycy-cli/pkg/cmd/git/heat"
 	"github.com/hackycy/hackycy-cli/pkg/cmd/git/pulse"
+	synccommand "github.com/hackycy/hackycy-cli/pkg/cmd/git/sync"
 	"github.com/hackycy/hackycy-cli/pkg/cmdutil"
 	"github.com/spf13/cobra"
 )
@@ -27,6 +28,7 @@ func NewCmdGit(factory *cmdutil.Factory) *cobra.Command {
 	command.AddCommand(pulse.NewCmdPulse(factory, nil))
 	command.AddCommand(fork.NewCmdFork(factory, nil))
 	command.AddCommand(cm.NewCmdCM(factory, nil))
+	command.AddCommand(synccommand.NewCmdSync(factory, nil))
 	return command
 }
 

@@ -45,6 +45,22 @@ Commands:
   help [command]               display help for command
 ```
 
+### 将一次提交同步到另一个本地仓库
+
+在标准版仓库内执行 `ycy git sync <commit> <target>`。使用 Git 2.45 或更高版本，两个仓库无需共同历史。目标路径必须指向工作区根目录，暂存区和工作区须干净，包括未被忽略的未跟踪文件。
+
+```bash
+# 先预览文件变更和冲突
+ycy git sync a1b2c3d ../merchant-a --dry-run
+
+# 将修复应用到商户工作区
+ycy git sync a1b2c3d ../merchant-a
+git -C ../merchant-a status
+git -C ../merchant-a diff
+```
+
+可使用完整或唯一的短提交哈希。命令只同步该提交相对其父提交的改动，保留可自动合并的定制代码。遇到冲突时，整个目标工作区保持原样。成功后请检查新增文件和差异，自行测试、暂存和提交。首次提交、合并提交和子模块指针变更暂不支持。
+
 ## License
 
 [MIT](./LICENSE) License © [hackycy](https://github.com/hackycy)

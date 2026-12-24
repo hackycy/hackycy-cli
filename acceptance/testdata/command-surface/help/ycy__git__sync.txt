@@ -1,0 +1,14 @@
+ycy git sync
+Apply one commit to a clean local Git worktree without staging (Git 2.45+)
+Usage:
+  ycy git sync <commit> <target> [flags]
+Flags:
+  -d, --dry-run	Check for conflicts and preview changes without modifying the target
+  -h, --help	help for sync
+  --log-format	Diagnostic format: text or json
+  --log-level	Log level: debug, info, warn, or error
+  --quiet	Only emit error diagnostics (short form: -q)
+  -v, --verbose	Enable debug diagnostics
+Examples:
+ycy git sync a1b2c3d ../merchant-a --dry-run
+ycy git sync a1b2c3d ../merchant-a

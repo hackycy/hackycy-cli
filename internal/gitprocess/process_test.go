@@ -99,3 +99,19 @@ func writeScript(t *testing.T, directory, name, contents string) string {
 	}
 	return path
 }
+
+func TestRunnerLimitsEnvironmentToOneInvocation(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("host shell fixture is Unix-specific")
+	}
+	t.Setenv("GITPROCESS_TEST_ENV", "parent")
+	runner := &Runner{Executable: writeScript(t, t.TempDir(), "git", "#!/bin/sh\nprintf '%s ' \"$GITPROCESS_TEST_ENV\"\ncat\n")}
+	out, err := runner.RunInputEnv(t.Context(), nil, []byte("in"), []string{"GITPROCESS_TEST_ENV=child", "PATH=" + os.Getenv("PATH")})
+	if err != nil || out.ExitCode != 0 || string(out.Stdout) != "child in" {
+		t.Fatalf("RunInputEnv = (%#v, %v)", out, err)
+	}
+	out, err = runner.RunInput(t.Context(), nil, []byte("again"))
+	if err != nil || out.ExitCode != 0 || string(out.Stdout) != "parent again" {
+		t.Fatalf("RunInput after override = (%#v, %v)", out, err)
+	}
+}

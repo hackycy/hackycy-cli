@@ -7,6 +7,7 @@ Commands:
   fork	Download a repo without git history (supports GitHub/GitLab, public/private)
   heat	Show frequently changed files and directories in recent commits
   pulse	Show recent Git activity across repositories
+  sync	Apply one commit to a clean local Git worktree without staging (Git 2.45+)
 Flags:
   -h, --help	help for git
   --log-format	Diagnostic format: text or json
