@@ -154,9 +154,16 @@ func TestNoWriteWhenPatchCheckFails(t *testing.T) {
 }
 
 func TestRecheckTargetAndCleanTemporaryObjects(t *testing.T) {
-	for _, scenario := range []string{"cancel", "head changed", "new file", "success", "dry run"} {
+	for _, scenario := range []string{"cancel", "cancel between commits", "head changed", "new file", "success", "dry run"} {
 		t.Run(scenario, func(t *testing.T) {
 			source, target, id := fixture(t)
+			spec := id
+			switch scenario {
+			case "cancel between commits", "head changed":
+				spec += "," + commitFile(t, source, "code", "final\n", "second fix")
+			case "new file":
+				spec += "^.." + commitFile(t, source, "code", "final\n", "second fix")
+			}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			var dir string
@@ -173,6 +180,9 @@ func TestRecheckTargetAndCleanTemporaryObjects(t *testing.T) {
 					}
 				}
 				out, err := native.RunInputEnv(ctx, args, in, env)
+				if scenario == "cancel between commits" && slices.Contains(args, "merge-tree") && err == nil && out.ExitCode == 0 {
+					cancel()
+				}
 				if slices.Contains(args, "--check") && err == nil && out.ExitCode == 0 {
 					switch scenario {
 					case "cancel":
@@ -185,9 +195,9 @@ func TestRecheckTargetAndCleanTemporaryObjects(t *testing.T) {
 				}
 				return out, err
 			}))
-			_, err := git.synchronize(ctx, source, id, target, scenario == "dry run")
+			_, err := git.synchronize(ctx, source, spec, target, scenario == "dry run")
 			switch scenario {
-			case "cancel":
+			case "cancel", "cancel between commits":
 				if !errors.Is(err, context.Canceled) {
 					t.Fatalf("sync: %v", err)
 				}

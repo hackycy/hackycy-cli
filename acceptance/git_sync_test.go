@@ -40,15 +40,17 @@ func TestGitSyncStandaloneBinary(t *testing.T) {
 		runGitCM(t, repo, "commit", "-qm", message)
 		return strings.TrimSpace(gitCMCommand(t, repo, "rev-parse", "HEAD"))
 	}
-	commit(source, "standard edition")
+	initial := commit(source, "standard edition")
 	writeGitCMFile(t, filepath.Join(nested, "price"), "standard\nshared\nfixed\n")
 	writeGitCMFile(t, filepath.Join(source, "added"), "new\n")
 	writeGitCMFile(t, filepath.Join(source, "image"), "\x00new")
 	runGitCM(t, source, "mv", "旧 文件", "新 文件")
 	runGitCM(t, source, "rm", "obsolete")
 	hash := commit(source, "fix: correct price")
-	writeGitCMFile(t, filepath.Join(nested, "price"), "do not copy a later commit\n")
-	commit(source, "later unrelated commit")
+	writeGitCMFile(t, filepath.Join(source, "unrelated"), "page layout\n")
+	unrelated := commit(source, "change page layout")
+	writeGitCMFile(t, filepath.Join(nested, "price"), "standard\nshared\nrevised\n")
+	revision := commit(source, "revise calculation")
 	writeGitCMFile(t, filepath.Join(nested, "price"), "do not copy the dirty source\n")
 
 	read := func(path string) string {
@@ -101,6 +103,14 @@ func TestGitSyncStandaloneBinary(t *testing.T) {
 	for _, flags := range [][]string{nil, {"--dry-run"}} {
 		check(run(1, append([]string{hash, target}, flags...)...), "src/price", "Content conflict", "1 conflict detected", "Target repository unchanged")
 		assertUnchanged()
+		// The first virtual merge creates a file, but the second one must
+		// leave neither that file nor the other non-conflicting changes behind.
+		check(run(1, append([]string{unrelated + "," + hash, target}, flags...)...),
+			"Commit list", "✓ [1/2]", "✗ [2/2]", hash, "src/price", "Target repository unchanged")
+		assertUnchanged()
+		check(run(1, append([]string{initial + ".." + revision, target}, flags...)...),
+			"Commit range", "src/price", "Target repository unchanged")
+		assertUnchanged()
 	}
 
 	writeGitCMFile(t, price, "merchant\nshared\nbug\n")
@@ -111,6 +121,17 @@ func TestGitSyncStandaloneBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(run(0, hash[:10], relative, "-d"), "dry run", "fix: correct price", "5 files would be synchronized", "Target repository unchanged")
+	assertUnchanged()
+	selected := hash[:10] + "," + revision
+	preview := run(0, selected, relative, "--dry-run")
+	check(preview, "Commit list", "[1/2]", "fix: correct price", "[2/2]", "revise calculation", "5 files would be synchronized")
+	if strings.Contains(preview, "change page layout") || strings.Contains(preview, "A  unrelated") {
+		t.Fatalf("preview included skipped commit: %s", preview)
+	}
+	assertUnchanged()
+	inclusive := hash[:10] + "^.." + revision[:10]
+	check(run(0, inclusive, relative, "-d"), "Commit range", inclusive, "[1/3]", "[2/3]", "[3/3]",
+		"change page layout", "A  unrelated", "6 files would be synchronized")
 	assertUnchanged()
 	check(run(0, hash, target), "M  src/price", "M  image", "A  added", "D  obsolete", "R  旧 文件 -> 新 文件",
 		"5 files synchronized successfully", "Changes are unstaged")
@@ -127,4 +148,16 @@ func TestGitSyncStandaloneBinary(t *testing.T) {
 	check(run(0, hash, target), "No changes needed")
 	assertUnchanged()
 	check(run(1, hash, target, "--log-level", "invalid"), "log level")
+
+	check(run(0, selected, target), "2 commits processed", "M  src/price", "1 file synchronized successfully")
+	if read(price) != "merchant\nshared\nrevised\n" || fileExists(filepath.Join(target, "unrelated")) || read(index) != before {
+		t.Fatal("list lost merchant changes, applied the skipped commit or staged changes")
+	}
+	head = commit(target, "accept selected fixes")
+	before = read(index)
+	check(run(0, hash+".."+revision, target), "2 commits processed", "A  unrelated", "1 file synchronized successfully")
+	if read(filepath.Join(target, "unrelated")) != "page layout\n" || read(price) != "merchant\nshared\nrevised\n" ||
+		read(index) != before || strings.TrimSpace(gitCMCommand(t, target, "rev-parse", "HEAD")) != head {
+		t.Fatal("range did not apply just the remaining net change to the worktree")
+	}
 }

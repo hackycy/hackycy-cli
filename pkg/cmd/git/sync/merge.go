@@ -27,9 +27,9 @@ type conflict struct {
 	path, reason string
 }
 
-func (git gitClient) merge(ctx context.Context, root, head string, fix commit) (string, []conflict, error) {
-	out, err := git.run(ctx, root, nil, "merge-tree", "--write-tree", "--merge-base="+fix.parent,
-		"--name-only", "--messages", "-z", head, fix.id)
+func (git gitClient) merge(ctx context.Context, root, ours string, step mergeStep) (string, []conflict, error) {
+	out, err := git.run(ctx, root, nil, "merge-tree", "--write-tree", "--merge-base="+step.base,
+		"--name-only", "--messages", "-z", ours, step.tip)
 	if err != nil {
 		return "", nil, err
 	}
@@ -37,7 +37,7 @@ func (git gitClient) merge(ctx context.Context, root, head string, fix commit) (
 		return "", nil, gitError("merge-tree", out)
 	}
 	tree, details, ok := bytes.Cut(out.Stdout, []byte{0})
-	if !ok || len(tree) != len(head) || strings.Trim(string(tree), "0123456789abcdef") != "" {
+	if !ok || len(tree) != len(ours) || strings.Trim(string(tree), "0123456789abcdef") != "" {
 		return "", nil, errors.New("invalid tree from git merge-tree")
 	}
 	if out.ExitCode == 1 {

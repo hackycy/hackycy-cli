@@ -53,9 +53,40 @@ func syncDocument(res result) *terminal.PresentationDocument {
 	line(terminal.VisualRoleTitle, title)
 	line(terminal.VisualRolePlain, "  Source   "+displayPath(res.source))
 	line(terminal.VisualRolePlain, "  Target   "+displayPath(res.target))
-	line(terminal.VisualRolePlain, "  Commit   "+logging.RedactDiagnostic(res.summary))
+	commits := res.plan.commits
+	count := len(commits)
+	isRange := res.plan.rangeSpec != ""
+	multiple := isRange || count > 1
+	if isRange {
+		line(terminal.VisualRolePlain, "  Mode     Commit range")
+		line(terminal.VisualRolePlain, "  Range    "+res.plan.rangeSpec)
+	} else if multiple {
+		line(terminal.VisualRolePlain, "  Mode     Commit list")
+	} else {
+		line(terminal.VisualRolePlain, "  Commit   "+logging.RedactDiagnostic(commits[0].summary))
+	}
+	if multiple {
+		line(terminal.VisualRolePlain, fmt.Sprintf("  Commits  %d", count))
+	}
 	line(terminal.VisualRoleSuccess, "  ✓ Validate repositories")
-	line(terminal.VisualRoleSuccess, "  ✓ Inspect commit")
+	if multiple {
+		line(terminal.VisualRoleSuccess, "  ✓ Inspect commits")
+		for i, c := range commits {
+			item := fmt.Sprintf("[%d/%d] %s", i+1, count, logging.RedactDiagnostic(c.summary))
+			switch {
+			case isRange:
+				line(terminal.VisualRolePlain, "  "+item)
+			case res.conflictStep == i+1:
+				line(terminal.VisualRoleError, "  ✗ "+item)
+			case res.conflictStep > 0 && i+1 > res.conflictStep:
+				line(terminal.VisualRoleMuted, "  - "+item+" (not attempted)")
+			default:
+				line(terminal.VisualRoleSuccess, "  ✓ "+item)
+			}
+		}
+	} else {
+		line(terminal.VisualRoleSuccess, "  ✓ Inspect commit")
+	}
 	if len(res.conflicts) != 0 {
 		line(terminal.VisualRoleError, "  ✗ Check conflicts")
 		line(terminal.VisualRoleTitle, "Conflicts")
@@ -68,12 +99,10 @@ func syncDocument(res result) *terminal.PresentationDocument {
 		}
 		return doc
 	}
-	line(terminal.VisualRoleSuccess, "  ✓ Check conflicts")
-	if len(res.changes) == 0 {
-		line(terminal.VisualRoleSuccess, "No changes needed. Target repository unchanged.")
-		return doc
+	if count > 0 {
+		line(terminal.VisualRoleSuccess, "  ✓ Check conflicts")
 	}
-	if !res.dryRun {
+	if !res.dryRun && len(res.changes) > 0 {
 		line(terminal.VisualRoleSuccess, "  ✓ Apply changes")
 	}
 	for _, item := range res.changes {
@@ -82,6 +111,13 @@ func syncDocument(res result) *terminal.PresentationDocument {
 			path += " -> " + displayPath(item.destination)
 		}
 		line(terminal.VisualRolePlain, "  "+item.status+"  "+path)
+	}
+	if multiple {
+		line(terminal.VisualRolePlain, quantity(count, "commit")+" processed.")
+	}
+	if len(res.changes) == 0 {
+		line(terminal.VisualRoleSuccess, "No changes needed. Target repository unchanged.")
+		return doc
 	}
 	files := quantity(len(res.changes), "file")
 	if res.dryRun {

@@ -1,7 +1,7 @@
 ycy git sync
-Apply one commit to a clean local Git worktree without staging (Git 2.45+)
+Apply a commit, linear range or ordered list to a clean local worktree without staging (Git 2.45+)
 Usage:
-  ycy git sync <commit> <target> [flags]
+  ycy git sync <commit|range|list> <target> [flags]
 Flags:
   -d, --dry-run	Check for conflicts and preview changes without modifying the target
   -h, --help	help for sync
@@ -12,3 +12,6 @@ Flags:
 Examples:
 ycy git sync a1b2c3d ../merchant-a --dry-run
 ycy git sync a1b2c3d ../merchant-a
+ycy git sync a1b2c3d..e5f6a7b ../merchant-a    # Exclude the first commit
+ycy git sync "a1b2c3d^..e5f6a7b" ../merchant-a # Include the first commit
+ycy git sync a1b2c3d,c3d4e5f,e5f6a7b ../merchant-a -d

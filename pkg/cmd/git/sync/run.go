@@ -8,13 +8,15 @@ import (
 )
 
 type result struct {
-	source, target, summary string
-	dryRun                  bool
-	changes                 []change
-	conflicts               []conflict
+	source, target string
+	plan           syncPlan
+	dryRun         bool
+	changes        []change
+	conflicts      []conflict
+	conflictStep   int
 }
 
-func (git gitClient) synchronize(ctx context.Context, cwd, hash, path string, dryRun bool) (res result, err error) {
+func (git gitClient) synchronize(ctx context.Context, cwd, spec, path string, dryRun bool) (res result, err error) {
 	if err := git.checkVersion(ctx); err != nil {
 		return result{}, err
 	}
@@ -26,14 +28,19 @@ func (git gitClient) synchronize(ctx context.Context, cwd, hash, path string, dr
 	if err != nil {
 		return result{}, err
 	}
-	fix, err := git.inspectCommit(ctx, source, hash)
+	plan, err := git.plan(ctx, source, spec)
 	if err != nil {
 		return result{}, err
 	}
-	if _, _, err := git.diff(ctx, source.root, fix.parent, fix.id, false); err != nil {
-		return result{}, fmt.Errorf("inspect source changes: %w", err)
+	res = result{source: source.root, target: target.root, plan: plan, dryRun: dryRun}
+	if len(plan.steps) == 0 {
+		return res, nil
 	}
-	res = result{source: source.root, target: target.root, summary: fix.summary, dryRun: dryRun}
+	for _, step := range plan.steps {
+		if _, _, err := git.diff(ctx, source.root, step.base, step.tip, false); err != nil {
+			return result{}, fmt.Errorf("inspect source changes: %w", err)
+		}
+	}
 	dir, err := os.MkdirTemp("", "ycy-git-sync-")
 	if err != nil {
 		return result{}, err
@@ -44,13 +51,24 @@ func (git gitClient) synchronize(ctx context.Context, cwd, hash, path string, dr
 		}
 	}()
 	isolated := git.withObjects(dir, source, target)
-	tree, conflicts, err := isolated.merge(ctx, target.root, head, fix)
-	if err != nil {
-		return result{}, err
-	}
-	if len(conflicts) != 0 {
-		res.conflicts = conflicts
-		return res, fmt.Errorf("%s detected. Target repository unchanged.", quantity(len(conflicts), "conflict"))
+	// Only the final diff may reach the worktree. Git 2.45+ accepts the
+	// previous tree directly as our side of the next three-way merge.
+	tree := head
+	for i, step := range plan.steps {
+		next, conflicts, err := isolated.merge(ctx, target.root, tree, step)
+		if err != nil {
+			return result{}, err
+		}
+		if len(conflicts) != 0 {
+			res.conflicts = conflicts
+			res.conflictStep = i + 1
+			err := fmt.Errorf("%s detected. Target repository unchanged.", quantity(len(conflicts), "conflict"))
+			if len(plan.steps) > 1 {
+				err = fmt.Errorf("commit [%d/%d] %s: %w", i+1, len(plan.steps), step.tip, err)
+			}
+			return res, err
+		}
+		tree = next
 	}
 	changes, patch, err := isolated.diff(ctx, target.root, head, tree, true)
 	if err != nil {

@@ -38,7 +38,8 @@ func TestRawDiffPathsAndUnsafeTerminalText(t *testing.T) {
 	if err != nil || !slices.Equal(changes, want) {
 		t.Fatalf("changes = %#v, %v", changes, err)
 	}
-	doc := syncDocument(result{summary: "abcd \x1b[31mred\x1b[0m", changes: changes, dryRun: true})
+	plan := syncPlan{commits: []commit{{summary: "abcd \x1b[31mred\x1b[0m"}}}
+	doc := syncDocument(result{plan: plan, changes: changes, dryRun: true})
 	output := terminal.RenderPlain(*doc)
 	if strings.Contains(output, "\x1b") || !strings.Contains(output, "\"a\\nb\" -> 新 文件") || !strings.Contains(output, "\"a\\tb\"") {
 		t.Fatal(output)

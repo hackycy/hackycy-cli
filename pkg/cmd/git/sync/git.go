@@ -154,9 +154,22 @@ func (git gitClient) cleanHead(ctx context.Context, target repository) (string, 
 }
 
 type commit struct {
-	id, parent, summary string
+	id, summary string
+	parents     []string
 }
 
+const commitFormat = "--format=%H%x00%P%x00%h %s"
+
+func parseCommit(record string) (commit, error) {
+	fields := strings.SplitN(record, "\x00", 3)
+	if len(fields) != 3 || fields[0] == "" {
+		return commit{}, errors.New("invalid source commit record")
+	}
+	return commit{id: fields[0], parents: strings.Fields(fields[1]), summary: fields[2]}, nil
+}
+
+// A range's excluded boundary may itself be a merge or a root. Validate
+// parent counts only once we know which commits are actually selected.
 func (git gitClient) inspectCommit(ctx context.Context, source repository, hash string) (commit, error) {
 	hash = strings.ToLower(hash)
 	if len(hash) < 4 || len(hash) > 64 || strings.Trim(hash, "0123456789abcdef") != "" {
@@ -174,21 +187,13 @@ func (git gitClient) inspectCommit(ctx context.Context, source repository, hash 
 		return commit{}, fmt.Errorf("ambiguous commit hash %s, use a longer hash", hash)
 	}
 	id := ids[0]
-	out, err := git.read(ctx, source.root, "log", "-1", "--no-show-signature", "--no-notes",
-		"--format=%H%x00%P%x00%h %s", id, "--")
+	out, err := git.read(ctx, source.root, "log", "-1", "--no-show-signature", "--no-notes", commitFormat, id, "--")
 	if err != nil {
 		return commit{}, fmt.Errorf("read source commit: %w", err)
 	}
-	fields := strings.SplitN(strings.TrimSuffix(string(out), "\n"), "\x00", 3)
-	if len(fields) != 3 || fields[0] != id {
+	c, err := parseCommit(strings.TrimSuffix(string(out), "\n"))
+	if err != nil || c.id != id {
 		return commit{}, fmt.Errorf("%s does not identify a commit object", hash)
 	}
-	parents := strings.Fields(fields[1])
-	if len(parents) == 0 {
-		return commit{}, errors.New("root commit or missing local parent, choose an ordinary commit with one local parent")
-	}
-	if len(parents) > 1 {
-		return commit{}, errors.New("merge commits are not supported, choose an ordinary commit with one parent")
-	}
-	return commit{id: id, parent: parents[0], summary: fields[2]}, nil
+	return c, nil
 }

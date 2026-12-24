@@ -17,6 +17,7 @@ func TestNewCmdSync(t *testing.T) {
 	for _, args := range [][]string{
 		{}, {"abcd"}, {"abcd", "../target", "extra"},
 		{"abcd", "../target"}, {"abcd", "../target", "-d"}, {"abcd", "../target", "--dry-run"},
+		{"abcd..efab", "../target"}, {"abcd^..efab", "../target", "-d"}, {"abcd,efab", "../target"},
 	} {
 		var got *Options
 		cmd := NewCmdSync(factory, func(o *Options) error {
@@ -34,7 +35,7 @@ func TestNewCmdSync(t *testing.T) {
 			}
 			continue
 		}
-		if err != nil || got == nil || got.Commit != "abcd" || got.Target != "../target" || got.DryRun != dry ||
+		if err != nil || got == nil || got.Commit != args[0] || got.Target != "../target" || got.DryRun != dry ||
 			got.Context != t.Context() || got.Git != factory.GitRunner() || got.Terminal != factory.Terminal || got.WorkingDirectory == nil {
 			t.Fatalf("args %q: %#v, %v", args, got, err)
 		}
@@ -88,7 +89,7 @@ func TestMergeErrorsAreNotClean(t *testing.T) {
 		git := localGit(runnerFunc(func(context.Context, []string, []byte, []string) (gitprocess.Output, error) {
 			return gitprocess.Output{ExitCode: code, Stdout: []byte("not a tree")}, nil
 		}))
-		if _, _, err := git.merge(t.Context(), "", "abcd", commit{}); err == nil {
+		if _, _, err := git.merge(t.Context(), "", "abcd", mergeStep{}); err == nil {
 			t.Fatalf("accepted invalid merge output for exit %d", code)
 		}
 	}

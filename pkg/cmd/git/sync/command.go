@@ -1,4 +1,4 @@
-// Package sync applies one commit to a separate local Git worktree.
+// Package sync applies selected commits to a separate local Git worktree.
 package sync
 
 import (
@@ -28,10 +28,14 @@ func NewCmdSync(factory *cmdutil.Factory, runF func(*Options) error) *cobra.Comm
 	}
 	var dryRun bool
 	command := &cobra.Command{
-		Use:     "sync <commit> <target>",
-		Short:   "Apply one commit to a clean local Git worktree without staging (Git 2.45+)",
-		Example: "  ycy git sync a1b2c3d ../merchant-a --dry-run\n  ycy git sync a1b2c3d ../merchant-a",
-		Args:    cobra.ExactArgs(2),
+		Use:   "sync <commit|range|list> <target>",
+		Short: "Apply a commit, linear range or ordered list to a clean local worktree without staging (Git 2.45+)",
+		Example: "  ycy git sync a1b2c3d ../merchant-a --dry-run\n" +
+			"  ycy git sync a1b2c3d ../merchant-a\n" +
+			"  ycy git sync a1b2c3d..e5f6a7b ../merchant-a    # Exclude the first commit\n" +
+			"  ycy git sync \"a1b2c3d^..e5f6a7b\" ../merchant-a # Include the first commit\n" +
+			"  ycy git sync a1b2c3d,c3d4e5f,e5f6a7b ../merchant-a -d",
+		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if factory == nil || factory.WorkingDirectory == nil || factory.GitRunner == nil || factory.Terminal == nil {
 				return errors.New("git sync Factory is incomplete")
