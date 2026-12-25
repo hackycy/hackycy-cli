@@ -78,6 +78,8 @@ func (handler *readOnlyHandler) ServeHTTP(writer http.ResponseWriter, request *h
 	switch {
 	case request.URL.Path == "/api/directory":
 		handler.serveDirectory(writer, request)
+	case request.URL.Path == "/api/canvas/images":
+		handler.serveCanvasImages(writer, request)
 	case request.URL.Path == "/api/image-dimensions":
 		handler.serveImageDimensions(writer, request)
 	case request.URL.Path == "/api/text":

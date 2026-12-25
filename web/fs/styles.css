@@ -477,6 +477,13 @@ button:disabled {
   min-width: 32px;
 }
 
+.command-button.canvas-scope-command {
+  width: auto;
+  padding-inline: 8px !important;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .image-canvas {
   display: flex;
   min-width: 0;

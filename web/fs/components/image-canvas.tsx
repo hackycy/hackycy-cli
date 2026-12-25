@@ -5,7 +5,7 @@ import { Eye, Image, ImageOff, List, LoaderCircle, Scan, ZoomIn, ZoomOut } from 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '../../shared/lib/utils'
 import { readImageDimensions } from '../api'
-import { matchEntryName, visibleEntries } from '../explorer-state'
+import { matchEntryName, parentDirectoryPath, visibleEntries } from '../explorer-state'
 import { canvasPoint, fitCanvas, layoutCanvas, zoomCanvas } from '../image-canvas-layout'
 import { useCanvasThumbnails } from '../image-canvas-thumbnails'
 import { formatFileSize } from './file-browser'
@@ -13,6 +13,7 @@ import { IconCommand } from './icon-command'
 
 interface ImageCanvasProps {
   entries: DirectoryEntry[]
+  scopePath?: string
   query: string
   selectedPath?: string
   previewPath?: string
@@ -79,7 +80,7 @@ function canvasImageSources(card: CanvasCard, screenEdge: number, pixelRatio: nu
   return sources
 }
 
-export function ImageCanvas({ entries, ...props }: ImageCanvasProps): React.JSX.Element {
+export function ImageCanvas({ entries, scopePath, ...props }: ImageCanvasProps): React.JSX.Element {
   const images = useMemo(() => visibleEntries(entries.filter(entry => entry.kind === 'file' && entry.previewKind === 'image'), '', 'name', 'asc'), [entries])
   const [dimensions, setDimensions] = useState<Map<string, ImageDimensions>>()
   useEffect(() => {
@@ -100,7 +101,7 @@ export function ImageCanvas({ entries, ...props }: ImageCanvasProps): React.JSX.
     return (
       <div className="centered-state" role="region" aria-label="Image canvas">
         <Image className="size-7" />
-        <span>No images in this folder</span>
+        <span>{scopePath === undefined ? 'No images in this folder' : 'No images in this folder or its subfolders'}</span>
       </div>
     )
   }
@@ -112,10 +113,10 @@ export function ImageCanvas({ entries, ...props }: ImageCanvasProps): React.JSX.
       </div>
     )
   }
-  return <CanvasSurface {...props} images={images} dimensions={dimensions} />
+  return <CanvasSurface {...props} scopePath={scopePath} images={images} dimensions={dimensions} />
 }
 
-function CanvasSurface({ images, dimensions, query, selectedPath, previewPath, onSelect, onOpen, onLocate }: Omit<ImageCanvasProps, 'entries'> & {
+function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, previewPath, onSelect, onOpen, onLocate }: Omit<ImageCanvasProps, 'entries'> & {
   images: DirectoryEntry[]
   dimensions: ReadonlyMap<string, ImageDimensions>
 }): React.JSX.Element {
@@ -398,6 +399,8 @@ function CanvasSurface({ images, dimensions, query, selectedPath, previewPath, o
 
   const noMatches = layout && cards.length === 0
   const information = viewport.information
+  const subfolder = (path: string): string => scopePath === undefined ? '' : parentDirectoryPath(scopePath ? path.slice(scopePath.length + 1) : path)
+  const informationFolder = information && subfolder(information.card.entry.path)
   return (
     <section className="image-canvas" aria-label="Image canvas">
       <div role="toolbar" aria-label="Canvas controls" className="canvas-toolbar">
@@ -438,6 +441,7 @@ function CanvasSurface({ images, dimensions, query, selectedPath, previewPath, o
         )}
         {viewport.mounted.map(({ card, x, y, width, height }) => {
           const { path, name, thumbnailUrl } = card.entry
+          const folder = subfolder(path)
           const url = thumbnails.get(path)
           const tiny = Math.max(width, height) < THUMBNAIL_MIN_EDGE
           const unavailable = !card.hasDimensions || !thumbnailUrl || url === null
@@ -454,7 +458,7 @@ function CanvasSurface({ images, dimensions, query, selectedPath, previewPath, o
               className={cn('canvas-card', tiny && 'canvas-card-tiny', (path === annotated || path === selectedPath || path === focusedPath) && 'canvas-card-highlight', path === draggedPath && 'canvas-card-dragged')}
               style={{ left: x, top: y, width, height }}
               data-image-path={path}
-              aria-label={name}
+              aria-label={folder ? `${name} in ${folder}` : name}
               aria-pressed={path === selectedPath}
               aria-describedby={information?.card === card ? informationId : undefined}
               onFocus={() => setFocusedPath(path)}
@@ -476,10 +480,11 @@ function CanvasSurface({ images, dimensions, query, selectedPath, previewPath, o
         {information && size && (
           <div
             id={informationId}
-            className={cn('canvas-information', information.y >= 42 && 'canvas-information-above')}
+            className={cn('canvas-information', information.y >= (informationFolder ? 57 : 42) && 'canvas-information-above')}
             style={{ left: Math.max(0, Math.min(information.x, size.width - Math.min(240, size.width))), top: Math.max(0, information.y), maxWidth: Math.min(240, size.width) }}
           >
             <strong title={information.card.entry.name}>{information.card.entry.name}</strong>
+            {informationFolder && <span className="truncate" title={informationFolder}>{informationFolder}</span>}
             <span>
               {information.card.hasDimensions ? `${information.card.width} × ${information.card.height} px` : 'Dimensions unavailable'}
               {' '}

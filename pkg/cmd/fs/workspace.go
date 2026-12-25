@@ -146,18 +146,11 @@ func (workspace *Workspace) RootName() string {
 }
 
 func (workspace *Workspace) List(path WorkspacePath) ([]Entry, error) {
-	directory, err := workspace.open(path)
+	directory, _, err := workspace.openDirectory(path)
 	if err != nil {
 		return nil, err
 	}
 	defer directory.Close()
-	info, err := directory.Stat()
-	if err != nil {
-		return nil, fmt.Errorf("%w: inspect %s: %v", ErrWorkspaceUnavailable, path.String(), err)
-	}
-	if !info.IsDir() {
-		return nil, fmt.Errorf("%w: %s", ErrWorkspacePathNotDir, path.String())
-	}
 	children, err := directory.ReadDir(-1)
 	if err != nil {
 		return nil, fmt.Errorf("%w: list %s: %v", ErrWorkspaceUnavailable, path.String(), err)
@@ -209,6 +202,23 @@ func (workspace *Workspace) open(path WorkspacePath) (*os.File, error) {
 		return nil, fmt.Errorf("%w: open %s: %v", ErrWorkspaceUnavailable, path.String(), err)
 	}
 	return file, nil
+}
+
+func (workspace *Workspace) openDirectory(path WorkspacePath) (*os.File, os.FileInfo, error) {
+	directory, err := workspace.open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := directory.Stat()
+	if err != nil {
+		_ = directory.Close()
+		return nil, nil, fmt.Errorf("%w: inspect %s: %v", ErrWorkspaceUnavailable, path.String(), err)
+	}
+	if !info.IsDir() {
+		_ = directory.Close()
+		return nil, nil, fmt.Errorf("%w: %s", ErrWorkspacePathNotDir, path.String())
+	}
+	return directory, info, nil
 }
 
 func (workspace *Workspace) openFile(path WorkspacePath) (*os.File, error) {

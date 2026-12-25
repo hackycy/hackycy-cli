@@ -20,6 +20,11 @@ import (
 	"github.com/chromedp/chromedp/kb"
 )
 
+const (
+	canvasPhotoView      = `.PhotoView-Portal[role="dialog"]`
+	closeCanvasPhotoView = canvasPhotoView + ` button[aria-label="Close image preview"]`
+)
+
 func writeImageCanvasFixture(t *testing.T, root string) {
 	t.Helper()
 	writeImage := func(directory, name string, width, height int) {
@@ -62,7 +67,7 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 	defer stopAllocator()
 	browser, stopBrowser := chromedp.NewContext(allocator)
 	defer stopBrowser()
-	ctx, cancel := context.WithTimeout(browser, 35*time.Second)
+	ctx, cancel := context.WithTimeout(browser, 60*time.Second)
 	defer cancel()
 	if err := chromedp.Run(ctx); err != nil {
 		t.Fatal(err)
@@ -77,6 +82,7 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 				url: location.href,
 				active: document.activeElement?.outerHTML.slice(0, 350),
 				dialog: document.querySelector('[role="dialog"]')?.innerText,
+				photo: document.querySelector('.PhotoView-Portal img')?.getAttribute('src'),
 				canvas: document.querySelector('[aria-label="Image canvas"]')?.innerText,
 			})`, &state))
 			t.Fatalf("FS image canvas (%s): %v\n%s", step, err, state)
@@ -97,13 +103,15 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 	var ratio float64
 	var subsequentRequests int
 	var originalRequested bool
+	var recursiveRequested bool
 	run("verify shared pixel scale and lazy original loading",
 		chromedp.Evaluate(fmt.Sprintf(`document.querySelector('%s').getBoundingClientRect().width / document.querySelector('%s').getBoundingClientRect().width`, wideCard, longCard), &ratio),
 		chromedp.Evaluate(`performance.getEntriesByType('resource').filter(entry => new URL(entry.name).pathname === '/api/directory').length`, &subsequentRequests),
 		chromedp.Evaluate(`performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/files/'))`, &originalRequested),
+		chromedp.Evaluate(`performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname === '/api/canvas/images')`, &recursiveRequested),
 	)
-	if math.Abs(ratio-1408.0/1184.0) > 0.001 || initialRequests != subsequentRequests || originalRequested {
-		t.Fatalf("scale ratio %.4f, directory requests %d to %d, original requested=%t", ratio, initialRequests, subsequentRequests, originalRequested)
+	if math.Abs(ratio-1408.0/1184.0) > 0.001 || initialRequests != subsequentRequests || originalRequested || recursiveRequested {
+		t.Fatalf("scale ratio %.4f, directory requests %d to %d, original requested=%t, recursive requested=%t", ratio, initialRequests, subsequentRequests, originalRequested, recursiveRequested)
 	}
 	run("render the long image at a readable resolution in the overview",
 		chromedp.Poll(fmt.Sprintf(`(() => {
@@ -122,27 +130,17 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 		chromedp.WaitNotPresent(`[role="dialog"]`, chromedp.ByQuery),
 		chromedp.Click(`[aria-label="Fit content"]`, chromedp.ByQuery),
 	)
-	run("open the original by keyboard",
+	run("open the original directly in Photo View by keyboard",
 		chromedp.Focus(longCard, chromedp.ByQuery),
 		chromedp.KeyEvent(kb.Enter),
-		chromedp.WaitVisible(`[role="dialog"] img[src="/files/long.png"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(canvasPhotoView+` img[src="/files/long.png"]`, chromedp.ByQuery),
+		chromedp.WaitNotPresent(`.preview-sheet`, chromedp.ByQuery),
+		chromedp.Poll(`document.activeElement.matches('.PhotoView-Portal button[aria-label="Close image preview"]')`, nil),
 	)
-	run("open the full-screen original",
-		chromedp.Click(`[role="dialog"] [aria-label="Open full screen image preview"]`, chromedp.ByQuery),
-		chromedp.WaitVisible(`[aria-label="Close image preview"]`, chromedp.ByQuery),
-	)
-	run("return from the full-screen original",
-		chromedp.Click(`[aria-label="Close image preview"]`, chromedp.ByQuery),
-		chromedp.Poll(`(() => {
-			const button = document.querySelector('[role="dialog"] [aria-label="Close preview"]');
-			if (!button) return false;
-			const rect = button.getBoundingClientRect();
-			return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-		})()`, nil),
-	)
-	run("close the original and restore focus",
-		chromedp.Click(`[role="dialog"] [aria-label="Close preview"]`, chromedp.ByQuery),
-		chromedp.WaitNotPresent(`[role="dialog"]`, chromedp.ByQuery),
+	run("press Escape to restore canvas focus",
+		chromedp.KeyEvent(kb.Escape),
+		chromedp.WaitNotPresent(canvasPhotoView, chromedp.ByQuery),
+		chromedp.Poll(`!new URLSearchParams(location.search).has('preview')`, nil),
 		chromedp.Poll(fmt.Sprintf(`document.activeElement.matches('%s')`, longCard), nil),
 	)
 	type position struct {
@@ -176,8 +174,10 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 	run("double-click the moved card",
 		chromedp.Click(wideCard, chromedp.ByQuery),
 		chromedp.DoubleClick(wideCard, chromedp.ByQuery),
-		chromedp.WaitVisible(`[role="dialog"] img[src="/files/wide.png"]`, chromedp.ByQuery),
-		chromedp.Click(`[role="dialog"] [aria-label="Close preview"]`, chromedp.ByQuery),
+		chromedp.WaitVisible(canvasPhotoView+` img[src="/files/wide.png"]`, chromedp.ByQuery),
+		chromedp.WaitNotPresent(`.preview-sheet`, chromedp.ByQuery),
+		chromedp.Click(closeCanvasPhotoView, chromedp.ByQuery),
+		chromedp.WaitNotPresent(canvasPhotoView, chromedp.ByQuery),
 		chromedp.Poll(fmt.Sprintf(`document.activeElement.matches('%s')`, wideCard), nil),
 		cardPosition(wideCard, &afterDrag),
 	)
@@ -228,5 +228,129 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 		input.DispatchTouchEvent(input.TouchMove, touch(55)),
 		input.DispatchTouchEvent(input.TouchEnd, nil),
 		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').getBoundingClientRect().width > %f`, mobileCard, beforeZoom.Width*1.5), nil),
+	)
+	assertRecursiveImageCanvas(run, pageURL)
+}
+
+func assertRecursiveImageCanvas(run func(string, ...chromedp.Action), pageURL string) {
+	const (
+		canvas     = `[aria-label="Image canvas"]`
+		scopeOff   = `button.canvas-scope-command[aria-pressed="false"]`
+		scopeOn    = `button.canvas-scope-command[aria-pressed="true"]`
+		firstCard  = canvas + ` button[data-image-path="designs/version-a/same.png"]`
+		secondCard = canvas + ` button[data-image-path="designs/version-b/same.png"]`
+		search     = `input[aria-label="Search folder and subfolders"]`
+	)
+	run("offer recursive Canvas from an empty folder",
+		emulation.SetTouchEmulationEnabled(false),
+		emulation.SetDeviceMetricsOverride(1280, 800, 1, false),
+		chromedp.Navigate(pageURL+"/browse/designs?view=canvas"),
+		chromedp.WaitVisible(scopeOff, chromedp.ByQuery),
+		chromedp.Poll(`document.querySelector('[aria-label="Image canvas"]')?.textContent.trim() === 'No images in this folder'`, nil),
+		chromedp.Evaluate(`(() => {
+			const fetch = window.fetch.bind(window);
+			const scan = window.canvasScanTest = { requests: 0, aborted: false };
+			window.fetch = (url, options) => {
+				if (new URL(url, location.href).pathname !== '/api/canvas/images') return fetch(url, options);
+				scan.requests++;
+				if (scan.requests === 1) {
+					options.signal.addEventListener('abort', () => { scan.aborted = true; }, { once: true });
+					return new Promise(resolve => {
+						scan.release = () => resolve(new Response(JSON.stringify({ version: 1, path: 'designs', entries: [], skippedDirectories: 17 })));
+					});
+				}
+				if (scan.requests === 2) {
+					return Promise.resolve(new Response(JSON.stringify({ error: { message: 'Test scan unavailable' } }), { status: 503 }));
+				}
+				return fetch(url, options);
+			};
+		})()`, nil),
+	)
+	run("cancel a pending scan when the toggle is turned off",
+		chromedp.Focus(scopeOff, chromedp.ByQuery),
+		chromedp.KeyEvent(" "),
+		chromedp.WaitVisible(scopeOn, chromedp.ByQuery),
+		chromedp.Poll(`window.canvasScanTest.requests === 1 && document.querySelector('[aria-label="Image canvas"]')?.textContent.includes('Scanning subfolders')`, nil),
+		chromedp.Click(scopeOn, chromedp.ByQuery),
+		chromedp.WaitVisible(scopeOff, chromedp.ByQuery),
+		chromedp.Poll(`window.canvasScanTest.aborted`, nil),
+	)
+	run("retry a failed scan and ignore a late result from the previous scope",
+		chromedp.Click(scopeOff, chromedp.ByQuery),
+		chromedp.Poll(`document.querySelector('[aria-label="Image canvas"] [role="alert"]')?.textContent === 'Test scan unavailable'`, nil),
+		chromedp.Evaluate(`window.canvasScanTest.release()`, nil),
+		chromedp.Click(canvas+` button`, chromedp.ByQuery),
+		chromedp.WaitVisible(firstCard+` img`, chromedp.ByQuery),
+		chromedp.WaitVisible(secondCard+` img`, chromedp.ByQuery),
+		chromedp.Poll(`new URLSearchParams(location.search).get('recursive') === '1'`, nil),
+	)
+	run("identify same-name cards and match only filenames in search",
+		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').getAttribute('aria-label') === 'same.png in version-a' && document.querySelector('%s').getAttribute('aria-label') === 'same.png in version-b'`, firstCard, secondCard), nil),
+		chromedp.SendKeys(search, "version-a", chromedp.ByQuery),
+		chromedp.Poll(`document.querySelector('[aria-label="Image canvas"]')?.textContent.includes('No images match your search')`, nil),
+		chromedp.Click(`button[aria-label="Clear search"]`, chromedp.ByQuery),
+		chromedp.SendKeys(search, "same", chromedp.ByQuery),
+		chromedp.WaitVisible(firstCard, chromedp.ByQuery),
+		chromedp.WaitVisible(secondCard, chromedp.ByQuery),
+	)
+	for _, version := range []string{"version-a", "version-b"} {
+		directory := "designs/" + version
+		path := directory + "/same.png"
+		card := fmt.Sprintf(`%s button[data-image-path="%s"]`, canvas, path)
+		run("open and locate nested "+path,
+			chromedp.Focus(card, chromedp.ByQuery),
+			chromedp.KeyEvent(kb.Enter),
+			chromedp.WaitVisible(fmt.Sprintf(`%s img[src="/files/%s"]`, canvasPhotoView, path), chromedp.ByQuery),
+			chromedp.WaitNotPresent(`.preview-sheet`, chromedp.ByQuery),
+			chromedp.Poll(fmt.Sprintf(`location.pathname === '/browse/designs' && new URLSearchParams(location.search).get('preview') === '%s'`, path), nil),
+			chromedp.Click(closeCanvasPhotoView, chromedp.ByQuery),
+			chromedp.Poll(fmt.Sprintf(`document.activeElement.matches('%s')`, card), nil),
+			chromedp.Click(`button[aria-label="Locate in list"]`, chromedp.ByQuery),
+			chromedp.Poll(fmt.Sprintf(`location.pathname === '/browse/%s' && location.search === '?view=list' && document.activeElement.matches('[role="option"][aria-selected="true"][data-entry-path="%s"]')`, directory, path), nil),
+			chromedp.Poll(`document.querySelector('input[aria-label="Search current folder"]').value === ''`, nil),
+			chromedp.NavigateBack(),
+			chromedp.WaitVisible(scopeOn, chromedp.ByQuery),
+			chromedp.WaitVisible(card, chromedp.ByQuery),
+		)
+	}
+	run("restore recursive scope with browser history and when changing folders",
+		chromedp.NavigateForward(),
+		chromedp.Poll(`location.pathname === '/browse/designs/version-b' && location.search === '?view=list'`, nil),
+		chromedp.NavigateBack(),
+		chromedp.WaitVisible(scopeOn, chromedp.ByQuery),
+		chromedp.Click(`.tree-label[title="version-a"]`, chromedp.ByQuery),
+		chromedp.Poll(`location.pathname === '/browse/designs/version-a' && new URLSearchParams(location.search).get('recursive') === '1'`, nil),
+		chromedp.WaitVisible(firstCard, chromedp.ByQuery),
+		chromedp.WaitNotPresent(secondCard, chromedp.ByQuery),
+	)
+	const original = canvasPhotoView + ` img[src="/files/designs/version-b/same.png"]`
+	run("open and reload a direct recursive preview link",
+		chromedp.Navigate(pageURL+"/browse/designs?view=canvas&recursive=1&preview=designs%2Fversion-b%2Fsame.png"),
+		chromedp.WaitVisible(original, chromedp.ByQuery),
+		chromedp.Reload(),
+		chromedp.WaitVisible(original, chromedp.ByQuery),
+		chromedp.WaitNotPresent(`.preview-sheet`, chromedp.ByQuery),
+		chromedp.Click(closeCanvasPhotoView, chromedp.ByQuery),
+		chromedp.WaitNotPresent(`[role="dialog"]`, chromedp.ByQuery),
+	)
+	run("change scope on a narrow touch viewport",
+		emulation.SetDeviceMetricsOverride(390, 844, 1, true),
+		emulation.SetTouchEmulationEnabled(true).WithMaxTouchPoints(2),
+		chromedp.Click(scopeOn, chromedp.ByQuery),
+		chromedp.WaitVisible(scopeOff, chromedp.ByQuery),
+		chromedp.Poll(`location.search === '?view=canvas' && document.querySelector('[aria-label="Image canvas"]')?.textContent.trim() === 'No images in this folder'`, nil),
+		chromedp.Click(scopeOff, chromedp.ByQuery),
+		chromedp.WaitVisible(scopeOn, chromedp.ByQuery),
+		chromedp.WaitVisible(firstCard, chromedp.ByQuery),
+		chromedp.WaitVisible(secondCard, chromedp.ByQuery),
+	)
+	const viewOriginal = `button[aria-label="View original"]`
+	run("open a nested original from the canvas toolbar on mobile",
+		chromedp.Click(secondCard, chromedp.ByQuery),
+		chromedp.Click(viewOriginal, chromedp.ByQuery),
+		chromedp.WaitVisible(original, chromedp.ByQuery),
+		chromedp.WaitNotPresent(`.preview-sheet`, chromedp.ByQuery),
+		chromedp.Click(closeCanvasPhotoView, chromedp.ByQuery),
+		chromedp.Poll(fmt.Sprintf(`document.activeElement.matches('%s')`, viewOriginal), nil),
 	)
 }

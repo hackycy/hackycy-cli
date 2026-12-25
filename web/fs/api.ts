@@ -32,6 +32,13 @@ export interface DirectoryListing {
   entries: DirectoryEntry[]
 }
 
+export interface CanvasImageListing {
+  version: 1
+  path: string
+  entries: DirectoryEntry[]
+  skippedDirectories: number
+}
+
 export interface ImageDimensions {
   width: number
   height: number

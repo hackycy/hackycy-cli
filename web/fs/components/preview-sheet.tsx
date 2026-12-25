@@ -1,14 +1,13 @@
-import type { OverlayRenderProps } from 'react-photo-view/dist/types'
 import type { DirectoryEntry, TextPreview } from '../api'
 import type { TextEditorTarget } from './text-editor-dialog'
 import { File as CodeFile } from '@pierre/diffs/react'
-import { Download, ExternalLink, FileQuestion, LoaderCircle, Maximize2, Pencil, RefreshCcw, RotateCcw, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Download, ExternalLink, FileQuestion, LoaderCircle, Maximize2, Pencil, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { PhotoSlider } from 'react-photo-view'
 import { Button } from '../../shared/components/ui/button'
 import { Sheet, SheetContent } from '../../shared/components/ui/sheet'
 import { apiJson } from '../api'
 import { formatFileSize } from './file-browser'
+import { ImageViewer } from './image-viewer'
 
 interface PreviewProps {
   entry: DirectoryEntry
@@ -28,7 +27,7 @@ export function PreviewPane(props: PreviewProps): React.JSX.Element {
   )
 }
 
-export function PreviewSheet({ entry, onCloseAutoFocus, ...props }: Omit<PreviewProps, 'entry'> & { entry?: DirectoryEntry, onCloseAutoFocus?: (event: Event) => void }): React.JSX.Element {
+export function PreviewSheet({ entry, ...props }: Omit<PreviewProps, 'entry'> & { entry?: DirectoryEntry }): React.JSX.Element {
   return (
     <Sheet open={entry !== undefined} modal={!props.imageViewerOpen} onOpenChange={open => !open && !props.imageViewerOpen && props.onClose()}>
       {entry && (
@@ -39,7 +38,6 @@ export function PreviewSheet({ entry, onCloseAutoFocus, ...props }: Omit<Preview
           closeLabel="Close preview"
           className="mobile-sheet preview-sheet flex w-[min(96vw,760px)] flex-col"
           onEscapeKeyDown={event => props.imageViewerOpen && event.preventDefault()}
-          onCloseAutoFocus={onCloseAutoFocus}
         >
           <PreviewContent entry={entry} {...props} hideClose />
         </SheetContent>
@@ -135,7 +133,7 @@ function PreviewBody({ entry, theme, text, error, imageViewerOpen, onImageViewer
             <img src={entry.fileUrl} alt={entry.name} draggable={false} className="max-h-full max-w-full object-contain" />
           </button>
         </div>
-        <PhotoSlider images={[{ key: entry.path, src: entry.fileUrl }]} visible={imageViewerOpen} loop={false} onClose={() => onImageViewerOpenChange(false)} toolbarRender={props => <ImageViewerToolbar {...props} />} />
+        <ImageViewer path={entry.path} src={entry.fileUrl} open={imageViewerOpen} onClose={() => onImageViewerOpenChange(false)} />
       </>
     )
   }
@@ -157,25 +155,6 @@ function PreviewBody({ entry, theme, text, error, imageViewerOpen, onImageViewer
     return <div role="region" aria-label={`Code preview of ${entry.name}`} tabIndex={0} className="text-preview-scroll code-preview-scroll min-h-0 flex-1 bg-code"><CodeFile file={{ name: entry.name, contents: text.text, lang: entry.syntaxLanguage, cacheKey: `${entry.path}:${text.revision}` }} options={{ disableFileHeader: true, overflow: 'scroll', themeType: theme }} /></div>
   }
   return <div role="region" aria-label={`Text preview of ${entry.name}`} tabIndex={0} className="text-preview-scroll min-h-0 flex-1 bg-code"><pre className="min-w-max p-4 font-mono text-xs leading-5 text-foreground"><code>{text.text}</code></pre></div>
-}
-
-function ImageViewerToolbar({ scale, rotate, onScale, onRotate, onClose }: OverlayRenderProps): React.JSX.Element {
-  const tools = [
-    { label: 'Zoom out', icon: <ZoomOut />, action: () => onScale(scale - 0.5) },
-    { label: 'Zoom in', icon: <ZoomIn />, action: () => onScale(scale + 0.5) },
-    { label: 'Rotate left', icon: <RotateCcw />, action: () => onRotate(rotate - 90) },
-    { label: 'Rotate right', icon: <RotateCw />, action: () => onRotate(rotate + 90) },
-    {
-      label: 'Reset image',
-      icon: <RefreshCcw />,
-      action: () => {
-        onScale(1)
-        onRotate(0)
-      },
-    },
-    { label: 'Close image preview', icon: <X />, action: () => onClose() },
-  ]
-  return <div role="toolbar" aria-label="Image preview controls" className="image-viewer-toolbar">{tools.map(tool => <button key={tool.label} type="button" className="image-viewer-tool" title={tool.label} aria-label={tool.label} onClick={tool.action}>{tool.icon}</button>)}</div>
 }
 
 function PreviewLoading(): React.JSX.Element {
