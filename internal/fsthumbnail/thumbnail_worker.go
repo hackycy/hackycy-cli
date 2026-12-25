@@ -10,15 +10,16 @@ import (
 const (
 	thumbnailWorkerArgument              = "--internal-thumbnail-worker"
 	maxThumbnailWorkerMIMEBytes          = 128
-	maxThumbnailWorkerRequestFrameBytes  = maxThumbnailSourceBytes + maxThumbnailWorkerMIMEBytes + 14
+	maxThumbnailWorkerRequestFrameBytes  = maxThumbnailSourceBytes + maxThumbnailWorkerMIMEBytes + thumbnailWorkerRequestHeaderBytes
 	maxThumbnailWorkerResponseFrameBytes = maxThumbnailSourceBytes + 13
 	maxThumbnailWorkerErrorMessageBytes  = 4096
-	thumbnailWorkerRequestHeaderBytes    = 14
+	thumbnailWorkerRequestHeaderBytes    = 15
 	thumbnailWorkerResponseHeaderBytes   = 13
 )
 
 type thumbnailWorkerRequest struct {
 	id       uint64
+	variant  Variant
 	mimeType string
 	source   []byte
 }
@@ -44,7 +45,7 @@ func RunThumbnailWorker(input io.Reader, output io.Writer) error {
 		if err != nil {
 			return err
 		}
-		thumbnail, err := convertThumbnail(request.mimeType, request.source)
+		thumbnail, err := Convert(request.variant, request.mimeType, request.source)
 		response := thumbnailWorkerResponse{id: request.id, ok: err == nil, payload: thumbnail}
 		if err != nil {
 			response.payload = []byte(limitThumbnailWorkerError(err.Error()))
@@ -66,7 +67,8 @@ func readThumbnailWorkerRequest(input io.Reader) (thumbnailWorkerRequest, error)
 	request := thumbnailWorkerRequest{id: binary.BigEndian.Uint64(frame[:8])}
 	mimeLength := int(binary.BigEndian.Uint16(frame[8:10]))
 	sourceLength := int(binary.BigEndian.Uint32(frame[10:14]))
-	if mimeLength > maxThumbnailWorkerMIMEBytes || sourceLength > maxThumbnailSourceBytes || len(frame) != thumbnailWorkerRequestHeaderBytes+mimeLength+sourceLength {
+	request.variant = Variant(frame[14])
+	if request.variant > Canvas || mimeLength > maxThumbnailWorkerMIMEBytes || sourceLength > maxThumbnailSourceBytes || len(frame) != thumbnailWorkerRequestHeaderBytes+mimeLength+sourceLength {
 		return thumbnailWorkerRequest{}, fmt.Errorf("thumbnail worker: malformed request frame")
 	}
 	request.mimeType = string(frame[thumbnailWorkerRequestHeaderBytes : thumbnailWorkerRequestHeaderBytes+mimeLength])
@@ -82,6 +84,7 @@ func writeThumbnailWorkerRequest(output io.Writer, request thumbnailWorkerReques
 	binary.BigEndian.PutUint64(frame[:8], request.id)
 	binary.BigEndian.PutUint16(frame[8:10], uint16(len(request.mimeType)))
 	binary.BigEndian.PutUint32(frame[10:14], uint32(len(request.source)))
+	frame[14] = byte(request.variant)
 	copy(frame[thumbnailWorkerRequestHeaderBytes:], request.mimeType)
 	copy(frame[thumbnailWorkerRequestHeaderBytes+len(request.mimeType):], request.source)
 	return writeThumbnailWorkerFrame(output, frame)

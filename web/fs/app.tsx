@@ -30,6 +30,7 @@ import {
   PanelRight,
   Pencil,
   RefreshCw,
+  Scan,
   Scissors,
   Search,
   Sun,
@@ -50,6 +51,8 @@ import { ActivityCenter } from './components/activity-center'
 import { DeleteDialog } from './components/delete-dialog'
 import { DownloadDialog } from './components/download-dialog'
 import { FileBrowser } from './components/file-browser'
+import { IconCommand } from './components/icon-command'
+import { ImageCanvas } from './components/image-canvas'
 import { NavigationPane } from './components/navigation-pane'
 import { PreviewPane, PreviewSheet } from './components/preview-sheet'
 import { RenameDialog } from './components/rename-dialog'
@@ -78,27 +81,46 @@ import {
 interface RouteState {
   directoryPath: string
   previewPath?: string
+  viewMode?: ViewMode
   error?: string
 }
 
 function routeState(): RouteState {
   const pathname = window.location.pathname
+  const params = new URLSearchParams(window.location.search)
+  const view = params.get('view')
+  const viewMode = view === 'list' || view === 'grid' || view === 'canvas' ? view : undefined
   const encodedPath = pathname === '/' || pathname === '/browse'
     ? ''
     : pathname.startsWith('/browse/') ? pathname.slice('/browse/'.length) : ''
   try {
     return {
       directoryPath: encodedPath.split('/').filter(Boolean).map(decodeURIComponent).join('/'),
-      previewPath: new URLSearchParams(window.location.search).get('preview') ?? undefined,
+      previewPath: params.get('preview') ?? undefined,
+      viewMode,
     }
   }
   catch {
-    return { directoryPath: '', error: 'The browser path is not valid URL encoding.' }
+    return { directoryPath: '', viewMode, error: 'The browser path is not valid URL encoding.' }
   }
 }
 
-function browserUrl(relativePath: string): string {
-  return relativePath ? `/browse/${relativePath.split('/').map(encodeURIComponent).join('/')}` : '/'
+function browserUrl(relativePath: string, mode: ViewMode, previewPath?: string): URL {
+  const path = relativePath ? `/browse/${relativePath.split('/').map(encodeURIComponent).join('/')}` : '/'
+  const url = new URL(path, window.location.origin)
+  url.searchParams.set('view', mode)
+  if (previewPath)
+    url.searchParams.set('preview', previewPath)
+  return url
+}
+
+function preferredFileView(): ViewMode {
+  try {
+    return localStorage.getItem('ycy-fs-view') === '"grid"' ? 'grid' : 'list'
+  }
+  catch {
+    return 'list'
+  }
 }
 
 function useStoredValue<T>(key: string, fallback: () => T): [T, (value: T) => void] {
@@ -285,15 +307,18 @@ function ExplorerApp({
   const [routeError, setRouteError] = useState(initialRoute.error)
   const [navigation, setNavigation] = useState<NavigationHistory>(() => createNavigationHistory(initialRoute.directoryPath))
   const navigationRef = useRef(navigation)
-  const [listing, setListing] = useState<DirectoryListing>()
+  const [listingResult, setListingResult] = useState<{ listing: DirectoryListing, revision: number }>()
+  const listing = listingResult?.listing.path === directoryPath ? listingResult.listing : undefined
+  const [rootName, setRootName] = useState('Root')
   const [loadError, setLoadError] = useState<string>()
   const [loading, setLoading] = useState(true)
   const [reloadVersion, setReloadVersion] = useState(0)
-  const [viewMode, setViewMode] = useStoredValue<ViewMode>('ycy-fs-view', () => 'list')
+  const [viewMode, setViewMode] = useState(() => initialRoute.viewMode ?? preferredFileView())
   const [sortKey, setSortKey] = useStoredValue<SortKey>('ycy-fs-sort', () => 'name')
   const [sortDirection, setSortDirection] = useStoredValue<SortDirection>('ycy-fs-sort-direction', () => 'asc')
   const [query, setQuery] = useState('')
   const [selection, setSelection] = useState<ExplorerSelection>({ paths: [] })
+  const [locatedPath, setLocatedPath] = useState<string>()
   const [clipboard, setClipboard] = useState<ExplorerClipboard>()
   const [creatingFolder, setCreatingFolder] = useState(false)
   const [renamingPath, setRenamingPath] = useState<string>()
@@ -316,7 +341,8 @@ function ExplorerApp({
   const [toast, setToast] = useState<string>()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const uploadControllersRef = useRef(new Map<string, AbortController>())
-  const currentRouteRef = useRef({ directoryPath, previewPath })
+  const currentRouteRef = useRef({ directoryPath, previewPath, viewMode })
+  const previewReturnFocusRef = useRef<HTMLElement>(null)
   const editorDirtyRef = useRef(editorDirty)
   const revertingPopStateRef = useRef(false)
   const activeResizeHandleRef = useRef<'navigation' | 'preview' | undefined>(undefined)
@@ -354,15 +380,17 @@ function ExplorerApp({
   }, [navigation])
 
   useEffect(() => {
-    currentRouteRef.current = { directoryPath, previewPath }
-  }, [directoryPath, previewPath])
+    currentRouteRef.current = { directoryPath, previewPath, viewMode }
+  }, [directoryPath, previewPath, viewMode])
 
   useEffect(() => {
     editorDirtyRef.current = editorDirty
   }, [editorDirty])
 
   useEffect(() => {
-    history.replaceState({ fsCursor: 0 }, '', window.location.href)
+    const initialUrl = new URL(window.location.href)
+    initialUrl.searchParams.set('view', currentRouteRef.current.viewMode)
+    history.replaceState({ fsCursor: 0 }, '', initialUrl)
     const popstate = (event: PopStateEvent): void => {
       const next = routeState()
       const cursor = typeof event.state?.fsCursor === 'number' ? event.state.fsCursor : undefined
@@ -378,9 +406,7 @@ function ExplorerApp({
             history.go(navigationRef.current.cursor - cursor)
           }
           else {
-            const restoreUrl = new URL(browserUrl(current.directoryPath), window.location.origin)
-            if (current.previewPath)
-              restoreUrl.searchParams.set('preview', current.previewPath)
+            const restoreUrl = browserUrl(current.directoryPath, current.viewMode, current.previewPath)
             history.replaceState({ fsCursor: navigationRef.current.cursor }, '', restoreUrl)
           }
           return
@@ -390,14 +416,21 @@ function ExplorerApp({
         setNavigation(current => ({ ...current, cursor }))
       else
         setNavigation(createNavigationHistory(next.directoryPath))
+      if (currentRouteRef.current.directoryPath !== next.directoryPath) {
+        setListingResult(undefined)
+        setLoading(true)
+        setLoadError(undefined)
+      }
       setDirectoryPath(next.directoryPath)
       setPreviewPath(next.previewPath)
+      setViewMode(next.viewMode ?? preferredFileView())
       setEditingTarget(undefined)
       setEditorDirty(false)
       setImageViewerOpen(false)
       setRouteError(next.error)
       setQuery('')
       setSelection({ paths: [] })
+      setLocatedPath(undefined)
       setCreatingFolder(false)
       setRenamingPath(undefined)
       setEditingError(undefined)
@@ -412,7 +445,10 @@ function ExplorerApp({
     setLoadError(undefined)
     void apiJson<DirectoryListing>(`/api/directory?path=${encodeURIComponent(directoryPath)}`, { signal: controller.signal })
       .then((next) => {
-        setListing(next)
+        if (controller.signal.aborted)
+          return
+        setListingResult({ listing: next, revision: reloadVersion })
+        setRootName(next.rootName)
         setRouteError(undefined)
         const available = new Set(next.entries.map(entry => entry.path))
         setSelection(current => ({
@@ -543,9 +579,12 @@ function ExplorerApp({
     if (editorDirty && !window.confirm('Discard unsaved changes?'))
       return
     const next = pushNavigation(navigationRef.current, path)
-    history.pushState({ fsCursor: next.cursor }, '', browserUrl(path))
+    history.pushState({ fsCursor: next.cursor }, '', browserUrl(path, viewMode))
     setNavigation(next)
     setDirectoryPath(path)
+    setListingResult(undefined)
+    setLoading(true)
+    setLoadError(undefined)
     setPreviewPath(undefined)
     setEditingTarget(undefined)
     setEditorDirty(false)
@@ -553,11 +592,12 @@ function ExplorerApp({
     setRouteError(undefined)
     setQuery('')
     setSelection({ paths: [] })
+    setLocatedPath(undefined)
     setCreatingFolder(false)
     setRenamingPath(undefined)
     setEditingError(undefined)
     setMobileNavigation(false)
-  }, [directoryPath, editorDirty])
+  }, [directoryPath, editorDirty, viewMode])
 
   const moveHistory = (offset: -1 | 1): void => {
     // eslint-disable-next-line no-alert
@@ -601,11 +641,13 @@ function ExplorerApp({
       return
 
     const next = pushNavigation(navigationRef.current, parentPath)
-    const previewUrl = new URL(browserUrl(parentPath), window.location.origin)
-    previewUrl.searchParams.set('preview', entry.path)
+    const previewUrl = browserUrl(parentPath, viewMode, entry.path)
     history.pushState({ fsCursor: next.cursor }, '', previewUrl)
     setNavigation(next)
     setDirectoryPath(parentPath)
+    setListingResult(undefined)
+    setLoading(true)
+    setLoadError(undefined)
     setPreviewPath(entry.path)
     setEditingTarget(undefined)
     setEditorDirty(false)
@@ -613,10 +655,11 @@ function ExplorerApp({
     setRouteError(undefined)
     setQuery('')
     setSelection({ paths: [entry.path], anchorPath: entry.path })
+    setLocatedPath(undefined)
     setCreatingFolder(false)
     setRenamingPath(undefined)
     setEditingError(undefined)
-  }, [directoryPath, openPreview, editorDirty, previewPath])
+  }, [directoryPath, openPreview, editorDirty, viewMode])
 
   const closePreview = useCallback((confirmed = false): void => {
     // eslint-disable-next-line no-alert
@@ -630,6 +673,48 @@ function ExplorerApp({
     setEditorDirty(false)
     setImageViewerOpen(false)
   }, [editorDirty])
+
+  const changeView = (mode: ViewMode, locate?: DirectoryEntry): boolean => {
+    if (mode === viewMode)
+      return true
+    const switchingCanvas = mode === 'canvas' || viewMode === 'canvas'
+    // eslint-disable-next-line no-alert
+    if (switchingCanvas && editorDirty && !window.confirm('Discard unsaved changes?'))
+      return false
+    const next = pushNavigation(navigationRef.current, directoryPath)
+    history.pushState({ fsCursor: next.cursor }, '', browserUrl(directoryPath, mode, switchingCanvas ? undefined : previewPath))
+    setNavigation(next)
+    setViewMode(mode)
+    if (mode !== 'canvas') {
+      try {
+        localStorage.setItem('ycy-fs-view', JSON.stringify(mode))
+      }
+      catch {}
+    }
+    if (!switchingCanvas)
+      return true
+    setPreviewPath(undefined)
+    setImageViewerOpen(false)
+    setEditingTarget(undefined)
+    setEditorDirty(false)
+    setCreatingFolder(false)
+    setRenamingPath(undefined)
+    setEditingError(undefined)
+    setSelection(locate ? { paths: [locate.path], anchorPath: locate.path } : { paths: [] })
+    setLocatedPath(locate?.path)
+    return true
+  }
+
+  const restoreCanvasFocus = (event: Event): void => {
+    if (currentRouteRef.current.previewPath !== undefined)
+      return
+    const target = previewReturnFocusRef.current
+    previewReturnFocusRef.current = null
+    if (!target?.isConnected)
+      return
+    event.preventDefault()
+    target.focus({ preventScroll: true })
+  }
 
   const changeSort = (key: SortKey): void => {
     if (key === sortKey) {
@@ -766,8 +851,8 @@ function ExplorerApp({
   }, [])
 
   const entries = useMemo(
-    () => visibleEntries(listing?.entries ?? [], query, sortKey, sortDirection),
-    [listing?.entries, query, sortDirection, sortKey],
+    () => viewMode === 'canvas' ? [] : visibleEntries(listing?.entries ?? [], query, sortKey, sortDirection),
+    [listing?.entries, query, sortDirection, sortKey, viewMode],
   )
 
   const selectAll = (): void => {
@@ -802,6 +887,8 @@ function ExplorerApp({
 
   const startCreateFolder = (): void => {
     if (!managementEnabled || operationBusy)
+      return
+    if (viewMode === 'canvas' && !changeView('list'))
       return
     setCreatingFolder(true)
     setRenamingPath(undefined)
@@ -1033,17 +1120,41 @@ function ExplorerApp({
     setEditingError(undefined)
   }
 
+  const canvasListing = listingResult?.revision === reloadVersion ? listing : undefined
   const fileArea = (
     <main className="flex h-full min-h-0 flex-1 flex-col bg-content">
-      {loading && !listing && <CenteredState icon={<LoaderCircle className="size-5 animate-spin" />} label="Loading folder" />}
-      {!loading && visibleError && !listing && <CenteredState icon={<FolderOpen className="size-6" />} label="Folder unavailable" />}
-      {listing && (
+      {!(viewMode === 'canvas' ? canvasListing : listing) && (loading || !visibleError
+        ? <CenteredState icon={<LoaderCircle className="size-5 animate-spin" />} label="Loading folder" />
+        : <CenteredState icon={<FolderOpen className="size-6" />} label="Folder unavailable" />)}
+      {canvasListing && viewMode === 'canvas' && (
+        <ImageCanvas
+          key={`${directoryPath}:${reloadVersion}`}
+          entries={canvasListing.entries}
+          query={query}
+          selectedPath={selection.paths[0]}
+          previewPath={previewPath}
+          onSelect={(entry) => {
+            setSelection(entry ? { paths: [entry.path], anchorPath: entry.path } : { paths: [] })
+          }}
+          onOpen={(entry, trigger) => {
+            previewReturnFocusRef.current = trigger
+            openPreview(entry)
+          }}
+          onLocate={(entry) => {
+            if (changeView('list', entry))
+              setQuery('')
+          }}
+        />
+      )}
+      {listing && viewMode !== 'canvas' && (
         <FileBrowser
           entries={entries}
           viewMode={viewMode}
           sortKey={sortKey}
           direction={sortDirection}
           selectedPaths={selectedSet}
+          locatedPath={locatedPath}
+          onLocated={() => setLocatedPath(undefined)}
           managementEnabled={managementEnabled}
           canPaste={clipboard !== undefined}
           creatingFolder={creatingFolder}
@@ -1070,10 +1181,14 @@ function ExplorerApp({
 
   const navigationPane = (
     <NavigationPane
-      rootName={listing?.rootName ?? 'Root'}
+      rootName={rootName}
       currentPath={directoryPath}
       previewPath={previewPath}
       revision={reloadVersion}
+      currentListing={listingResult}
+      currentError={loadError}
+      foldersOnly={viewMode === 'canvas'}
+      onRefreshCurrent={refresh}
       onNavigate={navigate}
       onOpenFile={openTreeFile}
     />
@@ -1116,7 +1231,7 @@ function ExplorerApp({
           <Tooltip label="Forward"><Button className="command-button" size="icon" variant="ghost" aria-label="Forward" disabled={navigation.cursor >= navigation.paths.length - 1} onClick={() => moveHistory(1)}><ArrowRight className="size-4" /></Button></Tooltip>
           <Tooltip label="Up"><Button className="command-button" size="icon" variant="ghost" aria-label="Up" disabled={!listing?.parentPath && directoryPath === ''} onClick={() => navigate(listing?.parentPath ?? '')}><ArrowUp className="size-4" /></Button></Tooltip>
         </div>
-        <Breadcrumb path={listing?.path ?? directoryPath} rootName={listing?.rootName ?? 'Root'} onNavigate={navigate} />
+        <Breadcrumb path={listing?.path ?? directoryPath} rootName={rootName} onNavigate={navigate} />
         <label className="search-box">
           <Search className="size-3.5 shrink-0 text-muted-foreground" />
           <input
@@ -1167,18 +1282,21 @@ function ExplorerApp({
           </div>
         )}
         {managementEnabled && <span className="command-separator desktop-command" />}
-        <div className="view-switch desktop-command">
-          <IconCommand icon={<List />} label="Details view" pressed={viewMode === 'list'} onClick={() => setViewMode('list')} />
-          <IconCommand icon={<Grid2X2 />} label="Grid view" pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')} />
+        <div className="view-switch desktop-command" role="group" aria-label="File view">
+          <IconCommand icon={<List />} label="Details view" pressed={viewMode === 'list'} onClick={() => changeView('list')} />
+          <IconCommand icon={<Grid2X2 />} label="Grid view" pressed={viewMode === 'grid'} onClick={() => changeView('grid')} />
+          <IconCommand icon={<Scan />} label="Canvas view" pressed={viewMode === 'canvas'} onClick={() => changeView('canvas')} />
         </div>
-        <IconCommand className="desktop-command" icon={<PanelRight />} label="Preview selected file" disabled={selectedEntries.length !== 1 || selectedEntries[0]?.kind !== 'file'} pressed={previewEntry !== undefined} onClick={() => selectedEntries[0] && openPreview(selectedEntries[0])} />
+        {mobile && <IconCommand icon={<Scan />} label="Canvas view" pressed={viewMode === 'canvas'} onClick={() => changeView('canvas')} />}
+        {viewMode !== 'canvas' && <IconCommand className="desktop-command" icon={<PanelRight />} label="Preview selected file" disabled={selectedEntries.length !== 1 || selectedEntries[0]?.kind !== 'file'} pressed={previewEntry !== undefined} onClick={() => selectedEntries[0] && openPreview(selectedEntries[0])} />}
         <IconCommand className="desktop-command" icon={<RefreshCw className={loading ? 'animate-spin' : ''} />} label="Refresh" disabled={loading} onClick={refresh} />
         <MoreMenu
           mobile={mobile}
+          viewMode={viewMode}
           managementEnabled={managementEnabled}
           hasSelection={selection.paths.length > 0}
           oneSelected={selectedEntries.length === 1}
-          canSelectAll={entries.length > 0}
+          canSelectAll={viewMode !== 'canvas' && entries.length > 0}
           canPaste={clipboard !== undefined}
           canExtract={canExtractSelection}
           sortKey={sortKey}
@@ -1190,8 +1308,8 @@ function ExplorerApp({
           onRename={() => selectedEntries[0] && startRename(selectedEntries[0])}
           onDelete={() => requestDelete()}
           onSelectAll={selectAll}
-          onList={() => setViewMode('list')}
-          onGrid={() => setViewMode('grid')}
+          onList={() => changeView('list')}
+          onGrid={() => changeView('grid')}
           onPreview={() => selectedEntries[0] && openPreview(selectedEntries[0])}
           onRefresh={refresh}
           onSort={chooseSort}
@@ -1224,7 +1342,7 @@ function ExplorerApp({
                   <span />
                 </Separator>
                 <Panel id="files" minSize="360px">{fileArea}</Panel>
-                {previewEntry && (
+                {previewEntry && viewMode !== 'canvas' && (
                   <>
                     <Separator
                       className="resize-handle"
@@ -1245,14 +1363,14 @@ function ExplorerApp({
       <footer className="status-bar">
         <span>{`${listing?.entries.length ?? 0} ${(listing?.entries.length ?? 0) === 1 ? 'item' : 'items'}`}</span>
         {selection.paths.length > 0 && <span>{`${selection.paths.length} selected`}</span>}
-        {query && <span>{`${entries.length} matches`}</span>}
+        {query && viewMode !== 'canvas' && <span>{`${entries.length} matches`}</span>}
         <span className="ml-auto truncate">{`/${listing?.path ?? directoryPath}`}</span>
       </footer>
 
       <Sheet open={mobileNavigation} onOpenChange={setMobileNavigation}>
         <SheetContent side="left" title="File navigation" description="Browse files and folders" className="mobile-sheet flex w-[min(88vw,340px)] flex-col pt-12">{navigationPane}</SheetContent>
       </Sheet>
-      {mobile && <PreviewSheet entry={previewEntry} theme={theme} managementEnabled={managementEnabled} imageViewerOpen={imageViewerOpen} onImageViewerOpenChange={setImageViewerOpen} onClose={closePreview} onEdit={setEditingTarget} />}
+      {(mobile || viewMode === 'canvas') && <PreviewSheet entry={previewEntry} theme={theme} managementEnabled={managementEnabled} imageViewerOpen={imageViewerOpen} onImageViewerOpenChange={setImageViewerOpen} onClose={closePreview} onEdit={setEditingTarget} onCloseAutoFocus={viewMode === 'canvas' ? restoreCanvasFocus : undefined} />}
       <TextEditorDialog target={editingTarget} theme={theme} onDirtyChange={setEditorDirty} onSaved={refresh} onClose={() => setEditingTarget(undefined)} />
       <RenameDialog
         entry={renamingEntry}
@@ -1325,16 +1443,9 @@ function Breadcrumb({ path, rootName, onNavigate }: { path: string, rootName: st
   )
 }
 
-function IconCommand({ icon, label, disabled, destructive = false, pressed, className, onClick }: { icon: React.ReactElement, label: string, disabled?: boolean, destructive?: boolean, pressed?: boolean, className?: string, onClick: () => void }): React.JSX.Element {
-  return (
-    <Tooltip label={label}>
-      <Button aria-label={label} aria-pressed={pressed} className={cn('command-button', destructive && 'destructive', pressed && 'active', className)} size="icon" variant="ghost" disabled={disabled} onClick={onClick}>{icon}</Button>
-    </Tooltip>
-  )
-}
-
 function MoreMenu(props: {
   mobile: boolean
+  viewMode: ViewMode
   managementEnabled: boolean
   hasSelection: boolean
   oneSelected: boolean
@@ -1406,26 +1517,20 @@ function MoreMenu(props: {
             </DropdownMenu.Item>
           )}
           {props.mobile && props.managementEnabled && <DropdownMenu.Separator className="menu-separator" />}
-          {props.mobile && (
-            <DropdownMenu.Item className="menu-item" onSelect={props.onList}>
-              <List />
-              <span>Details view</span>
-            </DropdownMenu.Item>
-          )}
-          {props.mobile && (
-            <DropdownMenu.Item className="menu-item" onSelect={props.onGrid}>
-              <Grid2X2 />
-              <span>Grid view</span>
-            </DropdownMenu.Item>
-          )}
-          {props.mobile && (
+          {props.mobile && <DropdownItem label="Details view" checked={props.viewMode === 'list'} onSelect={props.onList} />}
+          {props.mobile && <DropdownItem label="Grid view" checked={props.viewMode === 'grid'} onSelect={props.onGrid} />}
+          {props.mobile && props.viewMode !== 'canvas' && (
             <DropdownMenu.Item className="menu-item" disabled={!props.oneSelected} onSelect={props.onPreview}>
               <PanelRight />
               <span>Preview</span>
             </DropdownMenu.Item>
           )}
-          {props.mobile && <DropdownMenu.Separator className="menu-separator" />}
-          <SortSubmenu sortKey={props.sortKey} direction={props.direction} onSort={props.onSort} onDirection={props.onDirection} />
+          {props.viewMode !== 'canvas' && (
+            <>
+              {props.mobile && <DropdownMenu.Separator className="menu-separator" />}
+              <SortSubmenu sortKey={props.sortKey} direction={props.direction} onSort={props.onSort} onDirection={props.onDirection} />
+            </>
+          )}
           {props.mobile && <DropdownMenu.Separator className="menu-separator" />}
           {props.mobile && (
             <DropdownMenu.Item className="menu-item" onSelect={props.onRefresh}>

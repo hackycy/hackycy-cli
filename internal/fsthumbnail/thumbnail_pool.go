@@ -18,7 +18,7 @@ const (
 
 // Converter converts validated image bytes into a thumbnail.
 type Converter interface {
-	Convert(mimeType string, source []byte) ([]byte, error)
+	Convert(variant Variant, mimeType string, source []byte) ([]byte, error)
 }
 
 // Pool owns persistent private thumbnail worker processes.
@@ -55,6 +55,7 @@ type thumbnailWorkerSlot struct {
 
 type thumbnailWorkerTask struct {
 	id       uint64
+	variant  Variant
 	mimeType string
 	source   []byte
 	timer    *time.Timer
@@ -139,8 +140,10 @@ func startThumbnailWorkerProcess(command *exec.Cmd) (*thumbnailWorkerProcess, er
 	return process, nil
 }
 
-func (pool *thumbnailWorkerPool) convert(mimeType string, source []byte) ([]byte, error) {
+// Convert dispatches one conversion to a private worker.
+func (pool *thumbnailWorkerPool) Convert(variant Variant, mimeType string, source []byte) ([]byte, error) {
 	task := &thumbnailWorkerTask{
+		variant:  variant,
 		mimeType: mimeType,
 		source:   append([]byte(nil), source...),
 		done:     make(chan thumbnailWorkerResult, 1),
@@ -163,11 +166,6 @@ func (pool *thumbnailWorkerPool) convert(mimeType string, source []byte) ([]byte
 	pool.startAssignments(assignments)
 	result := <-task.done
 	return result.thumbnail, result.err
-}
-
-// Convert dispatches one conversion to a private worker.
-func (pool *thumbnailWorkerPool) Convert(mimeType string, source []byte) ([]byte, error) {
-	return pool.convert(mimeType, source)
 }
 
 func (pool *thumbnailWorkerPool) close() {
@@ -267,6 +265,7 @@ func (pool *thumbnailWorkerPool) startAssignments(assignments []thumbnailWorkerA
 func (pool *thumbnailWorkerPool) runAssignment(assignment thumbnailWorkerAssignment) {
 	if err := writeThumbnailWorkerRequest(assignment.process.input, thumbnailWorkerRequest{
 		id:       assignment.task.id,
+		variant:  assignment.task.variant,
 		mimeType: assignment.task.mimeType,
 		source:   assignment.task.source,
 	}); err != nil {

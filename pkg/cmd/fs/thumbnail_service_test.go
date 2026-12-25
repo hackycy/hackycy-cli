@@ -23,7 +23,7 @@ type thumbnailTestConverter struct {
 	err     error
 }
 
-func (converter *thumbnailTestConverter) Convert(_ string, _ []byte) ([]byte, error) {
+func (converter *thumbnailTestConverter) Convert(_ fsthumbnail.Variant, _ string, _ []byte) ([]byte, error) {
 	converter.mu.Lock()
 	converter.calls++
 	if converter.started != nil {
@@ -59,7 +59,7 @@ func TestThumbnailServiceValidatesAndCoalescesStableWorkspaceFile(t *testing.T) 
 	first := make(chan ThumbnailResult, 1)
 	firstErr := make(chan error, 1)
 	go func() {
-		result, getErr := service.Get(path)
+		result, getErr := service.Get(path, fsthumbnail.Grid)
 		first <- result
 		firstErr <- getErr
 	}()
@@ -67,7 +67,7 @@ func TestThumbnailServiceValidatesAndCoalescesStableWorkspaceFile(t *testing.T) 
 	second := make(chan ThumbnailResult, 1)
 	secondErr := make(chan error, 1)
 	go func() {
-		result, getErr := service.Get(path)
+		result, getErr := service.Get(path, fsthumbnail.Grid)
 		second <- result
 		secondErr <- getErr
 	}()
@@ -87,7 +87,7 @@ func TestThumbnailServiceValidatesAndCoalescesStableWorkspaceFile(t *testing.T) 
 		t.Fatalf("conversion calls = %d, want 1", calls)
 	}
 	result.Bytes[0] = 'x'
-	cached, err := service.Get(path)
+	cached, err := service.Get(path, fsthumbnail.Grid)
 	if err != nil || string(cached.Bytes) != "thumbnail" {
 		t.Fatalf("cached result = %#v, %v", cached, err)
 	}
@@ -125,7 +125,7 @@ func TestThumbnailServiceRejectsUnsupportedAndOversizedWorkspaceFiles(t *testing
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := service.Get(path); !serviceErrorIs(err, test.code) {
+		if _, err := service.Get(path, fsthumbnail.Grid); !serviceErrorIs(err, test.code) {
 			t.Fatalf("Get(%q) error = %v, want %s", test.path, err, test.code)
 		}
 	}
@@ -145,7 +145,7 @@ func TestThumbnailServiceMapsRuntimeErrorToServiceError(t *testing.T) {
 	}
 	service := newThumbnailService(workspace, &thumbnailTestConverter{err: &fsthumbnail.Error{Code: "THUMBNAIL_TIMEOUT", Message: "Thumbnail conversion timed out"}})
 	defer service.Close()
-	_, err = service.Get(path)
+	_, err = service.Get(path, fsthumbnail.Grid)
 	var serviceError *ServiceError
 	if !errors.As(err, &serviceError) || serviceError.Code != "THUMBNAIL_TIMEOUT" || serviceError.Message != "Thumbnail conversion timed out" {
 		t.Fatalf("Get() error = %#v, want mapped thumbnail ServiceError", err)

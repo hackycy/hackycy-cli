@@ -1,4 +1,4 @@
-export type ViewMode = 'list' | 'grid'
+export type ViewMode = 'list' | 'grid' | 'canvas'
 export type SortKey = 'name' | 'size' | 'modified'
 export type SortDirection = 'asc' | 'desc'
 

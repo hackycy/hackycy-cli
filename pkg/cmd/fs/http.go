@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hackycy/hackycy-cli/internal/fsthumbnail"
 	webassets "github.com/hackycy/hackycy-cli/web"
 )
 
@@ -29,15 +30,19 @@ type ReadOnlyServerOptions struct {
 }
 
 type readOnlyHandler struct {
-	workspace *Workspace
-	options   ReadOnlyServerOptions
+	workspace  *Workspace
+	options    ReadOnlyServerOptions
+	dimensions imageDimensionsCache
 }
 
 // NewReadOnlyHandler exposes only the first FS migration slice. Mutating,
 // session, task, thumbnail, and React routes remain absent until their owners
 // are added in later slices.
 func NewReadOnlyHandler(workspace *Workspace, options ReadOnlyServerOptions) http.Handler {
-	return &readOnlyHandler{workspace: workspace, options: options}
+	return &readOnlyHandler{
+		workspace: workspace,
+		options:   options,
+	}
 }
 
 // NewServerHandler composes the FS protocol adapter with its retained Vite
@@ -73,6 +78,8 @@ func (handler *readOnlyHandler) ServeHTTP(writer http.ResponseWriter, request *h
 	switch {
 	case request.URL.Path == "/api/directory":
 		handler.serveDirectory(writer, request)
+	case request.URL.Path == "/api/image-dimensions":
+		handler.serveImageDimensions(writer, request)
 	case request.URL.Path == "/api/text":
 		handler.serveText(writer, request)
 	case request.URL.Path == "/api/operations":
@@ -110,12 +117,21 @@ func (handler *readOnlyHandler) serveThumbnail(writer http.ResponseWriter, reque
 		writeThumbnailError(writer, err)
 		return
 	}
-	thumbnail, err := handler.options.Thumbnails.Get(path)
+	variant := fsthumbnail.Grid
+	switch request.URL.Query().Get("variant") {
+	case "":
+	case "canvas":
+		variant = fsthumbnail.Canvas
+	default:
+		writeFSError(writer, http.StatusBadRequest, "THUMBNAIL_ERROR", "Unknown thumbnail variant")
+		return
+	}
+	thumbnail, err := handler.options.Thumbnails.Get(path, variant)
 	if err != nil {
 		writeThumbnailError(writer, err)
 		return
 	}
-	etag := fmt.Sprintf("W/\"thumb-%d-%d-160-72\"", thumbnail.Identity.Size, thumbnail.Identity.ModifiedAt.UnixMilli())
+	etag := fmt.Sprintf("W/\"thumb-%d-%d-%d-v1\"", thumbnail.Identity.Size, thumbnail.Identity.ModifiedAt.UnixNano(), variant)
 	headers := writer.Header()
 	headers.Set("Cache-Control", "no-cache")
 	headers.Set("Content-Length", strconv.Itoa(len(thumbnail.Bytes)))

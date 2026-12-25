@@ -62,7 +62,7 @@ func newThumbnailService(workspace *Workspace, converter fsthumbnail.Converter) 
 	}
 }
 
-func (service *ThumbnailService) Get(path WorkspacePath) (ThumbnailResult, error) {
+func (service *ThumbnailService) Get(path WorkspacePath, variant fsthumbnail.Variant) (ThumbnailResult, error) {
 	file, err := service.workspace.OpenFile(path)
 	if err != nil {
 		return ThumbnailResult{}, err
@@ -76,7 +76,7 @@ func (service *ThumbnailService) Get(path WorkspacePath) (ThumbnailResult, error
 	if identity.Size > fsthumbnail.MaxSourceBytes {
 		return ThumbnailResult{}, &ServiceError{Code: "THUMBNAIL_TOO_LARGE", Message: "Thumbnail source exceeds the 64 MiB limit"}
 	}
-	key := thumbnailCacheKey(identity)
+	key := fmt.Sprintf("%s\x00%d\x00%d\x00%d", path.String(), identity.Size, identity.ModifiedAt.UnixNano(), variant)
 	service.mu.Lock()
 	if service.closed {
 		service.mu.Unlock()
@@ -97,7 +97,7 @@ func (service *ThumbnailService) Get(path WorkspacePath) (ThumbnailResult, error
 	service.pending[key] = pending
 	service.mu.Unlock()
 
-	result, conversionErr := service.convertOpenedFile(file, identity, mimeType)
+	result, conversionErr := service.convertOpenedFile(file, identity, mimeType, variant)
 	service.mu.Lock()
 	delete(service.pending, key)
 	pending.result = result
@@ -126,7 +126,7 @@ func (service *ThumbnailService) Close() {
 	}
 }
 
-func (service *ThumbnailService) convertOpenedFile(file *OpenedFile, identity FileIdentity, mimeType string) (ThumbnailResult, error) {
+func (service *ThumbnailService) convertOpenedFile(file *OpenedFile, identity FileIdentity, mimeType string, variant fsthumbnail.Variant) (ThumbnailResult, error) {
 	source, err := io.ReadAll(io.LimitReader(file, fsthumbnail.MaxSourceBytes+1))
 	if err != nil {
 		return ThumbnailResult{}, fmt.Errorf("%w: read thumbnail source: %v", ErrWorkspaceUnavailable, err)
@@ -137,7 +137,7 @@ func (service *ThumbnailService) convertOpenedFile(file *OpenedFile, identity Fi
 	if err := fsthumbnail.Validate(mimeType, source); err != nil {
 		return ThumbnailResult{}, mapThumbnailRuntimeError(err)
 	}
-	thumbnail, err := service.converter.Convert(mimeType, source)
+	thumbnail, err := service.converter.Convert(variant, mimeType, source)
 	if err != nil {
 		return ThumbnailResult{}, mapThumbnailRuntimeError(err)
 	}
@@ -173,8 +173,4 @@ func mapThumbnailRuntimeError(err error) error {
 		return &ServiceError{Code: thumbnail.Code, Message: thumbnail.Message, Cause: err}
 	}
 	return err
-}
-
-func thumbnailCacheKey(identity FileIdentity) string {
-	return identity.Path.String() + "\x00" + fmt.Sprintf("%d\x00%d", identity.Size, identity.ModifiedAt.UnixMilli())
 }

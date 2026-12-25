@@ -172,22 +172,28 @@ function entryRank(entry: DirectoryEntry): number {
   return entry.kind === 'directory' ? 0 : entry.kind === 'file' ? 1 : 2
 }
 
+export function matchEntryName(query: string): (entry: DirectoryEntry) => boolean {
+  const normalized = query.trim().toLocaleLowerCase()
+  return entry => !normalized || entry.name.toLocaleLowerCase().includes(normalized)
+}
+
+const compareEntryNames = new Intl.Collator(undefined, { sensitivity: 'base' }).compare
+
 export function visibleEntries(
   entries: DirectoryEntry[],
   query: string,
   key: SortKey,
   direction: SortDirection,
 ): DirectoryEntry[] {
-  const normalizedQuery = query.trim().toLocaleLowerCase()
   const multiplier = direction === 'asc' ? 1 : -1
   return entries
-    .filter(entry => !normalizedQuery || entry.name.toLocaleLowerCase().includes(normalizedQuery))
+    .filter(matchEntryName(query))
     .sort((left, right) => {
       const rank = entryRank(left) - entryRank(right)
       if (rank !== 0)
         return rank
       if (key === 'name')
-        return multiplier * (left.name.localeCompare(right.name, undefined, { sensitivity: 'base' }) || left.name.localeCompare(right.name))
+        return multiplier * (compareEntryNames(left.name, right.name) || left.name.localeCompare(right.name))
       if (key === 'size')
         return multiplier * ((left.size ?? -1) - (right.size ?? -1)) || left.name.localeCompare(right.name)
       return multiplier * ((Date.parse(left.modifiedAt ?? '') || 0) - (Date.parse(right.modifiedAt ?? '') || 0)) || left.name.localeCompare(right.name)

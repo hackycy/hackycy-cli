@@ -111,10 +111,12 @@ function SortHeading({ label, sortKey, activeKey, direction, className, onSort }
 
 interface FileBrowserProps {
   entries: DirectoryEntry[]
-  viewMode: ViewMode
+  viewMode: Exclude<ViewMode, 'canvas'>
   sortKey: SortKey
   direction: SortDirection
   selectedPaths: Set<string>
+  locatedPath?: string
+  onLocated: () => void
   managementEnabled: boolean
   canPaste: boolean
   creatingFolder: boolean
@@ -168,12 +170,17 @@ function ListView(props: FileBrowserProps): React.JSX.Element {
   const viewportRef = useRef<HTMLDivElement>(null)
   const offset = props.creatingFolder ? 1 : 0
   const rowHeight = matchMedia('(max-width: 899px)').matches ? 44 : 40
+  const locatedIndex = props.locatedPath === undefined ? -1 : props.entries.findIndex(entry => entry.path === props.locatedPath)
   const virtualizer = useVirtualizer({
     count: props.entries.length + offset,
     getScrollElement: () => viewportRef.current,
     estimateSize: () => rowHeight,
     overscan: 4,
   })
+  useLayoutEffect(() => {
+    if (locatedIndex >= 0)
+      virtualizer.scrollToIndex(locatedIndex + offset, { align: 'center' })
+  }, [locatedIndex, offset, virtualizer])
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="details-grid details-header">
@@ -203,10 +210,21 @@ function ListView(props: FileBrowserProps): React.JSX.Element {
 
 function ListEntry({ entry, props }: { entry: DirectoryEntry, props: FileBrowserProps }): React.JSX.Element {
   const selected = props.selectedPaths.has(entry.path)
+  const rowRef = useRef<HTMLDivElement>(null)
+  const { locatedPath, onLocated } = props
+  const located = locatedPath === entry.path
+  useLayoutEffect(() => {
+    if (located && rowRef.current) {
+      rowRef.current?.focus({ preventScroll: true })
+      onLocated()
+    }
+  }, [located, onLocated])
   return (
     <EntryContextMenu entry={entry} props={props}>
       <div
+        ref={rowRef}
         role="option"
+        data-entry-path={entry.path}
         aria-selected={selected}
         tabIndex={selected ? 0 : -1}
         className={cn('details-grid details-row', selected && 'selected')}

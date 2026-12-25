@@ -10,6 +10,7 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"math"
 	"strings"
 
@@ -24,7 +25,16 @@ const (
 	maxThumbnailSourceBytes = MaxSourceBytes
 	maxThumbnailPixels      = 50_000_000
 	thumbnailDimension      = 160
+	canvasDimension         = 320
 	thumbnailQuality        = 72
+)
+
+// Variant identifies a thumbnail's dimensions and how it frames the image.
+type Variant uint8
+
+const (
+	Grid Variant = iota
+	Canvas
 )
 
 // Error reports a thumbnail runtime failure without exposing FS command types.
@@ -43,20 +53,11 @@ func (err *Error) Unwrap() error {
 }
 
 // Convert validates and converts an image into the thumbnail wire format.
-func Convert(mimeType string, source []byte) ([]byte, error) {
-	return convertThumbnail(mimeType, source)
-}
-
-// Validate checks source limits and image metadata before worker dispatch.
-func Validate(mimeType string, source []byte) error {
-	return validateThumbnailSource(mimeType, source)
-}
-
-func convertThumbnail(mimeType string, source []byte) ([]byte, error) {
+func Convert(variant Variant, mimeType string, source []byte) ([]byte, error) {
 	if err := validateThumbnailSource(mimeType, source); err != nil {
 		return nil, err
 	}
-	decoded, err := decodeThumbnailImage(mimeType, source)
+	decoded, err := decodeThumbnailImage(variant, mimeType, source)
 	if err != nil {
 		var thumbnail *Error
 		if errors.As(err, &thumbnail) {
@@ -64,9 +65,13 @@ func convertThumbnail(mimeType string, source []byte) ([]byte, error) {
 		}
 		return nil, &Error{Code: "THUMBNAIL_INVALID", Message: "Image could not be converted into a thumbnail", Cause: err}
 	}
-	result := image.NewNRGBA(image.Rect(0, 0, thumbnailDimension, thumbnailDimension))
-	fillTransparent(result)
-	coverThumbnail(result, decoded)
+	var result *image.NRGBA
+	if variant == Canvas {
+		result = fitThumbnail(decoded)
+	} else {
+		result = image.NewNRGBA(image.Rect(0, 0, thumbnailDimension, thumbnailDimension))
+		coverThumbnail(result, decoded)
+	}
 	var output bytes.Buffer
 	if err := webp.Encode(&output, result, webp.EncodeOptions{Quality: thumbnailQuality, Method: 4}); err != nil {
 		return nil, &Error{Code: "THUMBNAIL_INVALID", Message: "Image could not be converted into a thumbnail", Cause: err}
@@ -74,11 +79,16 @@ func convertThumbnail(mimeType string, source []byte) ([]byte, error) {
 	return output.Bytes(), nil
 }
 
+// Validate checks source limits and image metadata before worker dispatch.
+func Validate(mimeType string, source []byte) error {
+	return validateThumbnailSource(mimeType, source)
+}
+
 func validateThumbnailSource(mimeType string, source []byte) error {
 	if len(source) > maxThumbnailSourceBytes {
 		return &Error{Code: "THUMBNAIL_TOO_LARGE", Message: "Thumbnail source exceeds the 64 MiB limit"}
 	}
-	config, err := thumbnailImageConfig(mimeType, source)
+	config, err := thumbnailImageConfig(mimeType, bytes.NewReader(source))
 	if err != nil {
 		var thumbnail *Error
 		if errors.As(err, &thumbnail) {
@@ -92,16 +102,13 @@ func validateThumbnailSource(mimeType string, source []byte) error {
 	return nil
 }
 
-func decodeThumbnailImage(mimeType string, source []byte) (image.Image, error) {
+func decodeThumbnailImage(variant Variant, mimeType string, source []byte) (image.Image, error) {
 	reader := func() *bytes.Reader { return bytes.NewReader(source) }
-	if _, err := thumbnailImageConfig(mimeType, source); err != nil {
-		return nil, err
-	}
 	var result image.Image
 	var err error
 	switch strings.ToLower(mimeType) {
 	case "image/avif":
-		sequence, decodeErr := avif.DecodeAll(reader(), avif.Options{AutoRotate: false, FrameSizeLimit: maxThumbnailPixels})
+		sequence, decodeErr := avif.DecodeAll(reader(), avif.Options{AutoRotate: variant == Canvas, FrameSizeLimit: maxThumbnailPixels})
 		err = decodeErr
 		if err == nil && len(sequence.Image) > 0 {
 			result = sequence.Image[0]
@@ -123,10 +130,17 @@ func decodeThumbnailImage(mimeType string, source []byte) (image.Image, error) {
 	case "image/jpeg":
 		result, err = jpeg.Decode(reader())
 		if err == nil {
-			result = orientThumbnailImage(result, jpegOrientation(source))
+			metadata := reader()
+			_, orientation, _ := jpegDisplayMetadata(metadata, &io.LimitedReader{R: metadata, N: imageMetadataLimit})
+			result = orientThumbnailImage(result, orientation)
 		}
 	case "image/png":
 		result, err = png.Decode(reader())
+		if err == nil && variant == Canvas {
+			metadata := reader()
+			orientation, _ := pngOrientation(metadata, &io.LimitedReader{R: metadata, N: imageMetadataLimit})
+			result = orientThumbnailImage(result, orientation)
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -137,19 +151,18 @@ func decodeThumbnailImage(mimeType string, source []byte) (image.Image, error) {
 	return result, nil
 }
 
-func thumbnailImageConfig(mimeType string, source []byte) (image.Config, error) {
-	reader := func() *bytes.Reader { return bytes.NewReader(source) }
+func thumbnailImageConfig(mimeType string, source io.Reader) (image.Config, error) {
 	switch strings.ToLower(mimeType) {
 	case "image/avif":
-		return avif.DecodeConfig(reader())
+		return avif.DecodeConfig(source)
 	case "image/webp":
-		return webp.DecodeConfig(reader())
+		return webp.DecodeConfig(source)
 	case "image/gif":
-		return gif.DecodeConfig(reader())
+		return gif.DecodeConfig(source)
 	case "image/jpeg":
-		return jpeg.DecodeConfig(reader())
+		return jpeg.DecodeConfig(source)
 	case "image/png":
-		return png.DecodeConfig(reader())
+		return png.DecodeConfig(source)
 	default:
 		return image.Config{}, &Error{Code: "THUMBNAIL_UNSUPPORTED", Message: "Thumbnail format is not supported"}
 	}
@@ -165,34 +178,17 @@ func coverThumbnail(destination *image.NRGBA, source image.Image) {
 	xdraw.ApproxBiLinear.Scale(destination, target, source, bounds, draw.Over, nil)
 }
 
-func fillTransparent(image *image.NRGBA) {
-	for index := range image.Pix {
-		image.Pix[index] = 0
+func fitThumbnail(source image.Image) *image.NRGBA {
+	bounds := source.Bounds()
+	width, height := bounds.Dx(), bounds.Dy()
+	edge := max(width, height)
+	if edge > canvasDimension {
+		width = max(1, int(math.Round(float64(width)*canvasDimension/float64(edge))))
+		height = max(1, int(math.Round(float64(height)*canvasDimension/float64(edge))))
 	}
-}
-
-func jpegOrientation(source []byte) int {
-	for offset := 2; offset+4 <= len(source) && source[offset] == 0xff; {
-		marker := source[offset+1]
-		offset += 2
-		if marker == 0xda || marker == 0xd9 {
-			break
-		}
-		if offset+2 > len(source) {
-			break
-		}
-		length := int(binary.BigEndian.Uint16(source[offset:]))
-		if length < 2 || offset+length > len(source) {
-			break
-		}
-		if marker == 0xe1 && length >= 10 && bytes.Equal(source[offset+2:offset+8], []byte("Exif\x00\x00")) {
-			if orientation := tiffOrientation(source[offset+8 : offset+length]); orientation != 0 {
-				return orientation
-			}
-		}
-		offset += length
-	}
-	return 1
+	result := image.NewNRGBA(image.Rect(0, 0, width, height))
+	xdraw.ApproxBiLinear.Scale(result, result.Bounds(), source, bounds, draw.Src, nil)
+	return result
 }
 
 func tiffOrientation(data []byte) int {

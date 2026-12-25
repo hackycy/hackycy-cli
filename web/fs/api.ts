@@ -32,6 +32,11 @@ export interface DirectoryListing {
   entries: DirectoryEntry[]
 }
 
+export interface ImageDimensions {
+  width: number
+  height: number
+}
+
 export type SessionState
   = | { version: 1, authenticationEnabled: false }
     | { version: 1, authenticationEnabled: true, authenticated: false }
@@ -167,6 +172,37 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, body?.error?.message ?? `Request failed (${response.status})`)
   }
   return body as T
+}
+
+export async function readImageDimensions(paths: string[], signal: AbortSignal): Promise<Map<string, ImageDimensions>> {
+  const dimensions = new Map<string, ImageDimensions>()
+  const encoder = new TextEncoder()
+  let batch: string[] = []
+  let batchBytes = 0
+  const readBatch = async (): Promise<void> => {
+    const { images } = await apiJson<{ images: ({ path: string } & Partial<ImageDimensions>)[] }>('/api/image-dimensions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paths: batch }),
+      signal,
+    })
+    for (const { path, width, height } of images) {
+      if (width && height)
+        dimensions.set(path, { width, height })
+    }
+    batch = []
+    batchBytes = 0
+  }
+  for (const path of paths) {
+    const bytes = encoder.encode(JSON.stringify(path)).length + 1
+    if (batch.length === 8192 || (batch.length && batchBytes + bytes > 512 * 1024))
+      await readBatch()
+    batch.push(path)
+    batchBytes += bytes
+  }
+  if (batch.length)
+    await readBatch()
+  return dimensions
 }
 
 export function applyOperation(operation: OperationCommand): Promise<OperationResult> {

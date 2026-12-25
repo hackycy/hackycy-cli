@@ -477,6 +477,145 @@ button:disabled {
   min-width: 32px;
 }
 
+.image-canvas {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.canvas-toolbar {
+  display: flex;
+  min-height: 42px;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--content);
+}
+
+.canvas-scale,
+.canvas-image-count {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.canvas-scale {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-image-count {
+  min-width: 0;
+  margin-inline: 5px auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.canvas-surface {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+  outline: none;
+  background-color: var(--surface);
+  background-image: radial-gradient(circle, var(--border-strong) 1px, transparent 1px);
+  background-size: 20px 20px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.canvas-surface:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.canvas-surface.canvas-moving,
+.canvas-moving .canvas-card {
+  cursor: grabbing;
+}
+
+.canvas-outlines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.canvas-card {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: conic-gradient(var(--border) 25%, var(--background) 0 50%, var(--border) 0 75%, var(--background) 0) 0 0 / 14px 14px;
+  box-shadow: 0 0 0 1px var(--border-strong), 0 1px 4px rgb(0 0 0 / 10%);
+  cursor: grab;
+}
+
+.canvas-card img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.canvas-card-tiny {
+  background: transparent;
+}
+
+.canvas-card-highlight,
+.canvas-card:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--accent);
+}
+
+.canvas-card-dragged {
+  z-index: 2;
+}
+
+.canvas-placeholder {
+  width: min(45%, 28px);
+  height: min(45%, 28px);
+  color: var(--muted-foreground);
+}
+
+.canvas-information {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  gap: 1px;
+  width: max-content;
+  padding: 3px 7px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--accent);
+  color: var(--content);
+  font-size: 11px;
+  line-height: 15px;
+  pointer-events: none;
+}
+
+.canvas-information-above {
+  transform: translateY(-100%);
+}
+
+.canvas-information strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .mobile-nav-trigger {
   display: none !important;
 }
@@ -758,6 +897,10 @@ button.details-heading:hover {
   gap: 4px;
   border-bottom: 1px solid var(--border);
   padding: 7px 8px 7px 12px;
+}
+
+.preview-sheet .preview-header {
+  padding-right: 44px;
 }
 
 .text-editor-dialog-overlay {
@@ -1386,6 +1529,12 @@ button.details-heading:hover {
 
   .mobile-nav-trigger {
     display: inline-flex !important;
+  }
+
+  .canvas-toolbar .command-button {
+    width: 38px;
+    height: 38px !important;
+    min-width: 38px;
   }
 
   .desktop-command {

@@ -31,7 +31,7 @@ func TestConvertThumbnailProducesStaticCenterCoverWebP(t *testing.T) {
 	if err := png.Encode(&encoded, source); err != nil {
 		t.Fatal(err)
 	}
-	thumbnail, err := convertThumbnail("image/png", encoded.Bytes())
+	thumbnail, err := Convert(Grid, "image/png", encoded.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestConvertThumbnailDecodesJPEGAndAnimatedGIFFirstFrame(t *testing.T) {
 	if err := jpeg.Encode(&jpegBytes, jpegSource, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := convertThumbnail("image/jpeg", jpegBytes.Bytes()); err != nil {
+	if _, err := Convert(Grid, "image/jpeg", jpegBytes.Bytes()); err != nil {
 		t.Fatal(err)
 	}
 	first := image.NewPaletted(image.Rect(0, 0, 40, 20), color.Palette{color.Transparent, color.NRGBA{R: 255, A: 255}})
@@ -64,7 +64,7 @@ func TestConvertThumbnailDecodesJPEGAndAnimatedGIFFirstFrame(t *testing.T) {
 	if err := gif.EncodeAll(&gifBytes, &gif.GIF{Image: []*image.Paletted{first, second}, Delay: []int{1, 1}, Config: image.Config{Width: 40, Height: 20}}); err != nil {
 		t.Fatal(err)
 	}
-	thumbnail, err := convertThumbnail("image/gif", gifBytes.Bytes())
+	thumbnail, err := Convert(Grid, "image/gif", gifBytes.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestConvertThumbnailDecodesSelectedAVIFAndWebP(t *testing.T) {
 			if err := test.encode(&encoded); err != nil {
 				t.Fatal(err)
 			}
-			thumbnail, err := convertThumbnail(test.mime, encoded.Bytes())
+			thumbnail, err := Convert(Grid, test.mime, encoded.Bytes())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -117,8 +117,8 @@ func TestConvertThumbnailRejectsUnsupportedMalformedAndOversizedInputs(t *testin
 		{mime: "image/png", data: []byte("not an image"), code: "THUMBNAIL_INVALID"},
 		{mime: "image/png", data: make([]byte, maxThumbnailSourceBytes+1), code: "THUMBNAIL_TOO_LARGE"},
 	} {
-		if _, err := convertThumbnail(test.mime, test.data); !thumbnailErrorIs(err, test.code) {
-			t.Fatalf("convertThumbnail(%q) error = %v, want %s", test.mime, err, test.code)
+		if _, err := Convert(Grid, test.mime, test.data); !thumbnailErrorIs(err, test.code) {
+			t.Fatalf("Convert(Grid, %q) error = %v, want %s", test.mime, err, test.code)
 		}
 	}
 }
@@ -133,8 +133,8 @@ func TestConvertThumbnailRejectsOversizedDimensionsBeforeDecode(t *testing.T) {
 	data[24] = 8
 	data[25] = 2
 	binary.BigEndian.PutUint32(data[29:33], crc32.ChecksumIEEE(data[12:29]))
-	if _, err := convertThumbnail("image/png", data); !thumbnailErrorIs(err, "THUMBNAIL_TOO_LARGE") {
-		t.Fatalf("convertThumbnail() error = %v, want pixel limit", err)
+	if _, err := Convert(Grid, "image/png", data); !thumbnailErrorIs(err, "THUMBNAIL_TOO_LARGE") {
+		t.Fatalf("Convert() error = %v, want pixel limit", err)
 	}
 }
 
@@ -152,5 +152,51 @@ func TestJPEGOrientationParserAndTransform(t *testing.T) {
 	oriented := orientThumbnailImage(source, 6)
 	if oriented.Bounds().Dx() != 3 || oriented.Bounds().Dy() != 2 || color.NRGBAModel.Convert(oriented.At(2, 0)).(color.NRGBA).R != 255 {
 		t.Fatalf("orientation 6 result is incorrect")
+	}
+}
+
+func TestCanvasThumbnailAndDimensionsUseDisplayOrientation(t *testing.T) {
+	source := image.NewNRGBA(image.Rect(0, 0, 64, 48))
+	exif := []byte{'I', 'I', 42, 0, 8, 0, 0, 0, 1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0}
+	var jpegBytes bytes.Buffer
+	if err := jpeg.Encode(&jpegBytes, source, nil); err != nil {
+		t.Fatal(err)
+	}
+	jpegWithLateEXIF := append([]byte{}, jpegBytes.Bytes()[:2]...)
+	for range 3 {
+		jpegWithLateEXIF = append(jpegWithLateEXIF, 0xff, 0xe2, 0xff, 0xff)
+		jpegWithLateEXIF = append(jpegWithLateEXIF, make([]byte, 65533)...)
+	}
+	jpegWithLateEXIF = append(jpegWithLateEXIF, []byte("\xff\xe1\x00\x22Exif\x00\x00")...)
+	jpegWithLateEXIF = append(jpegWithLateEXIF, exif...)
+	jpegWithLateEXIF = append(jpegWithLateEXIF, jpegBytes.Bytes()[2:]...)
+
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, source); err != nil {
+		t.Fatal(err)
+	}
+	chunk := binary.BigEndian.AppendUint32(nil, uint32(len(exif)))
+	chunk = append(chunk, "eXIf"...)
+	chunk = append(chunk, exif...)
+	chunk = binary.BigEndian.AppendUint32(chunk, crc32.ChecksumIEEE(chunk[4:]))
+	pngWithEXIF := append([]byte{}, pngBytes.Bytes()[:33]...)
+	pngWithEXIF = append(pngWithEXIF, chunk...)
+	pngWithEXIF = append(pngWithEXIF, pngBytes.Bytes()[33:]...)
+
+	for mimeType, data := range map[string][]byte{"image/jpeg": jpegWithLateEXIF, "image/png": pngWithEXIF} {
+		t.Run(mimeType, func(t *testing.T) {
+			width, height, err := ImageDimensions(mimeType, bytes.NewReader(data))
+			if err != nil || width != 48 || height != 64 {
+				t.Fatalf("display dimensions = %d x %d, %v", width, height, err)
+			}
+			thumbnail, err := Convert(Canvas, mimeType, data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			decoded, err := webp.Decode(bytes.NewReader(thumbnail))
+			if err != nil || decoded.Bounds().Size() != image.Pt(48, 64) {
+				t.Fatalf("canvas thumbnail = %v, %v", decoded, err)
+			}
+		})
 	}
 }

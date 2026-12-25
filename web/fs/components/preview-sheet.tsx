@@ -28,7 +28,7 @@ export function PreviewPane(props: PreviewProps): React.JSX.Element {
   )
 }
 
-export function PreviewSheet({ entry, ...props }: Omit<PreviewProps, 'entry'> & { entry?: DirectoryEntry }): React.JSX.Element {
+export function PreviewSheet({ entry, onCloseAutoFocus, ...props }: Omit<PreviewProps, 'entry'> & { entry?: DirectoryEntry, onCloseAutoFocus?: (event: Event) => void }): React.JSX.Element {
   return (
     <Sheet open={entry !== undefined} modal={!props.imageViewerOpen} onOpenChange={open => !open && !props.imageViewerOpen && props.onClose()}>
       {entry && (
@@ -39,6 +39,7 @@ export function PreviewSheet({ entry, ...props }: Omit<PreviewProps, 'entry'> & 
           closeLabel="Close preview"
           className="mobile-sheet preview-sheet flex w-[min(96vw,760px)] flex-col"
           onEscapeKeyDown={event => props.imageViewerOpen && event.preventDefault()}
+          onCloseAutoFocus={onCloseAutoFocus}
         >
           <PreviewContent entry={entry} {...props} hideClose />
         </SheetContent>

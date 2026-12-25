@@ -34,7 +34,7 @@ func TestThumbnailWorkerPoolHelperProcess(t *testing.T) {
 				os.Exit(2)
 			}
 		default:
-			thumbnail, convertErr := convertThumbnail(request.mimeType, request.source)
+			thumbnail, convertErr := Convert(request.variant, request.mimeType, request.source)
 			response := thumbnailWorkerResponse{id: request.id, ok: convertErr == nil, payload: thumbnail}
 			if convertErr != nil {
 				response.payload = []byte(convertErr.Error())
@@ -54,11 +54,11 @@ func TestThumbnailWorkerPoolClosesBeforeAnyWorkerStarts(t *testing.T) {
 
 func TestThumbnailWorkerPoolStartsTwoPersistentWorkers(t *testing.T) {
 	pool := newThumbnailTestPool(t, thumbnailWorkerPoolOptions{})
-	first, err := pool.convert("application/x-thumbnail-test-pid", nil)
+	first, err := pool.Convert(Grid, "application/x-thumbnail-test-pid", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := pool.convert("application/x-thumbnail-test-pid", nil)
+	second, err := pool.Convert(Grid, "application/x-thumbnail-test-pid", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,18 +74,18 @@ func TestThumbnailWorkerPoolStartsTwoPersistentWorkers(t *testing.T) {
 
 func TestThumbnailWorkerPoolTimeoutKillsWaitsAndReplaces(t *testing.T) {
 	pool := newThumbnailTestPool(t, thumbnailWorkerPoolOptions{workerCount: 1, timeout: 40 * time.Millisecond})
-	before, err := pool.convert("application/x-thumbnail-test-pid", nil)
+	before, err := pool.Convert(Grid, "application/x-thumbnail-test-pid", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.convert("application/x-thumbnail-test-stall", nil); !thumbnailErrorIs(err, "THUMBNAIL_TIMEOUT") {
+	if _, err := pool.Convert(Grid, "application/x-thumbnail-test-stall", nil); !thumbnailErrorIs(err, "THUMBNAIL_TIMEOUT") {
 		var thumbnail *Error
 		if errors.As(err, &thumbnail) {
 			t.Fatalf("stall error = %v (%v)", err, thumbnail.Cause)
 		}
 		t.Fatalf("stall error = %v", err)
 	}
-	after, err := pool.convert("application/x-thumbnail-test-pid", nil)
+	after, err := pool.Convert(Grid, "application/x-thumbnail-test-pid", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,14 +96,14 @@ func TestThumbnailWorkerPoolTimeoutKillsWaitsAndReplaces(t *testing.T) {
 
 func TestThumbnailWorkerPoolReplacesCrashedWorker(t *testing.T) {
 	pool := newThumbnailTestPool(t, thumbnailWorkerPoolOptions{workerCount: 1})
-	before, err := pool.convert("application/x-thumbnail-test-pid", nil)
+	before, err := pool.Convert(Grid, "application/x-thumbnail-test-pid", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.convert("application/x-thumbnail-test-crash", nil); !thumbnailErrorIs(err, "THUMBNAIL_WORKER_FAILED") {
+	if _, err := pool.Convert(Grid, "application/x-thumbnail-test-crash", nil); !thumbnailErrorIs(err, "THUMBNAIL_WORKER_FAILED") {
 		t.Fatalf("crash error = %v", err)
 	}
-	after, err := pool.convert("application/x-thumbnail-test-pid", nil)
+	after, err := pool.Convert(Grid, "application/x-thumbnail-test-pid", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,18 +116,18 @@ func TestThumbnailWorkerPoolBoundsQueueAndClosesWorkers(t *testing.T) {
 	pool := newThumbnailTestPool(t, thumbnailWorkerPoolOptions{workerCount: 1, timeout: time.Minute})
 	results := make(chan error, thumbnailWorkerQueue+1)
 	go func() {
-		_, err := pool.convert("application/x-thumbnail-test-stall", nil)
+		_, err := pool.Convert(Grid, "application/x-thumbnail-test-stall", nil)
 		results <- err
 	}()
 	waitForThumbnailPool(t, pool, func() bool { return pool.workers[0] != nil && pool.workers[0].task != nil })
 	for range thumbnailWorkerQueue {
 		go func() {
-			_, err := pool.convert("application/x-thumbnail-test-pid", nil)
+			_, err := pool.Convert(Grid, "application/x-thumbnail-test-pid", nil)
 			results <- err
 		}()
 	}
 	waitForThumbnailPool(t, pool, func() bool { return len(pool.queue) == thumbnailWorkerQueue })
-	if _, err := pool.convert("application/x-thumbnail-test-pid", nil); !thumbnailErrorIs(err, "THUMBNAIL_QUEUE_FULL") {
+	if _, err := pool.Convert(Grid, "application/x-thumbnail-test-pid", nil); !thumbnailErrorIs(err, "THUMBNAIL_QUEUE_FULL") {
 		t.Fatalf("full queue error = %v", err)
 	}
 	pool.close()
@@ -149,7 +149,7 @@ func TestThumbnailWorkerPoolRejectsQueueWhenEveryWorkerFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.close()
-	if _, err := pool.convert("application/x-thumbnail-test-pid", nil); !thumbnailErrorIs(err, "THUMBNAIL_WORKER_FAILED") {
+	if _, err := pool.Convert(Grid, "application/x-thumbnail-test-pid", nil); !thumbnailErrorIs(err, "THUMBNAIL_WORKER_FAILED") {
 		t.Fatalf("all-worker failure = %v", err)
 	}
 }

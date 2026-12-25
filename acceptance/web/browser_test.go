@@ -77,6 +77,9 @@ func TestBrowserAcceptanceLoadsRealServices(t *testing.T) {
 			if testCase.name == "diff" {
 				assertDiffControls(t, pageURL)
 			}
+			if testCase.name == "fs" {
+				assertImageCanvas(t, pageURL)
+			}
 			if testCase.name == "tunnel" {
 				assertTunnelOverviewWorkflow(t, pageURL, signInTunnelBrowserSession(t, pageURL), browserClientID)
 				assertTunnelDialogRestoresPointerEvents(t, pageURL, signInTunnelBrowserSession(t, pageURL))
@@ -212,6 +215,7 @@ func startFSService(t *testing.T, binary string) (*runningService, string) {
 	if err := os.WriteFile(filepath.Join(root, "hello.txt"), []byte("browser acceptance\n"), 0o600); err != nil {
 		t.Fatalf("write FS fixture: %v", err)
 	}
+	writeImageCanvasFixture(t, root)
 	port := reserveTCPPort(t)
 	service := startService(t, binary, root, environmentWith(map[string]string{
 		"HOME":                         t.TempDir(),

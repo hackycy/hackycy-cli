@@ -11,11 +11,19 @@ function ancestorPaths(path: string): string[] {
   return ['', ...segments.map((_, index) => segments.slice(0, index + 1).join('/'))]
 }
 
+function treeEntries(entries: DirectoryEntry[] = [], foldersOnly: boolean): DirectoryEntry[] {
+  return foldersOnly ? entries.filter(entry => entry.kind === 'directory') : entries
+}
+
 export function NavigationPane({
   rootName,
   currentPath,
   previewPath,
   revision,
+  currentListing,
+  currentError,
+  foldersOnly,
+  onRefreshCurrent,
   onNavigate,
   onOpenFile,
 }: {
@@ -23,6 +31,10 @@ export function NavigationPane({
   currentPath: string
   previewPath?: string
   revision: number
+  currentListing?: { listing: DirectoryListing, revision: number }
+  currentError?: string
+  foldersOnly: boolean
+  onRefreshCurrent: () => void
   onNavigate: (path: string) => void
   onOpenFile: (entry: DirectoryEntry) => void
 }): React.JSX.Element {
@@ -33,6 +45,8 @@ export function NavigationPane({
   const [errors, setErrors] = useState<Record<string, { revision: number, message: string } | undefined>>({})
   const revisionRef = useRef(revision)
   revisionRef.current = revision
+  const listingRef = useRef(currentListing)
+  listingRef.current = currentListing
 
   const load = useCallback(async (directoryPath: string, requestRevision: number): Promise<void> => {
     setLoadingRevisionByPath(current => ({ ...current, [directoryPath]: requestRevision }))
@@ -43,13 +57,13 @@ export function NavigationPane({
     })
     try {
       const listing = await apiJson<DirectoryListing>(`/api/directory?path=${encodeURIComponent(directoryPath)}`)
-      if (revisionRef.current === requestRevision) {
+      if (revisionRef.current === requestRevision && !hasCurrentListing()) {
         setEntriesByPath(current => ({ ...current, [directoryPath]: listing.entries }))
         setLoadedRevisionByPath(current => ({ ...current, [directoryPath]: requestRevision }))
       }
     }
     catch (cause) {
-      if (revisionRef.current === requestRevision) {
+      if (revisionRef.current === requestRevision && !hasCurrentListing()) {
         setErrors(current => ({
           ...current,
           [directoryPath]: {
@@ -68,6 +82,11 @@ export function NavigationPane({
         return next
       })
     }
+
+    function hasCurrentListing(): boolean {
+      const current = listingRef.current
+      return current?.revision === requestRevision && current.listing.path === directoryPath
+    }
   }, [])
 
   useEffect(() => {
@@ -76,17 +95,33 @@ export function NavigationPane({
   }, [currentPath])
 
   useEffect(() => {
+    if (!currentListing || currentListing.revision !== revision)
+      return
+    const { path, entries } = currentListing.listing
+    setEntriesByPath(current => ({ ...current, [path]: entries }))
+    setLoadedRevisionByPath(current => ({ ...current, [path]: revision }))
+    setErrors((current) => {
+      if (current[path] === undefined)
+        return current
+      const next = { ...current }
+      delete next[path]
+      return next
+    })
+  }, [currentListing, revision])
+
+  useEffect(() => {
     for (const directoryPath of expanded) {
       const error = errors[directoryPath]
       if (
-        loadedRevisionByPath[directoryPath] !== revision
+        directoryPath !== currentPath
+        && loadedRevisionByPath[directoryPath] !== revision
         && loadingRevisionByPath[directoryPath] !== revision
         && error?.revision !== revision
       ) {
         void load(directoryPath, revision)
       }
     }
-  }, [errors, expanded, load, loadedRevisionByPath, loadingRevisionByPath, revision])
+  }, [currentPath, errors, expanded, load, loadedRevisionByPath, loadingRevisionByPath, revision])
 
   const clearError = (directoryPath: string): void => {
     setErrors((current) => {
@@ -111,8 +146,14 @@ export function NavigationPane({
 
   const retry = (directoryPath: string): void => {
     clearError(directoryPath)
+    if (directoryPath === currentPath)
+      onRefreshCurrent()
   }
 
+  const treeErrors = {
+    ...errors,
+    [currentPath]: currentError ? { revision, message: currentError } : undefined,
+  }
   return (
     <aside className="navigation-pane" aria-label="File navigation">
       <div className="navigation-heading">Explorer</div>
@@ -128,8 +169,8 @@ export function NavigationPane({
             onToggle={() => toggle('')}
             onActivate={() => onNavigate('')}
           />
-          {expanded.has('') && errors['']?.revision === revision && <TreeError level={1} message={errors[''].message} onRetry={() => retry('')} />}
-          {expanded.has('') && (entriesByPath[''] ?? []).map(entry => (
+          {expanded.has('') && treeErrors['']?.revision === revision && <TreeError level={1} message={treeErrors[''].message} onRetry={() => retry('')} />}
+          {expanded.has('') && treeEntries(entriesByPath[''], foldersOnly).map(entry => (
             <TreeBranch
               key={entry.path}
               entry={entry}
@@ -137,9 +178,10 @@ export function NavigationPane({
               currentPath={currentPath}
               previewPath={previewPath}
               entriesByPath={entriesByPath}
+              foldersOnly={foldersOnly}
               expanded={expanded}
               loadingRevisionByPath={loadingRevisionByPath}
-              errors={errors}
+              errors={treeErrors}
               revision={revision}
               onToggle={toggle}
               onRetry={retry}
@@ -159,6 +201,7 @@ function TreeBranch({
   currentPath,
   previewPath,
   entriesByPath,
+  foldersOnly,
   expanded,
   loadingRevisionByPath,
   errors,
@@ -173,6 +216,7 @@ function TreeBranch({
   currentPath: string
   previewPath?: string
   entriesByPath: Record<string, DirectoryEntry[] | undefined>
+  foldersOnly: boolean
   expanded: Set<string>
   loadingRevisionByPath: Record<string, number | undefined>
   errors: Record<string, { revision: number, message: string } | undefined>
@@ -199,7 +243,7 @@ function TreeBranch({
         onActivate={entry.kind === 'directory' ? () => onNavigate(entry.path) : entry.kind === 'file' ? () => onOpenFile(entry) : undefined}
       />
       {open && error && <TreeError level={level + 1} message={error.message} onRetry={() => onRetry(entry.path)} />}
-      {open && (entriesByPath[entry.path] ?? []).map(child => (
+      {open && treeEntries(entriesByPath[entry.path], foldersOnly).map(child => (
         <TreeBranch
           key={child.path}
           entry={child}
@@ -207,6 +251,7 @@ function TreeBranch({
           currentPath={currentPath}
           previewPath={previewPath}
           entriesByPath={entriesByPath}
+          foldersOnly={foldersOnly}
           expanded={expanded}
           loadingRevisionByPath={loadingRevisionByPath}
           errors={errors}
