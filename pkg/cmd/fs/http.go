@@ -122,6 +122,10 @@ func (handler *readOnlyHandler) serveThumbnail(writer http.ResponseWriter, reque
 	case "":
 	case "canvas":
 		variant = fsthumbnail.Canvas
+	case "canvas-768":
+		variant = fsthumbnail.CanvasMedium
+	case "canvas-1536":
+		variant = fsthumbnail.CanvasDetail
 	default:
 		writeFSError(writer, http.StatusBadRequest, "THUMBNAIL_ERROR", "Unknown thumbnail variant")
 		return

@@ -68,7 +68,7 @@ func readThumbnailWorkerRequest(input io.Reader) (thumbnailWorkerRequest, error)
 	mimeLength := int(binary.BigEndian.Uint16(frame[8:10]))
 	sourceLength := int(binary.BigEndian.Uint32(frame[10:14]))
 	request.variant = Variant(frame[14])
-	if request.variant > Canvas || mimeLength > maxThumbnailWorkerMIMEBytes || sourceLength > maxThumbnailSourceBytes || len(frame) != thumbnailWorkerRequestHeaderBytes+mimeLength+sourceLength {
+	if request.variant > CanvasDetail || mimeLength > maxThumbnailWorkerMIMEBytes || sourceLength > maxThumbnailSourceBytes || len(frame) != thumbnailWorkerRequestHeaderBytes+mimeLength+sourceLength {
 		return thumbnailWorkerRequest{}, fmt.Errorf("thumbnail worker: malformed request frame")
 	}
 	request.mimeType = string(frame[thumbnailWorkerRequestHeaderBytes : thumbnailWorkerRequestHeaderBytes+mimeLength])

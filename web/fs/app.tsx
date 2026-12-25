@@ -19,6 +19,7 @@ import {
   FolderPlus,
   Grid2X2,
   HardDrive,
+  Images,
   List,
   ListChecks,
   LoaderCircle,
@@ -30,7 +31,6 @@ import {
   PanelRight,
   Pencil,
   RefreshCw,
-  Scan,
   Scissors,
   Search,
   Sun,
@@ -1285,9 +1285,9 @@ function ExplorerApp({
         <div className="view-switch desktop-command" role="group" aria-label="File view">
           <IconCommand icon={<List />} label="Details view" pressed={viewMode === 'list'} onClick={() => changeView('list')} />
           <IconCommand icon={<Grid2X2 />} label="Grid view" pressed={viewMode === 'grid'} onClick={() => changeView('grid')} />
-          <IconCommand icon={<Scan />} label="Canvas view" pressed={viewMode === 'canvas'} onClick={() => changeView('canvas')} />
+          <IconCommand icon={<Images />} label="Canvas view" pressed={viewMode === 'canvas'} onClick={() => changeView('canvas')} />
         </div>
-        {mobile && <IconCommand icon={<Scan />} label="Canvas view" pressed={viewMode === 'canvas'} onClick={() => changeView('canvas')} />}
+        {mobile && <IconCommand icon={<Images />} label="Canvas view" pressed={viewMode === 'canvas'} onClick={() => changeView('canvas')} />}
         {viewMode !== 'canvas' && <IconCommand className="desktop-command" icon={<PanelRight />} label="Preview selected file" disabled={selectedEntries.length !== 1 || selectedEntries[0]?.kind !== 'file'} pressed={previewEntry !== undefined} onClick={() => selectedEntries[0] && openPreview(selectedEntries[0])} />}
         <IconCommand className="desktop-command" icon={<RefreshCw className={loading ? 'animate-spin' : ''} />} label="Refresh" disabled={loading} onClick={refresh} />
         <MoreMenu

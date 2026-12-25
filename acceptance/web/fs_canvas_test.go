@@ -105,6 +105,23 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 	if math.Abs(ratio-1408.0/1184.0) > 0.001 || initialRequests != subsequentRequests || originalRequested {
 		t.Fatalf("scale ratio %.4f, directory requests %d to %d, original requested=%t", ratio, initialRequests, subsequentRequests, originalRequested)
 	}
+	run("render the long image at a readable resolution in the overview",
+		chromedp.Poll(fmt.Sprintf(`(() => {
+			const image = document.querySelector('%s img');
+			return image && image.naturalHeight >= image.getBoundingClientRect().height && image.naturalHeight < 2880;
+		})()`, longCard), nil),
+	)
+	var longCenter struct{ X, Y float64 }
+	run("find the long image zoom anchor", chromedp.Evaluate(fmt.Sprintf(`(() => {
+		const rect = document.querySelector('%s').getBoundingClientRect();
+		return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+	})()`, longCard), &longCenter))
+	run("show original pixels directly on the canvas when zoomed",
+		input.DispatchMouseEvent(input.MouseWheel, longCenter.X, longCenter.Y).WithDeltaY(-1000),
+		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s img')?.naturalHeight === 2880`, longCard), nil),
+		chromedp.WaitNotPresent(`[role="dialog"]`, chromedp.ByQuery),
+		chromedp.Click(`[aria-label="Fit content"]`, chromedp.ByQuery),
+	)
 	run("open the original by keyboard",
 		chromedp.Focus(longCard, chromedp.ByQuery),
 		chromedp.KeyEvent(kb.Enter),

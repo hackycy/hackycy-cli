@@ -22,6 +22,8 @@ interface ImageCanvasProps {
 }
 
 const THUMBNAIL_MIN_EDGE = 24
+const MAX_INLINE_ORIGINAL_BYTES = 64 * 1024 * 1024
+const MAX_INLINE_ORIGINAL_PIXELS = 50_000_000
 const ZOOM_STEP = 1.25
 const DRAG_THRESHOLD = 4
 const DEFAULT_VIEW: CanvasView = { x: 0, y: 0, scale: 1 }
@@ -59,6 +61,22 @@ function distance(first: Point, second: Point): number {
 function localPoint(element: HTMLElement, x: number, y: number): Point {
   const bounds = element.getBoundingClientRect()
   return { x: x - bounds.left, y: y - bounds.top }
+}
+
+function canvasImageSources(card: CanvasCard, screenEdge: number, pixelRatio: number): string[] {
+  const { thumbnailUrl, fileUrl, size } = card.entry
+  if (!card.hasDimensions || !thumbnailUrl)
+    return []
+  const targetEdge = Math.min(Math.max(card.width, card.height), screenEdge * pixelRatio)
+  const sources = []
+  if (targetEdge > 1536 && fileUrl && (size ?? Infinity) <= MAX_INLINE_ORIGINAL_BYTES && card.width * card.height <= MAX_INLINE_ORIGINAL_PIXELS)
+    sources.push(fileUrl)
+  if (targetEdge > 768)
+    sources.push(`${thumbnailUrl}?variant=canvas-1536`)
+  if (targetEdge > 320)
+    sources.push(`${thumbnailUrl}?variant=canvas-768`)
+  sources.push(`${thumbnailUrl}?variant=canvas`)
+  return sources
 }
 
 export function ImageCanvas({ entries, ...props }: ImageCanvasProps): React.JSX.Element {
@@ -165,15 +183,16 @@ function CanvasSurface({ images, dimensions, query, selectedPath, previewPath, o
   const focused = byPath.get(focusedPath ?? '')
   const active = focused ?? selected
   const annotated = draggedPath ?? (hoveredPath && byPath.has(hoveredPath) ? hoveredPath : active?.entry.path)
+  const pixelRatio = window.devicePixelRatio || 1
   const viewport = useMemo(() => {
     const mounted: VisibleCard[] = []
     const outlines: VisibleCard[] = []
-    const thumbnails = new Map<string, string>()
+    const thumbnails = new Map<string, string[]>()
     let information: VisibleCard | undefined
     if (!size)
       return { mounted, outlines, thumbnails, information }
     for (const card of cards) {
-      const { path, thumbnailUrl } = card.entry
+      const { path } = card.entry
       const x = card.x * view.scale + view.x
       const y = card.y * view.scale + view.y
       const width = card.width * view.scale
@@ -183,18 +202,22 @@ function CanvasSurface({ images, dimensions, query, selectedPath, previewPath, o
       if (!visible && !retained)
         continue
       const position = { card, x, y, width, height }
-      const tiny = Math.max(width, height) < THUMBNAIL_MIN_EDGE
+      const screenEdge = Math.max(width, height)
+      const tiny = screenEdge < THUMBNAIL_MIN_EDGE
       if (tiny && !retained && path !== annotated && path !== selectedPath)
         outlines.push(position)
       else
         mounted.push(position)
-      if (visible && !tiny && card.hasDimensions && thumbnailUrl)
-        thumbnails.set(path, `${thumbnailUrl}?variant=canvas`)
+      if (visible && !tiny) {
+        const sources = canvasImageSources(card, screenEdge, pixelRatio)
+        if (sources.length)
+          thumbnails.set(path, sources)
+      }
       if (path === annotated && visible)
         information = position
     }
     return { mounted, outlines, thumbnails, information }
-  }, [annotated, cards, draggedPath, focusedPath, previewPath, selectedPath, size, view])
+  }, [annotated, cards, draggedPath, focusedPath, pixelRatio, previewPath, selectedPath, size, view])
   const thumbnails = useCanvasThumbnails(viewport.thumbnails)
 
   useLayoutEffect(() => {
@@ -445,7 +468,7 @@ function CanvasSurface({ images, dimensions, query, selectedPath, previewPath, o
                   onOpen(card.entry, event.currentTarget)
               }}
             >
-              {!tiny && url && <CanvasThumbnail url={url} />}
+              {!tiny && url && <img src={url} alt="" draggable={false} decoding="async" />}
               {!tiny && unavailable && <ImageOff className="canvas-placeholder" aria-label="Thumbnail unavailable" />}
             </button>
           )
@@ -469,11 +492,4 @@ function CanvasSurface({ images, dimensions, query, selectedPath, previewPath, o
       </div>
     </section>
   )
-}
-
-function CanvasThumbnail({ url }: { url: string }): React.JSX.Element {
-  const [failedURL, setFailedURL] = useState<string>()
-  return failedURL === url
-    ? <ImageOff className="canvas-placeholder" aria-label="Thumbnail unavailable" />
-    : <img src={url} alt="" draggable={false} decoding="async" onError={() => setFailedURL(url)} />
 }

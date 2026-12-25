@@ -26,7 +26,10 @@ const (
 	maxThumbnailPixels      = 50_000_000
 	thumbnailDimension      = 160
 	canvasDimension         = 320
+	canvasMediumDimension   = 768
+	canvasDetailDimension   = 1536
 	thumbnailQuality        = 72
+	canvasDetailQuality     = 88
 )
 
 // Variant identifies a thumbnail's dimensions and how it frames the image.
@@ -35,6 +38,8 @@ type Variant uint8
 const (
 	Grid Variant = iota
 	Canvas
+	CanvasMedium
+	CanvasDetail
 )
 
 // Error reports a thumbnail runtime failure without exposing FS command types.
@@ -66,14 +71,22 @@ func Convert(variant Variant, mimeType string, source []byte) ([]byte, error) {
 		return nil, &Error{Code: "THUMBNAIL_INVALID", Message: "Image could not be converted into a thumbnail", Cause: err}
 	}
 	var result *image.NRGBA
-	if variant == Canvas {
-		result = fitThumbnail(decoded)
-	} else {
+	quality := thumbnailQuality
+	switch variant {
+	case CanvasMedium:
+		result = fitThumbnail(decoded, canvasMediumDimension)
+		quality = canvasDetailQuality
+	case CanvasDetail:
+		result = fitThumbnail(decoded, canvasDetailDimension)
+		quality = canvasDetailQuality
+	case Canvas:
+		result = fitThumbnail(decoded, canvasDimension)
+	default:
 		result = image.NewNRGBA(image.Rect(0, 0, thumbnailDimension, thumbnailDimension))
 		coverThumbnail(result, decoded)
 	}
 	var output bytes.Buffer
-	if err := webp.Encode(&output, result, webp.EncodeOptions{Quality: thumbnailQuality, Method: 4}); err != nil {
+	if err := webp.Encode(&output, result, webp.EncodeOptions{Quality: quality, Method: 4}); err != nil {
 		return nil, &Error{Code: "THUMBNAIL_INVALID", Message: "Image could not be converted into a thumbnail", Cause: err}
 	}
 	return output.Bytes(), nil
@@ -108,7 +121,7 @@ func decodeThumbnailImage(variant Variant, mimeType string, source []byte) (imag
 	var err error
 	switch strings.ToLower(mimeType) {
 	case "image/avif":
-		sequence, decodeErr := avif.DecodeAll(reader(), avif.Options{AutoRotate: variant == Canvas, FrameSizeLimit: maxThumbnailPixels})
+		sequence, decodeErr := avif.DecodeAll(reader(), avif.Options{AutoRotate: variant != Grid, FrameSizeLimit: maxThumbnailPixels})
 		err = decodeErr
 		if err == nil && len(sequence.Image) > 0 {
 			result = sequence.Image[0]
@@ -136,7 +149,7 @@ func decodeThumbnailImage(variant Variant, mimeType string, source []byte) (imag
 		}
 	case "image/png":
 		result, err = png.Decode(reader())
-		if err == nil && variant == Canvas {
+		if err == nil && variant != Grid {
 			metadata := reader()
 			orientation, _ := pngOrientation(metadata, &io.LimitedReader{R: metadata, N: imageMetadataLimit})
 			result = orientThumbnailImage(result, orientation)
@@ -178,13 +191,14 @@ func coverThumbnail(destination *image.NRGBA, source image.Image) {
 	xdraw.ApproxBiLinear.Scale(destination, target, source, bounds, draw.Over, nil)
 }
 
-func fitThumbnail(source image.Image) *image.NRGBA {
+func fitThumbnail(source image.Image, maxEdge int) *image.NRGBA {
 	bounds := source.Bounds()
 	width, height := bounds.Dx(), bounds.Dy()
 	edge := max(width, height)
-	if edge > canvasDimension {
-		width = max(1, int(math.Round(float64(width)*canvasDimension/float64(edge))))
-		height = max(1, int(math.Round(float64(height)*canvasDimension/float64(edge))))
+	if edge > maxEdge {
+		scale := float64(maxEdge) / float64(edge)
+		width = max(1, int(math.Round(float64(width)*scale)))
+		height = max(1, int(math.Round(float64(height)*scale)))
 	}
 	result := image.NewNRGBA(image.Rect(0, 0, width, height))
 	xdraw.ApproxBiLinear.Scale(result, result.Bounds(), source, bounds, draw.Src, nil)
