@@ -25,7 +25,7 @@ interface ImageCanvasProps {
 const THUMBNAIL_MIN_EDGE = 24
 const MAX_INLINE_ORIGINAL_BYTES = 64 * 1024 * 1024
 const MAX_INLINE_ORIGINAL_PIXELS = 50_000_000
-const ZOOM_STEP = 1.25
+const ZOOM_STEP = 1.11
 const DRAG_THRESHOLD = 4
 const DEFAULT_VIEW: CanvasView = { x: 0, y: 0, scale: 1 }
 
@@ -162,11 +162,13 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
     const initial = layout?.view ?? DEFAULT_VIEW
     const wheel = (event: WheelEvent): void => {
       event.preventDefault()
+      if (event.deltaY === 0)
+        return
       const point = localPoint(surface, event.clientX, event.clientY)
-      const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? surface.clientHeight : 1)
+      const factor = event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP
       setManualView((current) => {
         const camera = current ?? initial
-        return zoomCanvas(canvasPoint(point, camera), point, camera.scale * Math.exp(-pixels * 0.002))
+        return zoomCanvas(canvasPoint(point, camera), point, camera.scale * factor)
       })
     }
     surface.addEventListener('wheel', wheel, { passive: false })

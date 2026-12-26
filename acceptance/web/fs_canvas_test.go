@@ -125,7 +125,14 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 		return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
 	})()`, longCard), &longCenter))
 	run("show original pixels directly on the canvas when zoomed",
-		input.DispatchMouseEvent(input.MouseWheel, longCenter.X, longCenter.Y).WithDeltaY(-1000),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			for range 16 {
+				if err := input.DispatchMouseEvent(input.MouseWheel, longCenter.X, longCenter.Y).WithDeltaY(-100).Do(ctx); err != nil {
+					return err
+				}
+			}
+			return nil
+		}),
 		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s img')?.naturalHeight === 2880`, longCard), nil),
 		chromedp.WaitNotPresent(`[role="dialog"]`, chromedp.ByQuery),
 		chromedp.Click(`[aria-label="Fit content"]`, chromedp.ByQuery),
@@ -149,13 +156,28 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 	cardPosition := func(selector string, result *position) chromedp.Action {
 		return chromedp.Evaluate(fmt.Sprintf(`document.querySelector('%s').getBoundingClientRect().toJSON()`, selector), result)
 	}
+	wideCardWidth := func(width float64) chromedp.Action {
+		return chromedp.Poll(fmt.Sprintf(`Math.abs(document.querySelector('%s')?.getBoundingClientRect().width - %f) < 0.1`, wideCard, width), nil)
+	}
 	var beforeZoom, beforeDrag, afterDrag position
 	approximately := func(a, b float64) bool { return math.Abs(a-b) < 1 }
 	run("measure a zoom anchor", cardPosition(wideCard, &beforeZoom))
+	zoomedWidth := beforeZoom.Width * 1.11
+	run("use the fixed zoom step in the toolbar and from the keyboard",
+		chromedp.Click(`[aria-label="Canvas controls"] [aria-label="Zoom in"]`, chromedp.ByQuery),
+		wideCardWidth(zoomedWidth),
+		chromedp.Focus(`[aria-label="Canvas viewport"]`, chromedp.ByQuery),
+		chromedp.KeyEvent("-"),
+		wideCardWidth(beforeZoom.Width),
+	)
 	x, y := beforeZoom.X+beforeZoom.Width/2, beforeZoom.Y+beforeZoom.Height/2
-	run("zoom around the pointer",
+	run("zoom around the pointer by one fixed step regardless of wheel delta",
 		input.DispatchMouseEvent(input.MouseWheel, x, y).WithDeltaY(-85),
-		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').getBoundingClientRect().width > %f`, wideCard, beforeZoom.Width+1), nil),
+		wideCardWidth(zoomedWidth),
+		input.DispatchMouseEvent(input.MouseWheel, x, y).WithDeltaY(240),
+		wideCardWidth(beforeZoom.Width),
+		input.DispatchMouseEvent(input.MouseWheel, x, y).WithDeltaY(-4),
+		wideCardWidth(zoomedWidth),
 		cardPosition(wideCard, &beforeDrag),
 	)
 	if !approximately(x, beforeDrag.X+beforeDrag.Width/2) || !approximately(y, beforeDrag.Y+beforeDrag.Height/2) {
