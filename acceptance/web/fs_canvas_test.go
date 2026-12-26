@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -26,6 +27,8 @@ import (
 const (
 	canvasPhotoView      = `.PhotoView-Portal[role="dialog"]`
 	closeCanvasPhotoView = canvasPhotoView + ` button[aria-label="Close image preview"]`
+	openedFoldersLog     = "opened-folders.log"
+	nonlocalFSHost       = "fs.example.test"
 )
 
 func writeImageCanvasFixture(t *testing.T, root string) {
@@ -62,10 +65,13 @@ func writeImageCanvasFixture(t *testing.T, root string) {
 	}
 }
 
-func assertImageCanvas(t *testing.T, pageURL string) {
+func assertImageCanvas(t *testing.T, pageURL, root string) {
 	t.Helper()
 	options := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	options = append(options, chromedp.ExecPath(chromeExecutable(t)))
+	options = append(options, chromedp.ExecPath(chromeExecutable(t)),
+		chromedp.Flag("host-resolver-rules", "MAP "+nonlocalFSHost+" 127.0.0.1"),
+		chromedp.Flag("no-proxy-server", true),
+	)
 	allocator, stopAllocator := chromedp.NewExecAllocator(context.Background(), options...)
 	defer stopAllocator()
 	browser, stopBrowser := chromedp.NewContext(allocator)
@@ -257,10 +263,10 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').getBoundingClientRect().width > %f`, mobileCard, beforeZoom.Width*1.5), nil),
 	)
 	assertRecursiveImageCanvas(run, pageURL)
-	assertCanvasContextMenu(t, run, pageURL)
+	assertCanvasContextMenu(t, run, pageURL, root)
 }
 
-func assertCanvasContextMenu(t *testing.T, run func(string, ...chromedp.Action), pageURL string) {
+func assertCanvasContextMenu(t *testing.T, run func(string, ...chromedp.Action), pageURL, root string) {
 	t.Helper()
 	const (
 		firstPath  = "designs/version-a/same.png"
@@ -271,6 +277,7 @@ func assertCanvasContextMenu(t *testing.T, run func(string, ...chromedp.Action),
 		secondMenu = `[role="menu"][aria-label="Actions for ` + secondPath + `"]`
 		anyMenu    = `[role="menu"]`
 		viewport   = `[aria-label="Canvas viewport"]`
+		folderItem = `//*[@role="menuitem" and normalize-space()="Open containing folder"]`
 	)
 	type bounds struct{ X, Y, Width, Height float64 }
 	var first, second, surface, beforePreview, afterPreview bounds
@@ -343,6 +350,13 @@ func assertCanvasContextMenu(t *testing.T, run func(string, ...chromedp.Action),
 		copied(),
 		clipboardEquals("same.png"),
 	)
+	run("open the first image's parent folder in the file manager",
+		rightClick(firstX, firstY),
+		chromedp.WaitVisible(firstMenu, chromedp.ByQuery),
+		chromedp.Click(folderItem, chromedp.BySearch),
+		chromedp.WaitNotPresent(anyMenu, chromedp.ByQuery),
+		waitForCanvasFolderOpen(1),
+	)
 	run("open the second nested image from its canvas outline",
 		input.DispatchMouseEvent(input.MouseMoved, blankX, blankY),
 		chromedp.ActionFunc(func(ctx context.Context) error {
@@ -369,6 +383,26 @@ func assertCanvasContextMenu(t *testing.T, run func(string, ...chromedp.Action),
 	if beforePreview != afterPreview {
 		t.Fatalf("right-click preview changed image geometry from %+v to %+v", beforePreview, afterPreview)
 	}
+	run("open the second image's parent folder in the file manager",
+		rightClick(secondX, secondY),
+		chromedp.WaitVisible(secondMenu, chromedp.ByQuery),
+		chromedp.Click(folderItem, chromedp.BySearch),
+		chromedp.WaitNotPresent(anyMenu, chromedp.ByQuery),
+		waitForCanvasFolderOpen(2),
+	)
+	opened, err := os.ReadFile(filepath.Join(filepath.Dir(root), openedFoldersLog))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantFolders := filepath.Join(resolvedRoot, filepath.Dir(filepath.FromSlash(firstPath))) + "\n" +
+		filepath.Join(resolvedRoot, filepath.Dir(filepath.FromSlash(secondPath))) + "\n"
+	if string(opened) != wantFolders {
+		t.Fatalf("opened folders = %q, want %q", opened, wantFolders)
+	}
 	run("copy the second image's root-relative path without the Clipboard API",
 		chromedp.Evaluate(`Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })`, nil),
 		rightClick(secondX, secondY),
@@ -387,6 +421,40 @@ func assertCanvasContextMenu(t *testing.T, run func(string, ...chromedp.Action),
 		chromedp.WaitNotPresent(anyMenu, chromedp.ByQuery),
 		chromedp.Poll(`document.querySelector('.toast span')?.textContent === 'Could not copy to clipboard'`, nil),
 	)
+	if err := os.Remove(filepath.Join(root, filepath.FromSlash(secondPath))); err != nil {
+		t.Fatal(err)
+	}
+	run("show a message when the image is gone before opening its folder",
+		rightClick(secondX, secondY),
+		chromedp.WaitVisible(secondMenu, chromedp.ByQuery),
+		chromedp.Click(folderItem, chromedp.BySearch),
+		chromedp.Poll(`document.querySelector('.toast span')?.textContent === 'Path does not exist'`, nil),
+	)
+	nonlocalURL, err := url.Parse(pageURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nonlocalURL.Host = nonlocalFSHost + ":" + nonlocalURL.Port()
+	nonlocalURL.Path = "/browse/designs"
+	nonlocalURL.RawQuery = "view=canvas&recursive=1"
+	run("hide the folder action on a nonlocal page",
+		chromedp.Navigate(nonlocalURL.String()),
+		chromedp.WaitVisible(firstCard+` img`, chromedp.ByQuery),
+		measure(firstCard, &first),
+	)
+	run("use the ordinary image actions on a nonlocal page",
+		rightClick(first.X+first.Width/2, first.Y+first.Height/2),
+		chromedp.WaitVisible(firstMenu, chromedp.ByQuery),
+		chromedp.WaitNotPresent(folderItem, chromedp.BySearch),
+		menuItem("Open"),
+		chromedp.WaitVisible(canvasPhotoView+` img[src="/files/`+firstPath+`"]`, chromedp.ByQuery),
+	)
+}
+
+func waitForCanvasFolderOpen(count int) chromedp.Action {
+	return chromedp.Poll(fmt.Sprintf(`performance.getEntriesByType('resource').filter(entry =>
+		new URL(entry.name).pathname === '/api/open-containing-folder' && entry.responseStatus === 204
+	).length === %d`, count), nil)
 }
 
 func assertRecursiveImageCanvas(run func(string, ...chromedp.Action), pageURL string) {

@@ -1,6 +1,7 @@
 package fs
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,15 +34,16 @@ type readOnlyHandler struct {
 	workspace  *Workspace
 	options    ReadOnlyServerOptions
 	dimensions imageDimensionsCache
+	openFolder func(context.Context, string) error
 }
 
-// NewReadOnlyHandler exposes only the first FS migration slice. Mutating,
-// session, task, thumbnail, and React routes remain absent until their owners
-// are added in later slices.
+// NewReadOnlyHandler serves the FS API and workspace files. File mutations
+// require management mode.
 func NewReadOnlyHandler(workspace *Workspace, options ReadOnlyServerOptions) http.Handler {
 	return &readOnlyHandler{
-		workspace: workspace,
-		options:   options,
+		workspace:  workspace,
+		options:    options,
+		openFolder: openHostFolder,
 	}
 }
 
@@ -80,6 +82,8 @@ func (handler *readOnlyHandler) ServeHTTP(writer http.ResponseWriter, request *h
 		handler.serveDirectory(writer, request)
 	case request.URL.Path == "/api/canvas/images":
 		handler.serveCanvasImages(writer, request)
+	case request.URL.Path == "/api/open-containing-folder":
+		handler.serveOpenContainingFolder(writer, request)
 	case request.URL.Path == "/api/image-dimensions":
 		handler.serveImageDimensions(writer, request)
 	case request.URL.Path == "/api/text":
@@ -173,9 +177,14 @@ func (handler *readOnlyHandler) serveDirectory(writer http.ResponseWriter, reque
 		return
 	}
 	writeFSJSON(writer, http.StatusOK, struct {
-		Version int `json:"version"`
+		Version                    int    `json:"version"`
+		OpenContainingFolderOrigin string `json:"openContainingFolderOrigin,omitempty"`
 		DirectoryListing
-	}{Version: 1, DirectoryListing: listing})
+	}{
+		Version:                    1,
+		OpenContainingFolderOrigin: openContainingFolderOrigin(request),
+		DirectoryListing:           listing,
+	})
 }
 
 func (handler *readOnlyHandler) serveSession(writer http.ResponseWriter, request *http.Request) {
@@ -707,11 +716,7 @@ func validFSOrigin(request *http.Request, bindingAddress string) bool {
 	if bindingAddress == "" {
 		bindingAddress = request.URL.Hostname()
 	}
-	requestOrigin := "http://" + request.Host
-	if request.TLS != nil {
-		requestOrigin = "https://" + request.Host
-	}
-	if origin != requestOrigin {
+	if origin != fsRequestOrigin(request) {
 		return false
 	}
 	host := request.URL.Hostname()
@@ -719,6 +724,13 @@ func validFSOrigin(request *http.Request, bindingAddress string) bool {
 		host, _, _ = strings.Cut(request.Host, ":")
 	}
 	return bindingAllowsFSHost(bindingAddress, host)
+}
+
+func fsRequestOrigin(request *http.Request) string {
+	if request.TLS != nil {
+		return "https://" + request.Host
+	}
+	return "http://" + request.Host
 }
 
 func bindingAllowsFSHost(bindingAddress, host string) bool {

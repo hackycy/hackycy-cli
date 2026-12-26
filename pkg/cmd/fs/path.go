@@ -56,6 +56,14 @@ func (path WorkspacePath) baseName() string {
 	return pathpkg.Base(path.value)
 }
 
+func parentWorkspacePath(path WorkspacePath) WorkspacePath {
+	index := strings.LastIndexByte(path.value, '/')
+	if index == -1 {
+		return WorkspacePath{}
+	}
+	return WorkspacePath{value: path.value[:index]}
+}
+
 func hasDrivePrefix(value string) bool {
 	return len(value) >= 2 && ((value[0] >= 'a' && value[0] <= 'z') || (value[0] >= 'A' && value[0] <= 'Z')) && value[1] == ':'
 }

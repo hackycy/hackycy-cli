@@ -78,7 +78,7 @@ func TestBrowserAcceptanceLoadsRealServices(t *testing.T) {
 				assertDiffControls(t, pageURL)
 			}
 			if testCase.name == "fs" {
-				assertImageCanvas(t, pageURL)
+				assertImageCanvas(t, pageURL, service.command.Dir)
 			}
 			if testCase.name == "tunnel" {
 				assertTunnelOverviewWorkflow(t, pageURL, signInTunnelBrowserSession(t, pageURL), browserClientID)
@@ -211,19 +211,35 @@ func startDiffService(t *testing.T, binary string) (*runningService, string) {
 
 func startFSService(t *testing.T, binary string) (*runningService, string) {
 	t.Helper()
-	root := t.TempDir()
+	fixture := t.TempDir()
+	root := filepath.Join(fixture, "browse")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(root, "hello.txt"), []byte("browser acceptance\n"), 0o600); err != nil {
 		t.Fatalf("write FS fixture: %v", err)
 	}
 	writeImageCanvasFixture(t, root)
+	launcherDir := t.TempDir()
+	launcher, script := "xdg-open", "#!/bin/sh\n"
+	if runtime.GOOS == "darwin" {
+		launcher = "open"
+		script += "[ \"$#\" -eq 3 ] && [ \"$1\" = -b ] && [ \"$2\" = com.apple.finder ] || exit 1\nshift 2\n"
+	}
+	script += "[ \"$#\" -eq 1 ] || exit 1\nprintf '%s\\n' \"$1\" >> \"$YCY_FS_TEST_OPENED_FOLDERS\"\n"
+	if err := os.WriteFile(filepath.Join(launcherDir, launcher), []byte(script), 0o700); err != nil {
+		t.Fatalf("write FS folder opener fixture: %v", err)
+	}
 	port := reserveTCPPort(t)
 	service := startService(t, binary, root, environmentWith(map[string]string{
 		"HOME":                         t.TempDir(),
+		"PATH":                         launcherDir + string(os.PathListSeparator) + os.Getenv("PATH"),
 		"USERPROFILE":                  "",
 		"XDG_STATE_HOME":               t.TempDir(),
 		"YCY_FS_CHUNKED_UPLOAD":        "false",
 		"YCY_FS_SESSION_DIR":           "",
 		"YCY_FS_SESSION_IDLE_DAYS":     "7",
+		"YCY_FS_TEST_OPENED_FOLDERS":   filepath.Join(fixture, openedFoldersLog),
 		"YCY_FS_UPLOAD_CHUNK_SIZE_MIB": "8",
 	}), "fs", "--address", "127.0.0.1", "--port", strconv.Itoa(port), root)
 	return service, localURL(port)

@@ -51,7 +51,7 @@ func writeWorkspaceError(writer http.ResponseWriter, err error) {
 			writeFSError(writer, http.StatusConflict, service.Code, service.Message)
 		case "NOT_FOUND":
 			writeFSError(writer, http.StatusNotFound, service.Code, service.Message)
-		case "INVALID_UPLOAD", "INVALID_NAME":
+		case "INVALID_UPLOAD", "INVALID_NAME", "INVALID_IMAGE":
 			writeFSError(writer, http.StatusBadRequest, service.Code, service.Message)
 		case "CHUNKED_UPLOAD_NOT_FOUND":
 			writeFSError(writer, http.StatusNotFound, service.Code, service.Message)

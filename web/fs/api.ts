@@ -23,6 +23,7 @@ export interface DirectoryListing {
   rootName: string
   path: string
   parentPath?: string
+  openContainingFolderOrigin?: string
   managementEnabled: boolean
   maxUploadBytes: number
   chunkedUpload?: {
@@ -35,6 +36,7 @@ export interface DirectoryListing {
 export interface CanvasImageListing {
   version: 1
   path: string
+  openContainingFolderOrigin?: string
   entries: DirectoryEntry[]
   skippedDirectories: number
 }
@@ -217,6 +219,14 @@ export function applyOperation(operation: OperationCommand): Promise<OperationRe
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(operation),
+  })
+}
+
+export function openContainingFolder(path: string): Promise<void> {
+  return apiJson<void>('/api/open-containing-folder', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path }),
   })
 }
 

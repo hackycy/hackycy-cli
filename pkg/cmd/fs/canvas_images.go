@@ -36,7 +36,13 @@ func (handler *readOnlyHandler) serveCanvasImages(writer http.ResponseWriter, re
 		writeWorkspaceError(writer, err)
 		return
 	}
-	writeFSJSON(writer, http.StatusOK, listing)
+	writeFSJSON(writer, http.StatusOK, struct {
+		OpenContainingFolderOrigin string `json:"openContainingFolderOrigin,omitempty"`
+		canvasImageListing
+	}{
+		OpenContainingFolderOrigin: openContainingFolderOrigin(request),
+		canvasImageListing:         listing,
+	})
 }
 
 func (workspace *Workspace) readCanvasImages(ctx context.Context, path WorkspacePath) (canvasImageListing, error) {

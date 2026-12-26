@@ -47,7 +47,7 @@ import { Button } from '../shared/components/ui/button'
 import { Sheet, SheetContent } from '../shared/components/ui/sheet'
 import { Tooltip } from '../shared/components/ui/tooltip'
 import { cn } from '../shared/lib/utils'
-import { apiJson, applyOperation, cancelDownload, cancelExtraction, clearDownloads as clearServerDownloads, clearExtractions as clearServerExtractions, createDownload, createExtractions, retryDownload, retryExtraction, uploadChunkedFile, uploadFile } from './api'
+import { apiJson, applyOperation, cancelDownload, cancelExtraction, clearDownloads as clearServerDownloads, clearExtractions as clearServerExtractions, createDownload, createExtractions, openContainingFolder, retryDownload, retryExtraction, uploadChunkedFile, uploadFile } from './api'
 import { ActivityCenter } from './components/activity-center'
 import { DeleteDialog } from './components/delete-dialog'
 import { DownloadDialog } from './components/download-dialog'
@@ -1196,6 +1196,14 @@ function ExplorerApp({
       setToast('Could not copy to clipboard')
     }
   }
+  const openFolder = async (path: string): Promise<void> => {
+    try {
+      await openContainingFolder(path)
+    }
+    catch (cause) {
+      setToast(cause instanceof Error ? cause.message : 'Could not open the containing folder')
+    }
+  }
   const cancelEdit = (): void => {
     setCreatingFolder(false)
     setRenamingPath(undefined)
@@ -1245,6 +1253,7 @@ function ExplorerApp({
             setSelection(entry ? { paths: [entry.path], anchorPath: entry.path } : { paths: [] })
           }}
           onOpen={openPreview}
+          onOpenContainingFolder={canvasListing.openContainingFolderOrigin === window.location.origin ? path => void openFolder(path) : undefined}
           onCopyText={text => void copyToClipboard(text)}
           onLocate={entry => changeView('list', entry)}
         />

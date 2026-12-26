@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
-	"strings"
 )
 
 type archiveStaging struct {
@@ -73,18 +71,6 @@ func (staging archiveStaging) Cleanup() error {
 		result = workspaceUnavailable("remove archive source staging file", err)
 	}
 	return result
-}
-
-func (workspace *Workspace) absolutePath(path WorkspacePath) string {
-	return filepath.Join(workspace.rootDirectory, filepath.FromSlash(path.rootName()))
-}
-
-func parentWorkspacePath(path WorkspacePath) WorkspacePath {
-	index := strings.LastIndex(path.String(), "/")
-	if index == -1 {
-		return WorkspacePath{}
-	}
-	return WorkspacePath{value: path.String()[:index]}
 }
 
 func temporaryExtractionName() string {

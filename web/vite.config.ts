@@ -86,7 +86,11 @@ export default defineConfig(({ mode }) => {
   const selected = selectedApp(mode)
   const app = developmentApps[selected]
   const backend = process.env.YCY_WEB_BACKEND ?? `http://127.0.0.1:${app.port + 1000}`
-  const proxy = Object.fromEntries(app.proxy.map(path => [path, selected === 'tunnel-server' ? tunnelProxyOptions(backend) : { target: backend, changeOrigin: true }]))
+  const proxy: Record<string, ProxyOptions> = selected === 'fs'
+    ? { '^/api/(?:directory|canvas/images|open-containing-folder)(?:\\?|$)': { target: backend } }
+    : {}
+  for (const path of app.proxy)
+    proxy[path] = selected === 'tunnel-server' ? tunnelProxyOptions(backend) : { target: backend, changeOrigin: true }
 
   return {
     plugins: [developmentShellPlugin(selected), react(), tailwindcss()],

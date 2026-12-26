@@ -145,6 +145,10 @@ func (workspace *Workspace) RootName() string {
 	return workspace.rootName
 }
 
+func (workspace *Workspace) absolutePath(path WorkspacePath) string {
+	return filepath.Join(workspace.rootDirectory, filepath.FromSlash(path.rootName()))
+}
+
 func (workspace *Workspace) List(path WorkspacePath) ([]Entry, error) {
 	directory, _, err := workspace.openDirectory(path)
 	if err != nil {
