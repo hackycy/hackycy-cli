@@ -25,22 +25,22 @@ func openContainingFolderOrigin(request *http.Request) string {
 	return origin
 }
 
-func (handler *readOnlyHandler) serveOpenContainingFolder(writer http.ResponseWriter, request *http.Request) {
+func (handler *readOnlyHandler) serveOpenInFolder(writer http.ResponseWriter, request *http.Request) {
 	if request.Method != http.MethodPost {
 		writeFSError(writer, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Use POST")
 		return
 	}
 	origin := openContainingFolderOrigin(request)
 	if origin == "" {
-		writeFSError(writer, http.StatusForbidden, "LOCAL_ACCESS_REQUIRED", "Open containing folder is available only from a local address")
+		writeFSError(writer, http.StatusForbidden, "LOCAL_ACCESS_REQUIRED", "Open in folder is available only from a local address")
 		return
 	}
 	if request.Header.Get("Origin") != origin {
-		writeFSError(writer, http.StatusForbidden, "ORIGIN_FORBIDDEN", "Open containing folder requires a same-origin request")
+		writeFSError(writer, http.StatusForbidden, "ORIGIN_FORBIDDEN", "Open in folder requires a same-origin request")
 		return
 	}
 	if mediaType(request.Header.Get("Content-Type")) != "application/json" {
-		writeFSError(writer, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Open containing folder requests must use JSON")
+		writeFSError(writer, http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Open in folder requests must use JSON")
 		return
 	}
 	var input struct {
@@ -49,7 +49,7 @@ func (handler *readOnlyHandler) serveOpenContainingFolder(writer http.ResponseWr
 	decoder := json.NewDecoder(http.MaxBytesReader(writer, request.Body, 1<<20))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&input); err != nil || decoder.Decode(&struct{}{}) != io.EOF {
-		writeFSError(writer, http.StatusBadRequest, "INVALID_REQUEST", "Open containing folder request is invalid")
+		writeFSError(writer, http.StatusBadRequest, "INVALID_REQUEST", "Open in folder request is invalid")
 		return
 	}
 	path, err := ParseWorkspacePath(input.Path)
@@ -57,27 +57,34 @@ func (handler *readOnlyHandler) serveOpenContainingFolder(writer http.ResponseWr
 		writeWorkspaceError(writer, ErrInvalidWorkspacePath)
 		return
 	}
-	directory, err := handler.workspace.imageContainingFolder(path)
+	filePath, err := handler.workspace.imageRevealPath(path)
 	if err != nil {
 		writeWorkspaceError(writer, err)
 		return
 	}
 	ctx, cancel := context.WithTimeout(request.Context(), 5*time.Second)
 	defer cancel()
-	if err := handler.openFolder(ctx, directory); err != nil {
-		writeFSError(writer, http.StatusServiceUnavailable, "FOLDER_OPEN_FAILED", "Could not open the containing folder")
+	if err := handler.revealFile(ctx, filePath); err != nil {
+		writeFSError(writer, http.StatusServiceUnavailable, "FOLDER_OPEN_FAILED", "Could not select the image in the file manager")
 		return
 	}
 	writeFSNoContent(writer)
 }
 
-func (workspace *Workspace) imageContainingFolder(path WorkspacePath) (string, error) {
+func (workspace *Workspace) imageRevealPath(path WorkspacePath) (string, error) {
 	if workspacePreviewKind(workspaceMIMEType(path.baseName()), "") != PreviewImage {
 		return "", &ServiceError{Code: "INVALID_IMAGE", Message: "Path must refer to an image"}
 	}
-	file, err := workspace.root.Stat(path.rootName())
+	entry, err := workspace.root.Lstat(path.rootName())
 	if err != nil {
 		return "", workspaceUnavailable("inspect image", err)
+	}
+	file := entry
+	if entry.Mode()&os.ModeSymlink != 0 {
+		file, err = workspace.root.Stat(path.rootName())
+		if err != nil {
+			return "", workspaceUnavailable("inspect image link", err)
+		}
 	}
 	if !file.Mode().IsRegular() {
 		return "", ErrWorkspacePathNotFile
@@ -106,5 +113,15 @@ func (workspace *Workspace) imageContainingFolder(path WorkspacePath) (string, e
 	if !os.SameFile(identity, info) {
 		return "", ErrWorkspaceUnavailable
 	}
-	return resolved, nil
+
+	// Keep the final name so a listed symlink is selected in its own folder.
+	filePath := filepath.Join(resolved, path.baseName())
+	actual, err := os.Lstat(filePath)
+	if err != nil {
+		return "", workspaceUnavailable("inspect image", err)
+	}
+	if !os.SameFile(entry, actual) {
+		return "", ErrWorkspaceUnavailable
+	}
+	return filePath, nil
 }

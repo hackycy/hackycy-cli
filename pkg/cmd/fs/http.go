@@ -34,7 +34,7 @@ type readOnlyHandler struct {
 	workspace  *Workspace
 	options    ReadOnlyServerOptions
 	dimensions imageDimensionsCache
-	openFolder func(context.Context, string) error
+	revealFile func(context.Context, string) error
 }
 
 // NewReadOnlyHandler serves the FS API and workspace files. File mutations
@@ -43,7 +43,7 @@ func NewReadOnlyHandler(workspace *Workspace, options ReadOnlyServerOptions) htt
 	return &readOnlyHandler{
 		workspace:  workspace,
 		options:    options,
-		openFolder: openHostFolder,
+		revealFile: revealHostFile,
 	}
 }
 
@@ -83,7 +83,7 @@ func (handler *readOnlyHandler) ServeHTTP(writer http.ResponseWriter, request *h
 	case request.URL.Path == "/api/canvas/images":
 		handler.serveCanvasImages(writer, request)
 	case request.URL.Path == "/api/open-containing-folder":
-		handler.serveOpenContainingFolder(writer, request)
+		handler.serveOpenInFolder(writer, request)
 	case request.URL.Path == "/api/image-dimensions":
 		handler.serveImageDimensions(writer, request)
 	case request.URL.Path == "/api/text":

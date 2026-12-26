@@ -221,14 +221,26 @@ func startFSService(t *testing.T, binary string) (*runningService, string) {
 	}
 	writeImageCanvasFixture(t, root)
 	launcherDir := t.TempDir()
-	launcher, script := "xdg-open", "#!/bin/sh\n"
+	launcher := "gdbus"
+	script := `#!/bin/sh
+[ "$#" -eq 10 ] &&
+  [ "$1" = call ] && [ "$2" = --session ] &&
+  [ "$3" = --dest ] && [ "$4" = org.freedesktop.FileManager1 ] &&
+  [ "$5" = --object-path ] && [ "$6" = /org/freedesktop/FileManager1 ] &&
+  [ "$7" = --method ] && [ "$8" = org.freedesktop.FileManager1.ShowItems ] || exit 1
+shift 8
+[ -z "$2" ] || exit 1
+`
 	if runtime.GOOS == "darwin" {
 		launcher = "open"
-		script += "[ \"$#\" -eq 3 ] && [ \"$1\" = -b ] && [ \"$2\" = com.apple.finder ] || exit 1\nshift 2\n"
+		script = `#!/bin/sh
+[ "$#" -eq 2 ] && [ "$1" = -R ] || exit 1
+shift
+`
 	}
-	script += "[ \"$#\" -eq 1 ] || exit 1\nprintf '%s\\n' \"$1\" >> \"$YCY_FS_TEST_OPENED_FOLDERS\"\n"
+	script += "printf '%s\\n' \"$1\" >> \"$YCY_FS_TEST_REVEALED_IMAGES\"\n"
 	if err := os.WriteFile(filepath.Join(launcherDir, launcher), []byte(script), 0o700); err != nil {
-		t.Fatalf("write FS folder opener fixture: %v", err)
+		t.Fatalf("write FS file revealer fixture: %v", err)
 	}
 	port := reserveTCPPort(t)
 	service := startService(t, binary, root, environmentWith(map[string]string{
@@ -239,7 +251,7 @@ func startFSService(t *testing.T, binary string) (*runningService, string) {
 		"YCY_FS_CHUNKED_UPLOAD":        "false",
 		"YCY_FS_SESSION_DIR":           "",
 		"YCY_FS_SESSION_IDLE_DAYS":     "7",
-		"YCY_FS_TEST_OPENED_FOLDERS":   filepath.Join(fixture, openedFoldersLog),
+		"YCY_FS_TEST_REVEALED_IMAGES":  filepath.Join(fixture, revealedImagesLog),
 		"YCY_FS_UPLOAD_CHUNK_SIZE_MIB": "8",
 	}), "fs", "--address", "127.0.0.1", "--port", strconv.Itoa(port), root)
 	return service, localURL(port)

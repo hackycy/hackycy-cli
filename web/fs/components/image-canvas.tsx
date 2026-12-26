@@ -21,7 +21,7 @@ interface ImageCanvasProps {
   previewPath?: string
   onSelect: (entry?: DirectoryEntry) => void
   onOpen: (entry: DirectoryEntry, trigger: HTMLElement) => void
-  onOpenContainingFolder?: (path: string) => void
+  onOpenInFolder?: (path: string) => void
   onCopyText: (text: string) => void
   onLocate: (entry: DirectoryEntry) => void
 }
@@ -120,7 +120,7 @@ export function ImageCanvas({ entries, scopePath, ...props }: ImageCanvasProps):
   return <CanvasSurface {...props} scopePath={scopePath} images={images} dimensions={dimensions} />
 }
 
-function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, previewPath, onSelect, onOpen, onOpenContainingFolder, onCopyText, onLocate }: Omit<ImageCanvasProps, 'entries'> & {
+function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, previewPath, onSelect, onOpen, onOpenInFolder, onCopyText, onLocate }: Omit<ImageCanvasProps, 'entries'> & {
   images: DirectoryEntry[]
   dimensions: ReadonlyMap<string, ImageDimensions>
 }): React.JSX.Element {
@@ -537,8 +537,8 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
                   onOpen(contextMenuEntry, trigger)
               }}
             />
-            {onOpenContainingFolder && (
-              <ContextMenuItem icon={<FolderOpen />} label="Open containing folder" onSelect={() => onOpenContainingFolder(contextMenuEntry.path)} />
+            {onOpenInFolder && (
+              <ContextMenuItem icon={<FolderOpen />} label="Open in folder" onSelect={() => onOpenInFolder(contextMenuEntry.path)} />
             )}
             <ContextMenuItem icon={<Copy />} label="Copy filename" onSelect={() => onCopyText(contextMenuEntry.name)} />
             <ContextMenuItem icon={<Copy />} label="Copy relative path" onSelect={() => onCopyText(contextMenuEntry.path)} />

@@ -18,7 +18,7 @@ import (
 const openFolderRoute = "/api/open-containing-folder"
 const localFolderOrigin = "http://localhost:1204"
 
-func TestOpenContainingFolderRequiresLoopbackHostAndPeer(t *testing.T) {
+func TestOpenInFolderRequiresLoopbackHostAndPeer(t *testing.T) {
 	root := t.TempDir()
 	writeCanvasImageFiles(t, root, "photo.png")
 	for _, test := range []struct {
@@ -77,9 +77,9 @@ func TestOpenContainingFolderRequiresLoopbackHostAndPeer(t *testing.T) {
 	}
 }
 
-func TestOpenContainingFolderOpensSelectedImageParent(t *testing.T) {
+func TestOpenInFolderSelectsTheRequestedImage(t *testing.T) {
 	root := t.TempDir()
-	paths := []string{"photo.PNG", "designs/version-a/same.png", "designs/v 2/图 #/same.png"}
+	paths := []string{"photo.PNG", "designs/version-a/same.png", "designs/version-b/same.png", "designs/v 2/图 #/封面 #.png"}
 	writeCanvasImageFiles(t, root, paths...)
 	var opened []string
 	handler := openFolderTestHandler(t, root, ReadOnlyServerOptions{BindingAddress: "0.0.0.0"}, func(_ context.Context, path string) error {
@@ -93,25 +93,25 @@ func TestOpenContainingFolderOpensSelectedImageParent(t *testing.T) {
 		if response.Code != http.StatusNoContent || response.Body.Len() != 0 || response.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("%s response = %d %s", path, response.Code, response.Body.String())
 		}
-		directory, err := filepath.EvalSymlinks(filepath.Dir(filepath.Join(root, filepath.FromSlash(path))))
+		file, err := filepath.EvalSymlinks(filepath.Join(root, filepath.FromSlash(path)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		want = append(want, directory)
+		want = append(want, file)
 	}
 	if !slices.Equal(opened, want) {
 		t.Fatalf("opened = %q, want %q", opened, want)
 	}
 }
 
-func TestOpenContainingFolderRejectsInvalidRequests(t *testing.T) {
+func TestOpenInFolderRejectsInvalidRequests(t *testing.T) {
 	root := t.TempDir()
 	writeCanvasImageFiles(t, root, "photo.png", "notes.txt")
 	if err := os.Mkdir(filepath.Join(root, "folder.png"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	handler := openFolderTestHandler(t, root, ReadOnlyServerOptions{}, func(context.Context, string) error {
-		t.Error("invalid request called the folder opener")
+		t.Error("invalid request called the file revealer")
 		return nil
 	})
 	for _, test := range []struct {
@@ -153,7 +153,7 @@ func TestOpenContainingFolderRejectsInvalidRequests(t *testing.T) {
 	}
 }
 
-func TestOpenContainingFolderUsesFSAuthenticationAndReportsLaunchFailure(t *testing.T) {
+func TestOpenInFolderUsesFSAuthenticationAndReportsLaunchFailure(t *testing.T) {
 	root := t.TempDir()
 	writeCanvasImageFiles(t, root, "photo.png")
 	authentication := newTestAuthentication(t)
@@ -182,7 +182,7 @@ func TestOpenContainingFolderUsesFSAuthenticationAndReportsLaunchFailure(t *test
 	}
 }
 
-func TestImageContainingFolderChecksSymbolicLinks(t *testing.T) {
+func TestImageRevealPathChecksSymbolicLinks(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("creating symbolic links may require elevated privileges on Windows")
 	}
@@ -200,20 +200,20 @@ func TestImageContainingFolderChecksSymbolicLinks(t *testing.T) {
 		}
 	}
 	workspace := openReadOnlyWorkspace(t, root)
-	for name, want := range map[string]string{"aliases/photo.png": "aliases", "album/photo.png": "gallery"} {
-		actual, err := workspace.imageContainingFolder(mustWorkspacePath(t, name))
-		if err != nil || actual != filepath.Join(workspace.rootDirectory, want) {
-			t.Errorf("containing folder of %s = %q, %v", name, actual, err)
+	for name, want := range map[string]string{"aliases/photo.png": "aliases/photo.png", "album/photo.png": "gallery/photo.png"} {
+		actual, err := workspace.imageRevealPath(mustWorkspacePath(t, name))
+		if err != nil || actual != filepath.Join(workspace.rootDirectory, filepath.FromSlash(want)) {
+			t.Errorf("reveal path of %s = %q, %v", name, actual, err)
 		}
 	}
 	for _, name := range []string{"outside/private.png", "outside.png"} {
-		if actual, err := workspace.imageContainingFolder(mustWorkspacePath(t, name)); actual != "" || err == nil {
-			t.Errorf("containing folder of %s = %q, %v", name, actual, err)
+		if actual, err := workspace.imageRevealPath(mustWorkspacePath(t, name)); actual != "" || err == nil {
+			t.Errorf("reveal path of %s = %q, %v", name, actual, err)
 		}
 	}
 }
 
-func TestImageContainingFolderRejectsReplacedRoot(t *testing.T) {
+func TestImageRevealPathRejectsReplacedRoot(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "browse")
 	writeCanvasImageFiles(t, root, "gallery/photo.png")
@@ -222,15 +222,15 @@ func TestImageContainingFolderRejectsReplacedRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeCanvasImageFiles(t, root, "gallery/photo.png")
-	if actual, err := workspace.imageContainingFolder(mustWorkspacePath(t, "gallery/photo.png")); actual != "" || !errors.Is(err, ErrWorkspaceUnavailable) {
-		t.Fatalf("containing folder after replacing the root = %q, %v", actual, err)
+	if actual, err := workspace.imageRevealPath(mustWorkspacePath(t, "gallery/photo.png")); actual != "" || !errors.Is(err, ErrWorkspaceUnavailable) {
+		t.Fatalf("reveal path after replacing the root = %q, %v", actual, err)
 	}
 }
 
-func openFolderTestHandler(t *testing.T, root string, options ReadOnlyServerOptions, openFolder func(context.Context, string) error) http.Handler {
+func openFolderTestHandler(t *testing.T, root string, options ReadOnlyServerOptions, revealFile func(context.Context, string) error) http.Handler {
 	t.Helper()
 	handler := NewReadOnlyHandler(openReadOnlyWorkspace(t, root), options).(*readOnlyHandler)
-	handler.openFolder = openFolder
+	handler.revealFile = revealFile
 	return handler
 }
 

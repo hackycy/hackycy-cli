@@ -222,7 +222,7 @@ export function applyOperation(operation: OperationCommand): Promise<OperationRe
   })
 }
 
-export function openContainingFolder(path: string): Promise<void> {
+export function openInFolder(path: string): Promise<void> {
   return apiJson<void>('/api/open-containing-folder', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
