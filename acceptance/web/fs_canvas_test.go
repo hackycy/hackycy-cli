@@ -14,8 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/browser"
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
 )
@@ -82,8 +85,10 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 				url: location.href,
 				active: document.activeElement?.outerHTML.slice(0, 350),
 				dialog: document.querySelector('[role="dialog"]')?.innerText,
+				menu: document.querySelector('[role="menu"]')?.innerText,
 				photo: document.querySelector('.PhotoView-Portal img')?.getAttribute('src'),
 				canvas: document.querySelector('[aria-label="Image canvas"]')?.innerText,
+				toast: document.querySelector('.toast')?.innerText,
 			})`, &state))
 			t.Fatalf("FS image canvas (%s): %v\n%s", step, err, state)
 		}
@@ -252,6 +257,136 @@ func assertImageCanvas(t *testing.T, pageURL string) {
 		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').getBoundingClientRect().width > %f`, mobileCard, beforeZoom.Width*1.5), nil),
 	)
 	assertRecursiveImageCanvas(run, pageURL)
+	assertCanvasContextMenu(t, run, pageURL)
+}
+
+func assertCanvasContextMenu(t *testing.T, run func(string, ...chromedp.Action), pageURL string) {
+	t.Helper()
+	const (
+		firstPath  = "designs/version-a/same.png"
+		secondPath = "designs/version-b/same.png"
+		firstCard  = `button[data-image-path="` + firstPath + `"]`
+		secondCard = `button[data-image-path="` + secondPath + `"]`
+		firstMenu  = `[role="menu"][aria-label="Actions for ` + firstPath + `"]`
+		secondMenu = `[role="menu"][aria-label="Actions for ` + secondPath + `"]`
+		anyMenu    = `[role="menu"]`
+		viewport   = `[aria-label="Canvas viewport"]`
+	)
+	type bounds struct{ X, Y, Width, Height float64 }
+	var first, second, surface, beforePreview, afterPreview bounds
+	measure := func(selector string, result *bounds) chromedp.Action {
+		return chromedp.Evaluate(fmt.Sprintf(`document.querySelector(%q).getBoundingClientRect().toJSON()`, selector), result)
+	}
+	rightClick := func(x, y float64) chromedp.Action {
+		return chromedp.MouseClickXY(x, y, chromedp.ButtonType(input.Right))
+	}
+	menuItem := func(label string) chromedp.Action {
+		return chromedp.Click(fmt.Sprintf(`//*[@role="menuitem" and normalize-space()=%q]`, label), chromedp.BySearch)
+	}
+	clipboardEquals := func(want string) chromedp.Action {
+		return chromedp.ActionFunc(func(ctx context.Context) error {
+			var got string
+			err := chromedp.Evaluate(`navigator.clipboard.readText()`, &got, func(params *runtime.EvaluateParams) *runtime.EvaluateParams {
+				return params.WithAwaitPromise(true)
+			}).Do(ctx)
+			if err != nil {
+				return err
+			}
+			if got != want {
+				return fmt.Errorf("clipboard = %q, want %q", got, want)
+			}
+			return nil
+		})
+	}
+	copied := func() chromedp.Action {
+		return chromedp.Poll(`document.querySelector('.toast span')?.textContent === 'Copied to clipboard'`, nil)
+	}
+	run("prepare the recursive Canvas for context menu actions",
+		emulation.SetTouchEmulationEnabled(false),
+		emulation.SetDeviceMetricsOverride(1280, 800, 1, false),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			executor := cdp.WithExecutor(ctx, chromedp.FromContext(ctx).Browser)
+			for _, name := range []string{"clipboard-read", "clipboard-write"} {
+				if err := browser.SetPermission(&browser.PermissionDescriptor{Name: name}, browser.PermissionSettingGranted).WithOrigin(pageURL).Do(executor); err != nil {
+					return err
+				}
+			}
+			return nil
+		}),
+		chromedp.Navigate(pageURL+"/browse/designs?view=canvas&recursive=1"),
+		chromedp.WaitVisible(firstCard+` img`, chromedp.ByQuery),
+		chromedp.WaitVisible(secondCard+` img`, chromedp.ByQuery),
+		measure(firstCard, &first),
+		measure(secondCard, &second),
+		measure(viewport, &surface),
+	)
+	blankX, blankY := surface.X+8, surface.Y+8
+	firstX, firstY := first.X+first.Width/2, first.Y+first.Height/2
+	secondX, secondY := second.X+second.Width/2, second.Y+second.Height/2
+	run("leave the image menu closed on blank canvas",
+		rightClick(blankX, blankY),
+		chromedp.WaitNotPresent(anyMenu, chromedp.ByQuery),
+	)
+	run("dismiss a card context menu with Escape",
+		rightClick(firstX, firstY),
+		chromedp.WaitVisible(firstMenu, chromedp.ByQuery),
+		chromedp.KeyEvent(kb.Escape),
+		chromedp.WaitNotPresent(anyMenu, chromedp.ByQuery),
+		chromedp.Poll(fmt.Sprintf(`document.activeElement.matches(%q)`, firstCard), nil),
+	)
+	run("copy the first nested image's filename",
+		rightClick(firstX, firstY),
+		chromedp.WaitVisible(firstMenu, chromedp.ByQuery),
+		chromedp.WaitNotPresent(`//*[@role="menuitem" and normalize-space()="Copy absolute path"]`, chromedp.BySearch),
+		menuItem("Copy filename"),
+		chromedp.WaitNotPresent(anyMenu, chromedp.ByQuery),
+		copied(),
+		clipboardEquals("same.png"),
+	)
+	run("open the second nested image from its canvas outline",
+		input.DispatchMouseEvent(input.MouseMoved, blankX, blankY),
+		chromedp.ActionFunc(func(ctx context.Context) error {
+			for range 40 {
+				if err := input.DispatchMouseEvent(input.MouseWheel, secondX, secondY).WithDeltaY(100).Do(ctx); err != nil {
+					return err
+				}
+			}
+			return nil
+		}),
+		chromedp.WaitNotPresent(secondCard, chromedp.ByQuery),
+		rightClick(secondX, secondY),
+		chromedp.WaitVisible(secondMenu, chromedp.ByQuery),
+		chromedp.WaitVisible(secondCard+`.canvas-card-tiny`, chromedp.ByQuery),
+		measure(secondCard, &beforePreview),
+		menuItem("Open"),
+		chromedp.WaitVisible(canvasPhotoView+` img[src="/files/`+secondPath+`"]`, chromedp.ByQuery),
+		chromedp.WaitNotPresent(`.preview-sheet`, chromedp.ByQuery),
+		chromedp.Click(closeCanvasPhotoView, chromedp.ByQuery),
+		chromedp.WaitNotPresent(canvasPhotoView, chromedp.ByQuery),
+		chromedp.Poll(fmt.Sprintf(`document.activeElement.matches(%q)`, secondCard), nil),
+		measure(secondCard, &afterPreview),
+	)
+	if beforePreview != afterPreview {
+		t.Fatalf("right-click preview changed image geometry from %+v to %+v", beforePreview, afterPreview)
+	}
+	run("copy the second image's root-relative path without the Clipboard API",
+		chromedp.Evaluate(`Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })`, nil),
+		rightClick(secondX, secondY),
+		chromedp.WaitVisible(secondMenu, chromedp.ByQuery),
+		menuItem("Copy relative path"),
+		chromedp.WaitNotPresent(anyMenu, chromedp.ByQuery),
+		copied(),
+		chromedp.Evaluate(`delete navigator.clipboard`, nil),
+		clipboardEquals(secondPath),
+	)
+	run("show a message when copying fails",
+		chromedp.Evaluate(`Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }); document.execCommand = () => false`, nil),
+		rightClick(secondX, secondY),
+		chromedp.WaitVisible(secondMenu, chromedp.ByQuery),
+		menuItem("Copy filename"),
+		chromedp.WaitNotPresent(anyMenu, chromedp.ByQuery),
+		chromedp.Poll(`document.querySelector('.toast span')?.textContent === 'Could not copy to clipboard'`, nil),
+	)
 }
 
 func assertRecursiveImageCanvas(run func(string, ...chromedp.Action), pageURL string) {

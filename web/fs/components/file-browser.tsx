@@ -22,6 +22,7 @@ import {
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ScrollArea } from '../../shared/components/ui/scroll-area'
 import { cn } from '../../shared/lib/utils'
+import { ContextMenuContent, ContextMenuItem } from './context-menu'
 import { EntryGlyph } from './entry-glyph'
 
 export function formatFileSize(bytes: number | undefined): string {
@@ -154,14 +155,12 @@ export function FileBrowser(props: FileBrowserProps): React.JSX.Element {
             : view}
         </div>
       </ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Content className="menu-content" aria-label="Folder actions">
-          {props.managementEnabled && <MenuItem icon={<FolderPlus />} label="New folder" onSelect={props.onNewFolder} />}
-          {props.managementEnabled && <MenuItem icon={<ClipboardPaste />} label="Paste" disabled={!props.canPaste} onSelect={() => props.onPaste()} />}
-          {props.managementEnabled && <ContextMenu.Separator className="menu-separator" />}
-          <MenuItem icon={<RefreshCw />} label="Refresh" onSelect={props.onRefresh} />
-        </ContextMenu.Content>
-      </ContextMenu.Portal>
+      <ContextMenuContent aria-label="Folder actions">
+        {props.managementEnabled && <ContextMenuItem icon={<FolderPlus />} label="New folder" onSelect={props.onNewFolder} />}
+        {props.managementEnabled && <ContextMenuItem icon={<ClipboardPaste />} label="Paste" disabled={!props.canPaste} onSelect={() => props.onPaste()} />}
+        {props.managementEnabled && <ContextMenu.Separator className="menu-separator" />}
+        <ContextMenuItem icon={<RefreshCw />} label="Refresh" onSelect={props.onRefresh} />
+      </ContextMenuContent>
     </ContextMenu.Root>
   )
 }
@@ -378,29 +377,18 @@ function EntryContextMenu({ entry, props, children }: { entry: DirectoryEntry, p
   return (
     <ContextMenu.Root modal={false} onOpenChange={open => open && props.onSelect(entry, { toggle: false, range: false })}>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Content className="menu-content" aria-label={`Actions for ${entry.name}`}>
-          {entry.kind !== 'unavailable' && <MenuItem icon={<Eye />} label="Open" onSelect={() => props.onOpen(entry)} />}
-          {entry.kind === 'file' && entry.downloadUrl && <MenuItem icon={<Download />} label="Download" onSelect={() => window.location.assign(entry.downloadUrl!)} />}
-          {props.managementEnabled && entry.extractable && <MenuItem icon={<ArchiveRestore />} label="Extract" onSelect={() => props.onExtract(entry)} />}
-          {props.managementEnabled && <ContextMenu.Separator className="menu-separator" />}
-          {props.managementEnabled && <MenuItem icon={<Scissors />} label="Cut" onSelect={() => props.onCut(entry)} />}
-          {props.managementEnabled && <MenuItem icon={<Copy />} label="Copy" onSelect={() => props.onCopy(entry)} />}
-          {props.managementEnabled && <MenuItem icon={<ClipboardPaste />} label="Paste" disabled={!props.canPaste || entry.kind !== 'directory'} onSelect={() => props.onPaste(entry.path)} />}
-          {props.managementEnabled && <MenuItem icon={<Pencil />} label="Rename" onSelect={() => props.onStartRename(entry)} />}
-          {props.managementEnabled && <ContextMenu.Separator className="menu-separator" />}
-          {props.managementEnabled && <MenuItem destructive icon={<Trash2 />} label="Delete" onSelect={() => props.onDelete(entry)} />}
-        </ContextMenu.Content>
-      </ContextMenu.Portal>
+      <ContextMenuContent aria-label={`Actions for ${entry.name}`}>
+        {entry.kind !== 'unavailable' && <ContextMenuItem icon={<Eye />} label="Open" onSelect={() => props.onOpen(entry)} />}
+        {entry.kind === 'file' && entry.downloadUrl && <ContextMenuItem icon={<Download />} label="Download" onSelect={() => window.location.assign(entry.downloadUrl!)} />}
+        {props.managementEnabled && entry.extractable && <ContextMenuItem icon={<ArchiveRestore />} label="Extract" onSelect={() => props.onExtract(entry)} />}
+        {props.managementEnabled && <ContextMenu.Separator className="menu-separator" />}
+        {props.managementEnabled && <ContextMenuItem icon={<Scissors />} label="Cut" onSelect={() => props.onCut(entry)} />}
+        {props.managementEnabled && <ContextMenuItem icon={<Copy />} label="Copy" onSelect={() => props.onCopy(entry)} />}
+        {props.managementEnabled && <ContextMenuItem icon={<ClipboardPaste />} label="Paste" disabled={!props.canPaste || entry.kind !== 'directory'} onSelect={() => props.onPaste(entry.path)} />}
+        {props.managementEnabled && <ContextMenuItem icon={<Pencil />} label="Rename" onSelect={() => props.onStartRename(entry)} />}
+        {props.managementEnabled && <ContextMenu.Separator className="menu-separator" />}
+        {props.managementEnabled && <ContextMenuItem destructive icon={<Trash2 />} label="Delete" onSelect={() => props.onDelete(entry)} />}
+      </ContextMenuContent>
     </ContextMenu.Root>
-  )
-}
-
-function MenuItem({ icon, label, destructive = false, disabled = false, onSelect }: { icon: React.ReactElement<{ className?: string }>, label: string, destructive?: boolean, disabled?: boolean, onSelect: () => void }): React.JSX.Element {
-  return (
-    <ContextMenu.Item className={cn('menu-item', destructive && 'destructive')} disabled={disabled} onSelect={onSelect}>
-      {icon}
-      <span>{label}</span>
-    </ContextMenu.Item>
   )
 }

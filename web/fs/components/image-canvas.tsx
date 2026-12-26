@@ -1,13 +1,15 @@
-import type { KeyboardEvent, PointerEvent } from 'react'
+import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react'
 import type { DirectoryEntry, ImageDimensions } from '../api'
 import type { CanvasCard, CanvasSize, CanvasView, Point } from '../image-canvas-layout'
-import { Eye, Image, ImageOff, List, LoaderCircle, Scan, ZoomIn, ZoomOut } from 'lucide-react'
+import * as ContextMenu from '@radix-ui/react-context-menu'
+import { Copy, Eye, Image, ImageOff, List, LoaderCircle, Scan, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '../../shared/lib/utils'
 import { readImageDimensions } from '../api'
 import { matchEntryName, parentDirectoryPath, visibleEntries } from '../explorer-state'
 import { canvasPoint, fitCanvas, layoutCanvas, zoomCanvas } from '../image-canvas-layout'
 import { useCanvasThumbnails } from '../image-canvas-thumbnails'
+import { ContextMenuContent, ContextMenuItem } from './context-menu'
 import { formatFileSize } from './file-browser'
 import { IconCommand } from './icon-command'
 
@@ -19,6 +21,7 @@ interface ImageCanvasProps {
   previewPath?: string
   onSelect: (entry?: DirectoryEntry) => void
   onOpen: (entry: DirectoryEntry, trigger: HTMLElement) => void
+  onCopyText: (text: string) => void
   onLocate: (entry: DirectoryEntry) => void
 }
 
@@ -116,7 +119,7 @@ export function ImageCanvas({ entries, scopePath, ...props }: ImageCanvasProps):
   return <CanvasSurface {...props} scopePath={scopePath} images={images} dimensions={dimensions} />
 }
 
-function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, previewPath, onSelect, onOpen, onLocate }: Omit<ImageCanvasProps, 'entries'> & {
+function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, previewPath, onSelect, onOpen, onCopyText, onLocate }: Omit<ImageCanvasProps, 'entries'> & {
   images: DirectoryEntry[]
   dimensions: ReadonlyMap<string, ImageDimensions>
 }): React.JSX.Element {
@@ -136,6 +139,7 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
   const [hoveredPath, setHoveredPath] = useState<string>()
   const [focusedPath, setFocusedPath] = useState<string>()
   const [draggedPath, setDraggedPath] = useState<string>()
+  const [contextMenuPath, setContextMenuPath] = useState<string>()
   const [moving, setMoving] = useState(false)
   const view = manualView ?? layout?.view ?? DEFAULT_VIEW
 
@@ -182,6 +186,7 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
       .map(card => manualPositions.has(card.entry.path) ? { ...card, ...manualPositions.get(card.entry.path)! } : card)
   }, [layout, manualPositions, query])
   const byPath = useMemo(() => new Map(cards.map(card => [card.entry.path, card])), [cards])
+  const contextMenuEntry = byPath.get(contextMenuPath ?? '')?.entry
   const selected = byPath.get(selectedPath ?? '')
   const focused = byPath.get(focusedPath ?? '')
   const active = focused ?? selected
@@ -201,7 +206,7 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
       const width = card.width * view.scale
       const height = card.height * view.scale
       const visible = x < size.width && y < size.height && x + width > 0 && y + height > 0
-      const retained = path === draggedPath || path === focusedPath || path === previewPath
+      const retained = path === draggedPath || path === focusedPath || path === previewPath || path === contextMenuPath
       if (!visible && !retained)
         continue
       const position = { card, x, y, width, height }
@@ -220,19 +225,19 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
         information = position
     }
     return { mounted, outlines, thumbnails, information }
-  }, [annotated, cards, draggedPath, focusedPath, pixelRatio, previewPath, selectedPath, size, view])
+  }, [annotated, cards, contextMenuPath, draggedPath, focusedPath, pixelRatio, previewPath, selectedPath, size, view])
   const thumbnails = useCanvasThumbnails(viewport.thumbnails)
 
   useLayoutEffect(() => {
     const path = focusRequest.current
-    if (!path)
+    if (!path || contextMenuEntry)
       return
     const button = buttons.current.get(path)
     if (button) {
       focusRequest.current = undefined
       button.focus({ preventScroll: true })
     }
-  }, [viewport.mounted])
+  }, [contextMenuEntry, viewport.mounted])
 
   useLayoutEffect(() => {
     const canvas = outlineRef.current
@@ -263,6 +268,21 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
     if (path !== undefined)
       return byPath.get(path)
     return viewport.outlines.findLast(({ x, y, width, height }) => point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height)?.card
+  }
+
+  const openContextMenu = (event: MouseEvent<HTMLDivElement>): void => {
+    const { clientX, clientY, currentTarget, target } = event
+    const hitTarget = target === currentTarget ? document.elementFromPoint(clientX, clientY) ?? target : target
+    const entry = hitCard(hitTarget, localPoint(currentTarget, clientX, clientY))?.entry
+    focusRequest.current = entry?.path
+    setContextMenuPath(entry?.path)
+    if (entry) {
+      setFocusedPath(undefined)
+      onSelect(entry)
+    }
+    else {
+      event.preventDefault()
+    }
   }
 
   const moveCard = (path: string, point: Point): void => {
@@ -414,89 +434,113 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
         <IconCommand label="View original" icon={<Eye />} disabled={!active} onClick={event => active && onOpen(active.entry, event.currentTarget)} />
         <IconCommand label="Locate in list" icon={<List />} disabled={!active} onClick={() => active && onLocate(active.entry)} />
       </div>
-      <div
-        ref={surfaceRef}
-        className={cn('canvas-surface', moving && 'canvas-moving')}
-        tabIndex={0}
-        aria-label="Canvas viewport"
-        style={{ backgroundPosition: `${view.x % 20}px ${view.y % 20}px` }}
-        onPointerDown={pointerDown}
-        onPointerMove={pointerMove}
-        onPointerUp={event => finishPointer(event, false)}
-        onPointerCancel={event => finishPointer(event, true)}
-        onLostPointerCapture={event => finishPointer(event, true)}
-        onPointerLeave={() => setHoveredPath(undefined)}
-        onKeyDown={keyboard}
-        onDoubleClick={(event) => {
-          const target = document.elementFromPoint(event.clientX, event.clientY) ?? event.target
-          const card = hitCard(target, localPoint(event.currentTarget, event.clientX, event.clientY))
-          if (card && card.entry.path === doubleClickPath.current)
-            onOpen(card.entry, buttons.current.get(card.entry.path) ?? event.currentTarget)
-        }}
-      >
-        <canvas ref={outlineRef} className="canvas-outlines" aria-hidden="true" />
-        {noMatches && (
-          <div className="centered-state">
-            <Image className="size-7" />
-            <span>No images match your search</span>
-          </div>
-        )}
-        {viewport.mounted.map(({ card, x, y, width, height }) => {
-          const { path, name, thumbnailUrl } = card.entry
-          const folder = subfolder(path)
-          const url = thumbnails.get(path)
-          const tiny = Math.max(width, height) < THUMBNAIL_MIN_EDGE
-          const unavailable = !card.hasDimensions || !thumbnailUrl || url === null
-          return (
-            <button
-              key={path}
-              type="button"
-              ref={(button) => {
-                if (button)
-                  buttons.current.set(path, button)
-                else
-                  buttons.current.delete(path)
-              }}
-              className={cn('canvas-card', tiny && 'canvas-card-tiny', (path === annotated || path === selectedPath || path === focusedPath) && 'canvas-card-highlight', path === draggedPath && 'canvas-card-dragged')}
-              style={{ left: x, top: y, width, height }}
-              data-image-path={path}
-              aria-label={folder ? `${name} in ${folder}` : name}
-              aria-pressed={path === selectedPath}
-              aria-describedby={information?.card === card ? informationId : undefined}
-              onFocus={() => setFocusedPath(path)}
-              onBlur={(event) => {
-                if (previewPath === path || (event.relatedTarget instanceof Element && event.relatedTarget.closest('.canvas-toolbar')))
-                  return
-                setFocusedPath(current => current === path ? undefined : current)
-              }}
-              onClick={(event) => {
-                if (event.detail === 0)
-                  onOpen(card.entry, event.currentTarget)
-              }}
-            >
-              {!tiny && url && <img src={url} alt="" draggable={false} decoding="async" />}
-              {!tiny && unavailable && <ImageOff className="canvas-placeholder" aria-label="Thumbnail unavailable" />}
-            </button>
-          )
-        })}
-        {information && size && (
+      <ContextMenu.Root open={contextMenuEntry !== undefined} modal={false} onOpenChange={open => !open && setContextMenuPath(undefined)}>
+        <ContextMenu.Trigger asChild onContextMenu={openContextMenu}>
           <div
-            id={informationId}
-            className={cn('canvas-information', information.y >= (informationFolder ? 57 : 42) && 'canvas-information-above')}
-            style={{ left: Math.max(0, Math.min(information.x, size.width - Math.min(240, size.width))), top: Math.max(0, information.y), maxWidth: Math.min(240, size.width) }}
+            ref={surfaceRef}
+            className={cn('canvas-surface', moving && 'canvas-moving')}
+            tabIndex={0}
+            aria-label="Canvas viewport"
+            style={{ backgroundPosition: `${view.x % 20}px ${view.y % 20}px` }}
+            onPointerDown={pointerDown}
+            onPointerMove={pointerMove}
+            onPointerUp={event => finishPointer(event, false)}
+            onPointerCancel={event => finishPointer(event, true)}
+            onLostPointerCapture={event => finishPointer(event, true)}
+            onPointerLeave={() => setHoveredPath(undefined)}
+            onKeyDown={keyboard}
+            onDoubleClick={(event) => {
+              const target = document.elementFromPoint(event.clientX, event.clientY) ?? event.target
+              const card = hitCard(target, localPoint(event.currentTarget, event.clientX, event.clientY))
+              if (card && card.entry.path === doubleClickPath.current)
+                onOpen(card.entry, buttons.current.get(card.entry.path) ?? event.currentTarget)
+            }}
           >
-            <strong title={information.card.entry.name}>{information.card.entry.name}</strong>
-            {informationFolder && <span className="truncate" title={informationFolder}>{informationFolder}</span>}
-            <span>
-              {information.card.hasDimensions ? `${information.card.width} × ${information.card.height} px` : 'Dimensions unavailable'}
-              {' '}
-              ·
-              {' '}
-              {formatFileSize(information.card.entry.size)}
-            </span>
+            <canvas ref={outlineRef} className="canvas-outlines" aria-hidden="true" />
+            {noMatches && (
+              <div className="centered-state">
+                <Image className="size-7" />
+                <span>No images match your search</span>
+              </div>
+            )}
+            {viewport.mounted.map(({ card, x, y, width, height }) => {
+              const { path, name, thumbnailUrl } = card.entry
+              const folder = subfolder(path)
+              const url = thumbnails.get(path)
+              const tiny = Math.max(width, height) < THUMBNAIL_MIN_EDGE
+              const unavailable = !card.hasDimensions || !thumbnailUrl || url === null
+              return (
+                <button
+                  key={path}
+                  type="button"
+                  ref={(button) => {
+                    if (button)
+                      buttons.current.set(path, button)
+                    else
+                      buttons.current.delete(path)
+                  }}
+                  className={cn('canvas-card', tiny && 'canvas-card-tiny', (path === annotated || path === selectedPath || path === focusedPath) && 'canvas-card-highlight', path === draggedPath && 'canvas-card-dragged')}
+                  style={{ left: x, top: y, width, height }}
+                  data-image-path={path}
+                  aria-label={folder ? `${name} in ${folder}` : name}
+                  aria-pressed={path === selectedPath}
+                  aria-describedby={information?.card === card ? informationId : undefined}
+                  onFocus={() => setFocusedPath(path)}
+                  onBlur={(event) => {
+                    if (previewPath === path || (event.relatedTarget instanceof Element && event.relatedTarget.closest('.canvas-toolbar')))
+                      return
+                    setFocusedPath(current => current === path ? undefined : current)
+                  }}
+                  onClick={(event) => {
+                    if (event.detail === 0)
+                      onOpen(card.entry, event.currentTarget)
+                  }}
+                >
+                  {!tiny && url && <img src={url} alt="" draggable={false} decoding="async" />}
+                  {!tiny && unavailable && <ImageOff className="canvas-placeholder" aria-label="Thumbnail unavailable" />}
+                </button>
+              )
+            })}
+            {information && size && (
+              <div
+                id={informationId}
+                className={cn('canvas-information', information.y >= (informationFolder ? 57 : 42) && 'canvas-information-above')}
+                style={{ left: Math.max(0, Math.min(information.x, size.width - Math.min(240, size.width))), top: Math.max(0, information.y), maxWidth: Math.min(240, size.width) }}
+              >
+                <strong title={information.card.entry.name}>{information.card.entry.name}</strong>
+                {informationFolder && <span className="truncate" title={informationFolder}>{informationFolder}</span>}
+                <span>
+                  {information.card.hasDimensions ? `${information.card.width} × ${information.card.height} px` : 'Dimensions unavailable'}
+                  {' '}
+                  ·
+                  {' '}
+                  {formatFileSize(information.card.entry.size)}
+                </span>
+              </div>
+            )}
           </div>
+        </ContextMenu.Trigger>
+        {contextMenuEntry && (
+          <ContextMenuContent
+            aria-label={`Actions for ${contextMenuEntry.path}`}
+            onInteractOutside={() => { focusRequest.current = undefined }}
+            onCloseAutoFocus={event => event.preventDefault()}
+          >
+            <ContextMenuItem
+              icon={<Eye />}
+              label="Open"
+              onSelect={() => {
+                const trigger = buttons.current.get(contextMenuEntry.path) ?? surfaceRef.current
+                focusRequest.current = undefined
+                if (trigger)
+                  onOpen(contextMenuEntry, trigger)
+              }}
+            />
+            <ContextMenuItem icon={<Copy />} label="Copy filename" onSelect={() => onCopyText(contextMenuEntry.name)} />
+            <ContextMenuItem icon={<Copy />} label="Copy relative path" onSelect={() => onCopyText(contextMenuEntry.path)} />
+          </ContextMenuContent>
         )}
-      </div>
+      </ContextMenu.Root>
     </section>
   )
 }

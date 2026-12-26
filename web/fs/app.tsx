@@ -1184,6 +1184,18 @@ function ExplorerApp({
   }, [enqueueUploads, listing?.managementEnabled])
 
   const refresh = (): void => setReloadVersion(version => version + 1)
+  const copyToClipboard = async (text: string): Promise<void> => {
+    try {
+      if (navigator.clipboard?.writeText)
+        await navigator.clipboard.writeText(text)
+      else
+        copyTextOnHTTP(text)
+      setToast('Copied to clipboard')
+    }
+    catch {
+      setToast('Could not copy to clipboard')
+    }
+  }
   const cancelEdit = (): void => {
     setCreatingFolder(false)
     setRenamingPath(undefined)
@@ -1233,6 +1245,7 @@ function ExplorerApp({
             setSelection(entry ? { paths: [entry.path], anchorPath: entry.path } : { paths: [] })
           }}
           onOpen={openPreview}
+          onCopyText={text => void copyToClipboard(text)}
           onLocate={entry => changeView('list', entry)}
         />
       )}
@@ -1517,6 +1530,29 @@ function ExplorerApp({
       )}
     </div>
   )
+}
+
+function copyTextOnHTTP(text: string): void {
+  const focused = document.activeElement
+  const input = document.createElement('textarea')
+  input.value = text
+  input.readOnly = true
+  input.tabIndex = -1
+  Object.assign(input.style, { position: 'fixed', top: '0', left: '0', opacity: '0', pointerEvents: 'none' })
+  // Keep the temporary selection inside the open menu so focus does not dismiss it.
+  const container = focused?.closest('[role="menu"]') ?? document.body
+  container.append(input)
+  try {
+    input.focus({ preventScroll: true })
+    input.select()
+    if (!document.execCommand('copy'))
+      throw new Error('Clipboard copy failed')
+  }
+  finally {
+    input.remove()
+    if (focused instanceof HTMLElement && focused.isConnected)
+      focused.focus({ preventScroll: true })
+  }
 }
 
 function Breadcrumb({ path, rootName, onNavigate }: { path: string, rootName: string, onNavigate: (path: string) => void }): React.JSX.Element {
