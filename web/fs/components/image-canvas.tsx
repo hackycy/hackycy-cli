@@ -44,6 +44,7 @@ interface MoveGesture {
   origin: Point
   scale: number
   card?: CanvasCard
+  panOnly: boolean
   moved: boolean
 }
 
@@ -130,6 +131,7 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
   const focusRequest = useRef<string | undefined>(undefined)
   const contacts = useRef(new Map<number, Point>())
   const gesture = useRef<MoveGesture | PinchGesture | undefined>(undefined)
+  const spacePress = useRef<'held' | 'handled' | undefined>(undefined)
   const previousClickPath = useRef<string | undefined>(undefined)
   const doubleClickPath = useRef<string | undefined>(undefined)
   const informationId = useId()
@@ -161,6 +163,43 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
     if (size && !layout)
       setLayout(layoutCanvas(images, dimensions, size))
   }, [dimensions, images, layout, size])
+
+  useEffect(() => {
+    const surface = surfaceRef.current!
+    const keyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== ' ' || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey)
+        return
+      const { target } = event
+      if (!(target instanceof HTMLElement) || target.isContentEditable || target.closest('input, textarea, select, [role="textbox"], [role="menu"], [role="dialog"], [role="alertdialog"]'))
+        return
+      if (surface.contains(target) || spacePress.current === 'handled') {
+        event.preventDefault()
+        spacePress.current = 'handled'
+      }
+      else {
+        spacePress.current = 'held'
+      }
+    }
+    const releaseSpace = (): void => {
+      spacePress.current = undefined
+    }
+    const keyUp = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== ' ')
+        return
+      // A focused toolbar button can activate on keyup after a Space drag.
+      if (spacePress.current === 'handled')
+        event.preventDefault()
+      releaseSpace()
+    }
+    window.addEventListener('keydown', keyDown)
+    window.addEventListener('keyup', keyUp)
+    window.addEventListener('blur', releaseSpace)
+    return () => {
+      window.removeEventListener('keydown', keyDown)
+      window.removeEventListener('keyup', keyUp)
+      window.removeEventListener('blur', releaseSpace)
+    }
+  }, [])
 
   useEffect(() => {
     const surface = surfaceRef.current!
@@ -296,7 +335,6 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
     event.preventDefault()
     const surface = event.currentTarget
     const point = localPoint(surface, event.clientX, event.clientY)
-    const card = hitCard(event.target, point)
     surface.setPointerCapture(event.pointerId)
     contacts.current.set(event.pointerId, point)
     if (contacts.current.size === 2) {
@@ -315,7 +353,11 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
       setMoving(true)
       return
     }
-    gesture.current = { kind: 'move', pointer: event.pointerId, start: point, origin: card ?? view, card, scale: view.scale, moved: false }
+    const panOnly = event.pointerType !== 'touch' && spacePress.current !== undefined
+    if (panOnly)
+      spacePress.current = 'handled'
+    const card = panOnly ? undefined : hitCard(event.target, point)
+    gesture.current = { kind: 'move', pointer: event.pointerId, start: point, origin: card ?? view, card, scale: view.scale, panOnly, moved: false }
     setDraggedPath(card?.entry.path)
     setHoveredPath(undefined)
   }
@@ -353,13 +395,13 @@ function CanvasSurface({ images, dimensions, scopePath, query, selectedPath, pre
     const current = gesture.current
     const remaining = contacts.current.entries().next().value
     if (current?.kind === 'pinch' && remaining) {
-      gesture.current = { kind: 'move', pointer: remaining[0], start: remaining[1], origin: view, scale: view.scale, moved: true }
+      gesture.current = { kind: 'move', pointer: remaining[0], start: remaining[1], origin: view, scale: view.scale, panOnly: false, moved: true }
       return
     }
     gesture.current = undefined
     setMoving(false)
     setDraggedPath(undefined)
-    if (cancelled || current?.kind !== 'move' || current.pointer !== event.pointerId || current.moved) {
+    if (cancelled || current?.kind !== 'move' || current.pointer !== event.pointerId || current.moved || current.panOnly) {
       previousClickPath.current = undefined
       doubleClickPath.current = undefined
       return

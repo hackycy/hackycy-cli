@@ -1401,10 +1401,7 @@ function ExplorerApp({
         </div>
         {mobile && <IconCommand icon={<Images />} label="Canvas view" pressed={viewMode === 'canvas'} onClick={() => changeView('canvas')} />}
         {viewMode === 'canvas' && (
-          <Button className={cn('command-button canvas-scope-command', recursiveCanvas && 'active')} variant="ghost" aria-pressed={recursiveCanvas} onClick={toggleCanvasSubfolders}>
-            <FolderTree aria-hidden="true" />
-            Include subfolders
-          </Button>
+          <IconCommand icon={<FolderTree />} label="Include subfolders" pressed={recursiveCanvas} onClick={toggleCanvasSubfolders} />
         )}
         {viewMode !== 'canvas' && <IconCommand className="desktop-command" icon={<PanelRight />} label="Preview selected file" disabled={selectedEntries.length !== 1 || selectedEntries[0]?.kind !== 'file'} pressed={previewEntry !== undefined} onClick={() => selectedEntries[0] && openPreview(selectedEntries[0])} />}
         <IconCommand className="desktop-command" icon={<RefreshCw className={loading ? 'animate-spin' : ''} />} label="Refresh" disabled={loading} onClick={refresh} />

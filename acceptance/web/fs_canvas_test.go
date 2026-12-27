@@ -195,15 +195,55 @@ func assertImageCanvas(t *testing.T, pageURL, root string) {
 	if !approximately(x, beforeDrag.X+beforeDrag.Width/2) || !approximately(y, beforeDrag.Y+beforeDrag.Height/2) {
 		t.Fatalf("pointer anchor moved from (%f, %f) to %+v", x, y, beforeDrag)
 	}
-	run("drag a card at the new scale",
+	spaceKey := func(kind input.KeyType) chromedp.Action {
+		return input.DispatchKeyEvent(kind).WithKey(" ").WithCode("Space").WithWindowsVirtualKeyCode(32)
+	}
+	const panX, panY = 36, 24
+	var longBeforePan, longAfterPan, wideAfterPan position
+	run("pan both images from a card while holding Space with toolbar focus",
+		cardPosition(longCard, &longBeforePan),
+		chromedp.Focus(`[aria-label="Canvas controls"] [aria-label="Zoom in"]`, chromedp.ByQuery),
+		spaceKey(input.KeyRawDown),
+		input.DispatchMouseEvent(input.MousePressed, x, y).WithButton(input.Left).WithButtons(1).WithClickCount(1),
+		input.DispatchMouseEvent(input.MouseMoved, x+panX/2, y+panY/2).WithButtons(1),
+		spaceKey(input.KeyUp),
+		input.DispatchMouseEvent(input.MouseMoved, x+panX, y+panY).WithButtons(1),
+		input.DispatchMouseEvent(input.MouseReleased, x+panX, y+panY).WithButton(input.Left).WithClickCount(1),
+		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').getBoundingClientRect().x > %f`, wideCard, beforeDrag.X+panX-1), nil),
+		cardPosition(wideCard, &wideAfterPan),
+		cardPosition(longCard, &longAfterPan),
+	)
+	if !approximately(wideAfterPan.X-beforeDrag.X, panX) || !approximately(wideAfterPan.Y-beforeDrag.Y, panY) || !approximately(wideAfterPan.Width, beforeDrag.Width) ||
+		!approximately(longAfterPan.X-longBeforePan.X, panX) || !approximately(longAfterPan.Y-longBeforePan.Y, panY) || !approximately(longAfterPan.Width, longBeforePan.Width) {
+		t.Fatalf("Space pan moved wide image from %+v to %+v and long image from %+v to %+v", beforeDrag, wideAfterPan, longBeforePan, longAfterPan)
+	}
+	beforeDrag = wideAfterPan
+	x, y = beforeDrag.X+beforeDrag.Width/2, beforeDrag.Y+beforeDrag.Height/2
+	longSelected := chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').getAttribute('aria-pressed') === 'true' &&
+		document.querySelector('%s').getAttribute('aria-pressed') === 'false' && !new URLSearchParams(location.search).has('preview')`, longCard, wideCard), nil)
+	run("keep the selection and preview unchanged on Space clicks",
+		chromedp.Focus(wideCard, chromedp.ByQuery),
+		spaceKey(input.KeyRawDown),
+		chromedp.MouseClickXY(x, y),
+		longSelected,
+		chromedp.MouseClickXY(x, y, chromedp.ClickCount(2)),
+		spaceKey(input.KeyUp),
+		longSelected,
+	)
+	var longAfterDrag position
+	run("drag just one card after releasing Space",
 		input.DispatchMouseEvent(input.MousePressed, x, y).WithButton(input.Left).WithButtons(1).WithClickCount(1),
 		input.DispatchMouseEvent(input.MouseMoved, x+46, y+32).WithButtons(1),
 		input.DispatchMouseEvent(input.MouseReleased, x+46, y+32).WithButton(input.Left).WithClickCount(1),
 		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').getBoundingClientRect().x > %f`, wideCard, beforeDrag.X+40), nil),
 		cardPosition(wideCard, &afterDrag),
+		cardPosition(longCard, &longAfterDrag),
 	)
 	if !approximately(afterDrag.X-beforeDrag.X, 46) || !approximately(afterDrag.Y-beforeDrag.Y, 32) {
 		t.Fatalf("dragged card moved from %+v to %+v", beforeDrag, afterDrag)
+	}
+	if longAfterDrag != longAfterPan {
+		t.Fatalf("dragging a single card also moved the long image from %+v to %+v", longAfterPan, longAfterDrag)
 	}
 	run("double-click the moved card",
 		chromedp.Click(wideCard, chromedp.ByQuery),
@@ -218,8 +258,16 @@ func assertImageCanvas(t *testing.T, pageURL, root string) {
 	if !approximately(afterDrag.X, beforeDrag.X+46) || !approximately(afterDrag.Width, beforeDrag.Width) {
 		t.Fatalf("preview changed the canvas geometry from %+v to %+v", beforeDrag, afterDrag)
 	}
+	run("restore ordinary selection after the window loses focus before Space keyup",
+		spaceKey(input.KeyRawDown),
+		chromedp.Evaluate(`window.dispatchEvent(new Event('blur'))`, nil),
+		chromedp.Click(longCard, chromedp.ByQuery),
+		spaceKey(input.KeyUp),
+		longSelected,
+	)
 	run("fit the matching cards",
-		chromedp.SendKeys(`input[aria-label="Search current folder"]`, "wide", chromedp.ByQuery),
+		chromedp.SendKeys(`input[aria-label="Search current folder"]`, "wide ", chromedp.ByQuery),
+		chromedp.Poll(`document.querySelector('input[aria-label="Search current folder"]').value === 'wide '`, nil),
 		chromedp.WaitNotPresent(longCard, chromedp.ByQuery),
 		chromedp.Click(`[aria-label="Fit content"]`, chromedp.ByQuery),
 		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').getBoundingClientRect().width > %f`, wideCard, afterDrag.Width+1), nil),
@@ -470,17 +518,25 @@ func waitForCanvasReveal(count int) chromedp.Action {
 func assertRecursiveImageCanvas(run func(string, ...chromedp.Action), pageURL string) {
 	const (
 		canvas     = `[aria-label="Image canvas"]`
-		scopeOff   = `button.canvas-scope-command[aria-pressed="false"]`
-		scopeOn    = `button.canvas-scope-command[aria-pressed="true"]`
+		scope      = `button[aria-label="Include subfolders"]`
+		scopeOff   = scope + `[aria-pressed="false"]`
+		scopeOn    = scope + `[aria-pressed="true"]`
+		tooltip    = `[role="tooltip"]`
 		firstCard  = canvas + ` button[data-image-path="designs/version-a/same.png"]`
 		secondCard = canvas + ` button[data-image-path="designs/version-b/same.png"]`
 		search     = `input[aria-label="Search folder and subfolders"]`
 	)
+	var scopeCenter struct{ X, Y float64 }
 	run("offer recursive Canvas from an empty folder",
 		emulation.SetTouchEmulationEnabled(false),
 		emulation.SetDeviceMetricsOverride(1280, 800, 1, false),
 		chromedp.Navigate(pageURL+"/browse/designs?view=canvas"),
 		chromedp.WaitVisible(scopeOff, chromedp.ByQuery),
+		chromedp.Evaluate(fmt.Sprintf(`(() => {
+			const rect = document.querySelector('%s').getBoundingClientRect();
+			return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+		})()`, scope), &scopeCenter),
+		chromedp.Poll(fmt.Sprintf(`document.querySelector('%s').textContent.trim() === ''`, scope), nil),
 		chromedp.Poll(`document.querySelector('[aria-label="Image canvas"]')?.textContent.trim() === 'No images in this folder'`, nil),
 		chromedp.Evaluate(`(() => {
 			const fetch = window.fetch.bind(window);
@@ -500,6 +556,21 @@ func assertRecursiveImageCanvas(run func(string, ...chromedp.Action), pageURL st
 				return fetch(url, options);
 			};
 		})()`, nil),
+	)
+	scopeTooltip := chromedp.Poll(fmt.Sprintf(`(() => {
+		const description = document.querySelector('%s').getAttribute('aria-describedby');
+		const tooltip = document.getElementById(description);
+		return tooltip?.matches('%s') && tooltip.textContent === 'Include subfolders';
+	})()`, scope, tooltip), nil)
+	run("show the Include subfolders tooltip on hover",
+		input.DispatchMouseEvent(input.MouseMoved, scopeCenter.X, scopeCenter.Y),
+		scopeTooltip,
+		chromedp.KeyEvent(kb.Escape),
+		chromedp.WaitNotPresent(tooltip, chromedp.ByQuery),
+	)
+	run("show the Include subfolders tooltip on focus",
+		chromedp.Focus(scopeOff, chromedp.ByQuery),
+		scopeTooltip,
 	)
 	run("cancel a pending scan when the toggle is turned off",
 		chromedp.Focus(scopeOff, chromedp.ByQuery),
@@ -567,6 +638,15 @@ func assertRecursiveImageCanvas(run func(string, ...chromedp.Action), pageURL st
 		chromedp.WaitNotPresent(`.preview-sheet`, chromedp.ByQuery),
 		chromedp.Click(closeCanvasPhotoView, chromedp.ByQuery),
 		chromedp.WaitNotPresent(`[role="dialog"]`, chromedp.ByQuery),
+	)
+	run("switch off recursive scope with Space while a canvas is mounted",
+		chromedp.Focus(scopeOn, chromedp.ByQuery),
+		chromedp.KeyEvent(" "),
+		chromedp.WaitVisible(scopeOff, chromedp.ByQuery),
+		chromedp.Poll(`location.search === '?view=canvas' && document.querySelector('[aria-label="Image canvas"]')?.textContent.trim() === 'No images in this folder'`, nil),
+		chromedp.KeyEvent(" "),
+		chromedp.WaitVisible(scopeOn, chromedp.ByQuery),
+		chromedp.WaitVisible(firstCard, chromedp.ByQuery),
 	)
 	run("change scope on a narrow touch viewport",
 		emulation.SetDeviceMetricsOverride(390, 844, 1, true),
