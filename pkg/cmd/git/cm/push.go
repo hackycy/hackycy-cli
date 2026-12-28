@@ -6,6 +6,10 @@ import (
 	"strings"
 )
 
+type gitRunnerWithoutTerminal interface {
+	RunWithoutTerminal(context.Context, []string) (GitOutput, error)
+}
+
 // PushCommit pushes the current branch through Git's normal upstream workflow.
 func PushCommit(ctx context.Context, runner GitRunner, root, remote string) error {
 	branchOutput, err := runner.Run(ctx, []string{"-C", root, "branch", "--show-current"})
@@ -22,5 +26,16 @@ func PushCommit(ctx context.Context, runner GitRunner, root, remote string) erro
 	if remote == "" {
 		remote = "origin"
 	}
-	return runGitMutation(ctx, runner, []string{"-C", root, "push", "-u", remote, branch}, nil, "git push failed")
+	run := runner.Run
+	if detached, ok := runner.(gitRunnerWithoutTerminal); ok {
+		run = detached.RunWithoutTerminal
+	}
+	output, err := run(ctx, []string{"-C", root, "push", "-u", remote, branch})
+	if err != nil {
+		return err
+	}
+	if output.ExitCode != 0 {
+		return gitOutputError(output, "git push failed")
+	}
+	return nil
 }

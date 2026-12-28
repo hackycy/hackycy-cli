@@ -16,8 +16,10 @@ const (
 	groupSignalRetryDelay = 10 * time.Millisecond
 )
 
-func configureChild(child *exec.Cmd) {
-	child.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+func configureChild(child *exec.Cmd, withoutTerminal bool) {
+	// A new session also starts a process group, used for cancellation below.
+	// The separate session prevents /dev/tty reads from stopping that group.
+	child.SysProcAttr = &syscall.SysProcAttr{Setpgid: !withoutTerminal, Setsid: withoutTerminal}
 }
 
 func defaultTerminationSignal() os.Signal {

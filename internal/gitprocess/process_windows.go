@@ -7,9 +7,16 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"syscall"
+
+	"golang.org/x/sys/windows"
 )
 
-func configureChild(*exec.Cmd) {}
+func configureChild(child *exec.Cmd, withoutTerminal bool) {
+	if withoutTerminal {
+		child.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS}
+	}
+}
 
 func defaultTerminationSignal() os.Signal {
 	return os.Interrupt

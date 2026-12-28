@@ -32,6 +32,16 @@ func (cause testSignalCause) Signal() os.Signal {
 }
 
 func TestRunnerStopsTheChildProcessGroupWithoutAnOrphan(t *testing.T) {
+	t.Run("default", func(t *testing.T) {
+		testRunnerStopsTheChildProcessGroup(t, (*Runner).Run)
+	})
+	t.Run("without terminal", func(t *testing.T) {
+		testRunnerStopsTheChildProcessGroup(t, (*Runner).RunWithoutTerminal)
+	})
+}
+
+func testRunnerStopsTheChildProcessGroup(t *testing.T, run func(*Runner, context.Context, []string) (Output, error)) {
+	t.Helper()
 	root := t.TempDir()
 	grandchild := writeScript(t, root, "grandchild", "#!/bin/sh\nwhile :; do\n  sleep 1\ndone\n")
 	pidPath := filepath.Join(root, "grandchild-pid")
@@ -43,7 +53,7 @@ func TestRunnerStopsTheChildProcessGroupWithoutAnOrphan(t *testing.T) {
 	defer cancel(nil)
 	results := make(chan error, 1)
 	go func() {
-		_, err := (&Runner{Executable: parent}).Run(ctx, nil)
+		_, err := run(&Runner{Executable: parent}, ctx, nil)
 		results <- err
 	}()
 

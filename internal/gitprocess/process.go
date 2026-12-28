@@ -39,6 +39,17 @@ func (runner *Runner) RunInput(ctx context.Context, arguments []string, input []
 // RunInputEnv uses a complete environment for this child only. A nil
 // environment inherits the process environment, just like RunInput.
 func (runner *Runner) RunInputEnv(ctx context.Context, arguments []string, input []byte, env []string) (Output, error) {
+	return runner.run(ctx, arguments, input, env, false)
+}
+
+// RunWithoutTerminal captures Git output without giving the child access to
+// the controlling terminal. Git can still use configured credential helpers.
+func (runner *Runner) RunWithoutTerminal(ctx context.Context, arguments []string) (Output, error) {
+	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	return runner.run(ctx, arguments, nil, env, true)
+}
+
+func (runner *Runner) run(ctx context.Context, arguments []string, input []byte, env []string, withoutTerminal bool) (Output, error) {
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
@@ -56,7 +67,7 @@ func (runner *Runner) RunInputEnv(ctx context.Context, arguments []string, input
 	var stderr bytes.Buffer
 	child.Stdout = &stdout
 	child.Stderr = &stderr
-	configureChild(child)
+	configureChild(child, withoutTerminal)
 	if err := child.Start(); err != nil {
 		return Output{}, normalizeProcessStartError(err)
 	}

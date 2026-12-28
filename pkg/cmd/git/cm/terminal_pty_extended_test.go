@@ -247,6 +247,8 @@ func TestGitCMRichPTYFailureAndCancellationEvidence(t *testing.T) {
 		{name: "hook failure wide no color", scenario: "hook", width: 120, height: 40, color: false, input: "\r"},
 		{name: "commit cancellation compact color", scenario: "cancel", width: 40, height: 15, color: true, input: "\x1b"},
 		{name: "push failure wide color", scenario: "push", width: 120, height: 40, color: true, input: "\r"},
+		{name: "push authentication required", scenario: "push-auth", width: 120, height: 40, color: true, input: "\r"},
+		{name: "push SSH transport needs a terminal", scenario: "push-ssh", width: 120, height: 40, color: true, input: "\r"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			providerDone := filepath.Join(t.TempDir(), "provider-done")
@@ -295,6 +297,11 @@ func runGitCMFailurePTYHelper(t *testing.T) {
 	providerDone := os.Getenv("YCY_GIT_CM_PROVIDER_DONE")
 	staleMutation := make(chan error, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		if scenario == "push-auth" && request.Method == http.MethodGet && request.URL.Path == "/repo.git/info/refs" {
+			response.Header().Set("WWW-Authenticate", `Basic realm="Git CM fixture"`)
+			response.WriteHeader(http.StatusUnauthorized)
+			return
+		}
 		if request.Method != http.MethodPost || request.URL.Path != "/chat/completions" {
 			t.Errorf("provider request = %s %s", request.Method, request.URL.Path)
 			response.WriteHeader(http.StatusBadRequest)
@@ -322,6 +329,28 @@ func runGitCMFailurePTYHelper(t *testing.T) {
 		}
 	}))
 	defer server.Close()
+	push := scenario == "push" || scenario == "push-auth" || scenario == "push-ssh"
+	ctx := t.Context()
+	if scenario == "push-auth" || scenario == "push-ssh" {
+		t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+		t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+		switch scenario {
+		case "push-auth":
+			t.Setenv("GIT_ASKPASS", "")
+			t.Setenv("SSH_ASKPASS", "")
+			t.Setenv("GIT_TERMINAL_PROMPT", "1")
+			t.Setenv("LC_ALL", "C")
+			runGitCM(t, repository, "remote", "add", "origin", server.URL+"/repo.git")
+		case "push-ssh":
+			// SSH can try /dev/tty independently of Git's credential settings.
+			t.Setenv("GIT_SSH_COMMAND", `sh -c 'if (IFS= read -r line </dev/tty) 2>/dev/null; then exit 2; fi; echo "SSH fixture: no controlling terminal" >&2; exit 1' --`)
+			t.Setenv("GIT_SSH_VARIANT", "ssh")
+			runGitCM(t, repository, "remote", "add", "origin", "ssh://example.invalid/repo.git")
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+	}
 	configureGitCMProvider(t, server.URL)
 	experience := terminalexperience.NewExperience(terminalexperience.ExperienceOptions{
 		Capabilities: terminalexperience.Capabilities{
@@ -334,12 +363,12 @@ func runGitCMFailurePTYHelper(t *testing.T) {
 	})
 	input := Input{Staged: true}
 	var remote string
-	if scenario == "push" {
+	if push {
 		remote = "origin"
 		input.Push = &remote
 	}
 	result, err := executeCM(&Options{
-		Context: context.Background(),
+		Context: ctx,
 		Input:   input,
 		Config: func() (ProfileResolver, error) {
 			return appconfig.New(appconfig.Dependencies{})
@@ -371,9 +400,21 @@ func runGitCMFailurePTYHelper(t *testing.T) {
 		if err != nil || !result.Cancelled || result.Committed {
 			t.Fatalf("commit cancellation executeCM() = (%#v, %v)", result, err)
 		}
-	case "push":
+	case "push", "push-auth", "push-ssh":
 		if err == nil || !result.Committed || result.Pushed {
 			t.Fatalf("push failure executeCM() = (%#v, %v)", result, err)
+		}
+		if !strings.Contains(err.Error(), "run git push -u") {
+			t.Fatalf("push error did not explain how to retry: %v", err)
+		}
+		if scenario == "push-auth" && !strings.Contains(err.Error(), "terminal prompts disabled") {
+			t.Fatalf("push authentication error = %v", err)
+		}
+		if scenario == "push-ssh" && !strings.Contains(err.Error(), "SSH fixture: no controlling terminal") {
+			t.Fatalf("SSH push error = %v", err)
+		}
+		if got := strings.TrimSpace(gitCMOutput(t, repository, "log", "-1", "--format=%s")); got != "feat: rich failure" {
+			t.Fatalf("commit after push failure = %q", got)
 		}
 	default:
 		t.Fatalf("unknown Git CM failure scenario %q", scenario)
@@ -480,15 +521,19 @@ func assertGitCMScenarioPTYOutput(t *testing.T, output, scenario string, color, 
 		if strings.Contains(transcript, "Create commit (completed)") || strings.Contains(transcript, "Commit created\n") {
 			t.Fatalf("commit cancellation entered mutation path: %q", output)
 		}
-	case "push":
+	case "push", "push-auth", "push-ssh":
 		expectedOutcome = "Commit created locally; push not completed"
-		for _, expected := range []string{"Create commit (completed)", "Push commit (failed)", "OUTCOME  failed", expectedOutcome, "GIT_CM_PUSH_OK"} {
+		marker := "GIT_CM_" + strings.ToUpper(scenario) + "_OK"
+		for _, expected := range []string{"Create commit (completed)", "Push commit (failed)", "OUTCOME  failed", expectedOutcome, marker} {
 			if !strings.Contains(transcript, expected) {
 				t.Fatalf("push failure Transcript missing %q: %q", expected, output)
 			}
 		}
-		if strings.Index(transcript, "OUTCOME  failed") > strings.Index(transcript, "GIT_CM_PUSH_OK") {
+		if strings.Index(transcript, "OUTCOME  failed") > strings.Index(transcript, marker) {
 			t.Fatalf("push failure Outcome was not emitted before the final marker: %q", output)
+		}
+		if scenario == "push-auth" && strings.Contains(live, "Username for") {
+			t.Fatalf("Git prompted for credentials during push: %q", output)
 		}
 	default:
 		t.Fatalf("unknown Git CM scenario %q", scenario)

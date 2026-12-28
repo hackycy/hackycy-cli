@@ -23,6 +23,11 @@ func (adapter gitRunnerAdapter) RunInput(ctx context.Context, arguments []string
 	return cmGitOutput(output), err
 }
 
+func (adapter gitRunnerAdapter) RunWithoutTerminal(ctx context.Context, arguments []string) (GitOutput, error) {
+	output, err := adapter.runner.RunWithoutTerminal(ctx, arguments)
+	return cmGitOutput(output), err
+}
+
 func cmGitOutput(output gitprocess.Output) GitOutput {
 	return GitOutput{
 		Stdout:   output.Stdout,

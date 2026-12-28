@@ -74,13 +74,17 @@ func executeCM(options *Options) (Result, error) {
 		err = errors.Join(err, finishErr)
 	}
 	if err != nil {
+		outcome := gitCMFinishOutcome(ctx, result, err)
 		if result.Generated == nil && result.Profile != (ProfileDiagnostic{}) {
 			_ = adapter.PresentFailure(result)
 		}
 		if result.Committed && !result.Pushed {
 			_ = adapter.PresentOutcome(result)
+			if outcome == terminalexperience.Failed {
+				err = fmt.Errorf("%w\nTo retry, run git push -u for the same remote and branch directly in your terminal.", err)
+			}
 		}
-		return result, errors.Join(err, adapter.finish(gitCMFinishOutcome(ctx, result, err), result, adapter.finalDocument(result, true)))
+		return result, errors.Join(err, adapter.finish(outcome, result, adapter.finalDocument(result, true)))
 	}
 	if result.Generated != nil && !result.PromptedCommit {
 		_ = adapter.PresentGenerated(result)
