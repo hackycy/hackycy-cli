@@ -535,7 +535,7 @@ func runPinnedGoCommand(root string, args ...string) ([]byte, []byte, error) {
 
 func pinnedGoEnvironment() []string {
 	want := map[string]string{
-		"GOTOOLCHAIN": "go1.26.7",
+		"GOTOOLCHAIN": "go1.27.5",
 		"GOWORK":      "off",
 		"CGO_ENABLED": "0",
 	}

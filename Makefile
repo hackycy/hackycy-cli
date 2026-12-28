@@ -1,4 +1,4 @@
-GO_TOOLCHAIN ?= go1.26.7
+GO_TOOLCHAIN ?= go1.27.5
 GO ?= go
 PNPM ?= pnpm
 VERSION_FILE := cmd/ycy/VERSION
@@ -69,19 +69,19 @@ check-terminal:
 	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOWORK=off CGO_ENABLED=0 $(GO) test -count=1 ./internal/terminal ./internal/terminaltest ./pkg/cmd/root ./pkg/cmd/export/env ./pkg/cmd/config/fork/... ./pkg/cmd/config/cm/... ./pkg/cmd/git/... ./pkg/cmd/npm/... ./pkg/cmd/diff ./pkg/cmd/fs ./pkg/cmd/rm ./pkg/cmd/tunnel/... ./pkg/cmd/upgrade ./pkg/cmd/zip
 
 acceptance:
-	@GOTOOLCHAIN=go1.26.7 GOWORK=off CGO_ENABLED=0 go test -count=1 -tags=acceptance ./acceptance/...
+	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOWORK=off CGO_ENABLED=0 $(GO) test -count=1 -tags=acceptance ./acceptance/...
 
 acceptance-terminal:
 	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOWORK=off CGO_ENABLED=0 $(GO) test -count=1 -tags=acceptance ./acceptance/...
 
 acceptance-web: check-web prepare-7zip
-	@GOTOOLCHAIN=go1.26.7 GOWORK=off CGO_ENABLED=0 go test -count=1 -tags=acceptance ./acceptance/web
+	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOWORK=off CGO_ENABLED=0 $(GO) test -count=1 -tags=acceptance ./acceptance/web
 
 command-surface:
-	@GOTOOLCHAIN=go1.26.7 GOWORK=off CGO_ENABLED=0 go test -count=1 ./pkg/cmd/root -run '^TestCommandSurface$$'
+	@GOTOOLCHAIN=$(GO_TOOLCHAIN) GOWORK=off CGO_ENABLED=0 $(GO) test -count=1 ./pkg/cmd/root -run '^TestCommandSurface$$'
 
 command-surface-update:
-	@YCY_UPDATE_COMMAND_SURFACE=1 GOTOOLCHAIN=go1.26.7 GOWORK=off CGO_ENABLED=0 go test -count=1 ./pkg/cmd/root -run '^TestCommandSurface$$'
+	@YCY_UPDATE_COMMAND_SURFACE=1 GOTOOLCHAIN=$(GO_TOOLCHAIN) GOWORK=off CGO_ENABLED=0 $(GO) test -count=1 ./pkg/cmd/root -run '^TestCommandSurface$$'
 
 build: check-web prepare-7zip
 	@mkdir -p build

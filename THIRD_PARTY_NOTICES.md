@@ -237,7 +237,7 @@ litigation is filed.
 
 Module sum for `golang.org/x/image`: `h1:FMb1nTbH5H9vF55SriQHgFw5GnNL9Jg6L25BwXKzhB0=`.
 The following LICENSE and PATENTS texts apply to `golang.org/x/image`; the Go
-standard library carries the same texts in the pinned Go 1.26.7 toolchain.
+standard library carries the same texts in the pinned Go 1.27.5 toolchain.
 
 ### LICENSE
 

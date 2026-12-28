@@ -109,7 +109,7 @@ func buildStandaloneUpgradeArtifact(t *testing.T, repository, output, version st
 	output = nativeTestExecutablePath(output)
 	command := exec.Command("go", "build", "-trimpath", "-ldflags", "-X main.version="+version, "-o", output, "./cmd/ycy")
 	command.Dir = repository
-	command.Env = append(os.Environ(), "GOTOOLCHAIN=go1.26.7", "GOWORK=off", "CGO_ENABLED=0")
+	command.Env = append(os.Environ(), "GOTOOLCHAIN=go1.27.5", "GOWORK=off", "CGO_ENABLED=0")
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("build %s artifact: %v\n%s", version, err, output)
 	}

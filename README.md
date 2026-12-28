@@ -8,6 +8,8 @@ hackycy的脚手架工具集
 
 ### macOS & Linux
 
+macOS 版需要 macOS 13 Ventura 或更新版本。
+
 ``` bash
 curl -fsSL https://raw.githubusercontent.com/hackycy/hackycy-cli/main/scripts/install.sh | bash
 ```

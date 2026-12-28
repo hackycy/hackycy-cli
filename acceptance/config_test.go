@@ -22,7 +22,7 @@ func TestConfigCMListStandaloneBinary(t *testing.T) {
 	build.Dir = root
 	build.Env = environmentWith(map[string]string{
 		"CGO_ENABLED": "0",
-		"GOTOOLCHAIN": "go1.26.7",
+		"GOTOOLCHAIN": "go1.27.5",
 		"GOWORK":      "off",
 	})
 	if output, err := build.CombinedOutput(); err != nil {
@@ -76,7 +76,7 @@ func TestConfigCMAddStandaloneBinary(t *testing.T) {
 	build.Dir = root
 	build.Env = environmentWith(map[string]string{
 		"CGO_ENABLED": "0",
-		"GOTOOLCHAIN": "go1.26.7",
+		"GOTOOLCHAIN": "go1.27.5",
 		"GOWORK":      "off",
 	})
 	if output, err := build.CombinedOutput(); err != nil {
@@ -137,7 +137,7 @@ func TestConfigCMSetStandaloneBinary(t *testing.T) {
 	build.Dir = root
 	build.Env = environmentWith(map[string]string{
 		"CGO_ENABLED": "0",
-		"GOTOOLCHAIN": "go1.26.7",
+		"GOTOOLCHAIN": "go1.27.5",
 		"GOWORK":      "off",
 	})
 	if output, err := build.CombinedOutput(); err != nil {
@@ -224,7 +224,7 @@ func TestConfigCMUseStandaloneBinary(t *testing.T) {
 	build.Dir = root
 	build.Env = environmentWith(map[string]string{
 		"CGO_ENABLED": "0",
-		"GOTOOLCHAIN": "go1.26.7",
+		"GOTOOLCHAIN": "go1.27.5",
 		"GOWORK":      "off",
 	})
 	if output, err := build.CombinedOutput(); err != nil {
@@ -314,7 +314,7 @@ func TestConfigCMTestStandaloneBinaryUsesOnlyTheLocalProvider(t *testing.T) {
 	build.Dir = root
 	build.Env = environmentWith(map[string]string{
 		"CGO_ENABLED": "0",
-		"GOTOOLCHAIN": "go1.26.7",
+		"GOTOOLCHAIN": "go1.27.5",
 		"GOWORK":      "off",
 	})
 	if output, err := build.CombinedOutput(); err != nil {
@@ -366,7 +366,7 @@ func TestConfigCMRemoveStandaloneBinary(t *testing.T) {
 	build.Dir = root
 	build.Env = environmentWith(map[string]string{
 		"CGO_ENABLED": "0",
-		"GOTOOLCHAIN": "go1.26.7",
+		"GOTOOLCHAIN": "go1.27.5",
 		"GOWORK":      "off",
 	})
 	if output, err := build.CombinedOutput(); err != nil {

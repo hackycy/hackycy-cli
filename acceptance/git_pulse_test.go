@@ -83,7 +83,7 @@ func buildGitPulseStandalone(t *testing.T) string {
 	build.Dir = repositoryRoot(t)
 	build.Env = environmentWith(map[string]string{
 		"CGO_ENABLED": "0",
-		"GOTOOLCHAIN": "go1.26.7",
+		"GOTOOLCHAIN": "go1.27.5",
 		"GOWORK":      "off",
 	})
 	if output, err := build.CombinedOutput(); err != nil {

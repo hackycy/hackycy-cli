@@ -37,7 +37,7 @@ func TestGitForkStandaloneBinaryDownloadsALocalProviderArchive(t *testing.T) {
 	binary := standaloneBinaryOutputPath(filepath.Join(t.TempDir(), "ycy"))
 	build := exec.Command("go", "build", "-trimpath", "-o", binary, "./cmd/ycy")
 	build.Dir = repositoryRoot(t)
-	build.Env = environmentWith(map[string]string{"CGO_ENABLED": "0", "GOTOOLCHAIN": "go1.26.7", "GOWORK": "off"})
+	build.Env = environmentWith(map[string]string{"CGO_ENABLED": "0", "GOTOOLCHAIN": "go1.27.5", "GOWORK": "off"})
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build standalone binary: %v\n%s", err, output)
 	}

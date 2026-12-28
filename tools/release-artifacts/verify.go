@@ -170,8 +170,8 @@ func verifyBuildMetadata(artifact releaseArtifact) error {
 	if err != nil {
 		return fmt.Errorf("read Go build metadata for %s: %w", artifact.name, err)
 	}
-	if info.GoVersion != "go1.26.7" {
-		return fmt.Errorf("%s Go version = %s, want go1.26.7", artifact.name, info.GoVersion)
+	if info.GoVersion != "go1.27.5" {
+		return fmt.Errorf("%s Go version = %s, want go1.27.5", artifact.name, info.GoVersion)
 	}
 	if info.Path != "github.com/hackycy/hackycy-cli/cmd/ycy" {
 		return fmt.Errorf("%s Go main path = %s", artifact.name, info.Path)

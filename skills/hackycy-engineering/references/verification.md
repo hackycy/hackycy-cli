@@ -2,7 +2,7 @@
 
 ## 环境与生成内容
 
-Go 工具链固定为 `go1.26.7`；Web 需要 Node.js 24 或更新版本、pnpm `>=11.13.0 <12`（包内指定 `11.24.0`）。还需 Git 和 GNU Make。处理环境配置时，核对 `Makefile`、`go.mod` 与 `web/package.json` 中的当前要求。
+Go 工具链固定为 `go1.27.5`；Web 需要 Node.js 24 或更新版本、pnpm `>=11.13.0 <12`（包内指定 `11.24.0`）。还需 Git 和 GNU Make。处理环境配置时，核对 `Makefile`、`go.mod` 与 `web/package.json` 中的当前要求。
 
 `make bootstrap` 准备 Go、Web 和仓库本地 Lefthook 依赖，但不安装 Git hook。需要配置 hook 时运行 `make hooks-install` 与 `make hooks-doctor`。正常构建执行 `make build`，随后用 `./build/ycy --help` 检查产物。
 
