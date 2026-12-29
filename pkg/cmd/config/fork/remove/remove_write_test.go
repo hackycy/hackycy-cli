@@ -99,8 +99,6 @@ func newRemoveStore(t *testing.T) (*appconfig.Store, string) {
 			}
 			return ""
 		},
-		MachineID: func() (string, error) { return "test-machine-id", nil },
-		Username:  func() (string, error) { return "test-user", nil },
 	})
 	if err != nil {
 		t.Fatalf("appconfig.New() returned an error: %v", err)

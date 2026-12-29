@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO="${YCY_INSTALL_REPO:-hackycy/hackycy-cli}"
-INSTALL_DIR="${YCY_INSTALL_DIR:-$HOME/.ycy-cli/bin}"
+INSTALL_DIR="${YCY_INSTALL_DIR:-$HOME/.hackycy/cli/bin}"
 BINARY_NAME="${YCY_INSTALL_BINARY_NAME:-ycy}"
 CHECKSUMS_FILE="SHA256SUMS"
 API_URL="${YCY_INSTALL_API_URL:-https://api.github.com/repos/${REPO}/releases/latest}"
@@ -160,7 +160,11 @@ download_binary() {
   local had_backup=0
   ACTIVE_TEMP_PATH="$temp_path"
 
-  mkdir -p "$INSTALL_DIR"
+  if [ -z "${YCY_INSTALL_DIR:-}" ]; then
+    (umask 077 && mkdir -p "$INSTALL_DIR")
+  else
+    mkdir -p "$INSTALL_DIR"
+  fi
 
   info "Downloading ${ARTIFACT_NAME} ${VERSION}..."
   rm -f "$temp_path"
@@ -216,7 +220,9 @@ download_binary() {
 
 setup_path() {
   local profile_file=""
-  local path_entry="export PATH=\"\$HOME/.ycy-cli/bin:\$PATH\""
+  local path_entry quoted_dir
+  quoted_dir=$(printf '%s' "$INSTALL_DIR" | sed "s/'/'\\\\''/g")
+  path_entry="export PATH='$quoted_dir':\$PATH"
 
   # Check if already in PATH
   case ":$PATH:" in
@@ -242,21 +248,18 @@ setup_path() {
       ;;
     fish)
       profile_file="$HOME/.config/fish/config.fish"
-      path_entry="fish_add_path $INSTALL_DIR"
+      mkdir -p "$HOME/.config/fish"
+      quoted_dir=$(printf '%s' "$INSTALL_DIR" | sed -e 's/\\/\\\\/g' -e "s/'/\\\\'/g")
+      path_entry="fish_add_path '$quoted_dir'"
       ;;
     *)
       profile_file="$HOME/.profile"
       ;;
   esac
 
-  # Append to profile if not already present
-  if [ -n "$profile_file" ]; then
-    if [ ! -f "$profile_file" ] || ! grep -q ".ycy-cli/bin" "$profile_file" 2>/dev/null; then
-      echo "" >> "$profile_file"
-      echo "# ycy cli" >> "$profile_file"
-      echo "$path_entry" >> "$profile_file"
-      info "Added ${INSTALL_DIR} to PATH in ${profile_file}"
-    fi
+  if [ ! -f "$profile_file" ] || ! grep -Fqx -- "$path_entry" "$profile_file"; then
+    printf '\n# ycy cli\n%s\n' "$path_entry" >> "$profile_file"
+    info "Added ${INSTALL_DIR} to PATH in ${profile_file}"
   fi
 }
 
@@ -291,6 +294,10 @@ main() {
   info "Installing ycy CLI..."
   echo ""
 
+  case "$INSTALL_DIR" in
+    /*) ;;
+    *) INSTALL_DIR="$PWD/$INSTALL_DIR" ;;
+  esac
   detect_platform
   get_latest_version
   fetch_expected_hash

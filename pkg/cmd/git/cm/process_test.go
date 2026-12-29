@@ -112,6 +112,8 @@ func TestExecuteCMComposesTheProductionAdaptersForNoChanges(t *testing.T) {
 	withGitCMWorkingDirectory(t, repository)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("LOCALAPPDATA", "")
 	output := &bytes.Buffer{}
 	diagnostics := &bytes.Buffer{}
 	experience := terminalexperience.NewExperience(terminalexperience.ExperienceOptions{

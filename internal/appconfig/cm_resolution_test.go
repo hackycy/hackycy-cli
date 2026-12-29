@@ -1,7 +1,7 @@
 package appconfig
 
 import (
-	"errors"
+	"os"
 	"strings"
 	"testing"
 )
@@ -41,7 +41,7 @@ func TestResolveCMProfileUsesTheCurrentSelectionPrecedence(t *testing.T) {
 
 	t.Run("first stored profile is used when no default is present", func(t *testing.T) {
 		store := populatedCMResolutionStore(t, map[string]string{})
-		if err := store.updateDocument(func(document *document) error {
+		if err := store.updateDocument(func(document *document, _ keysForWrite) error {
 			document.CM.DefaultProfile = ""
 			return nil
 		}); err != nil {
@@ -109,7 +109,9 @@ func TestResolveCMProfileAppliesEnvironmentCompatibilityRules(t *testing.T) {
 	t.Run("environment API key avoids unnecessary stored-key decryption", func(t *testing.T) {
 		environment := map[string]string{"YCY_CM_API_KEY": "environment-key"}
 		store := populatedCMResolutionStore(t, environment)
-		store.machineID = func() (string, error) { return "", errors.New("machine ID unavailable") }
+		if err := os.Remove(store.keyPath()); err != nil {
+			t.Fatal(err)
+		}
 
 		resolved, err := store.ResolveCMProfile(CMResolveOptions{})
 		if err != nil {
@@ -120,7 +122,7 @@ func TestResolveCMProfileAppliesEnvironmentCompatibilityRules(t *testing.T) {
 		}
 
 		delete(environment, "YCY_CM_API_KEY")
-		if _, err := store.ResolveCMProfile(CMResolveOptions{}); err == nil || !strings.Contains(err.Error(), "resolve machine ID") {
+		if _, err := store.ResolveCMProfile(CMResolveOptions{}); err == nil || !strings.Contains(err.Error(), "read configuration key") {
 			t.Fatalf("ResolveCMProfile() error = %v, want stored-key decryption failure", err)
 		}
 	})

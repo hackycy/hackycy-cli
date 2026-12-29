@@ -77,7 +77,7 @@ func TestSaveAddNormalizesEncryptsSetsTheFirstDefaultAndSilentlyOverwrites(t *te
 		t.Fatalf("ResolveCMProfile() = %#v", resolved)
 	}
 
-	contents, err := os.ReadFile(filepath.Join(home, ".ycy-cli", "config.json"))
+	contents, err := os.ReadFile(filepath.Join(home, ".hackycy", "cli", "config.json"))
 	if err != nil {
 		t.Fatalf("read persisted config: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestSaveAddPreservesConcurrentUnrelatedForkUpdates(t *testing.T) {
 	if err != nil || len(instances) != 1 || instances[0].Name != "github" {
 		t.Fatalf("ListForkInstances() = (%#v, %v)", instances, err)
 	}
-	contents, err := os.ReadFile(filepath.Join(home, ".ycy-cli", "config.json"))
+	contents, err := os.ReadFile(filepath.Join(home, ".hackycy", "cli", "config.json"))
 	if err != nil {
 		t.Fatalf("read persisted config: %v", err)
 	}
@@ -163,8 +163,6 @@ func newCMAddStore(t *testing.T) (*appconfig.Store, string) {
 			}
 			return ""
 		},
-		MachineID: func() (string, error) { return "test-machine-id", nil },
-		Username:  func() (string, error) { return "test-user", nil },
 	})
 	if err != nil {
 		t.Fatalf("appconfig.New() returned an error: %v", err)

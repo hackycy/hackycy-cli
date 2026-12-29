@@ -61,7 +61,7 @@ func TestRootConfiguresDiagnosticsBeforeGitFork(t *testing.T) {
 			switch key {
 			case "HOME":
 				return home
-			case "USERPROFILE":
+			case "USERPROFILE", "XDG_DATA_HOME", "LOCALAPPDATA":
 				return ""
 			default:
 				return os.Getenv(key)
@@ -91,7 +91,7 @@ func configureRootOutcomeForkFixture(t *testing.T, home, serverURL string) {
 			switch key {
 			case "HOME":
 				return home
-			case "USERPROFILE":
+			case "USERPROFILE", "XDG_DATA_HOME", "LOCALAPPDATA":
 				return ""
 			default:
 				return os.Getenv(key)

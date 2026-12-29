@@ -150,6 +150,8 @@ func TestConfigForkRemoveAutomationPreservesEmptyAndRejectsNonemptyBeforeMutatio
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("USERPROFILE", "")
+		t.Setenv("XDG_DATA_HOME", "")
+		t.Setenv("LOCALAPPDATA", "")
 		stdout, diagnostics := &bytes.Buffer{}, &bytes.Buffer{}
 		experience := terminalexperience.NewExperience(terminalexperience.ExperienceOptions{
 			Capabilities: terminalexperience.Capabilities{Interaction: terminalexperience.Automation},
@@ -168,7 +170,7 @@ func TestConfigForkRemoveAutomationPreservesEmptyAndRejectsNonemptyBeforeMutatio
 		if diagnostics.Len() != 0 || terminaltest.ContainsTerminalControl(stdout.Bytes()) {
 			t.Fatalf("Automation streams = (%q, %q)", stdout.String(), diagnostics.String())
 		}
-		if _, err := os.Stat(filepath.Join(home, ".ycy-cli", "config.json")); !os.IsNotExist(err) {
+		if _, err := os.Stat(filepath.Join(home, ".hackycy", "cli", "config.json")); !os.IsNotExist(err) {
 			t.Fatalf("empty removal created configuration: %v", err)
 		}
 	})
@@ -177,6 +179,8 @@ func TestConfigForkRemoveAutomationPreservesEmptyAndRejectsNonemptyBeforeMutatio
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("USERPROFILE", "")
+		t.Setenv("XDG_DATA_HOME", "")
+		t.Setenv("LOCALAPPDATA", "")
 		configPath := writeForkRemoveConfig(t, home)
 		before, err := os.ReadFile(configPath)
 		if err != nil {
@@ -222,6 +226,8 @@ func TestConfigForkRemovePlainConfirmationAndCancellationPreserveMutationBoundar
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			t.Setenv("USERPROFILE", "")
+			t.Setenv("XDG_DATA_HOME", "")
+			t.Setenv("LOCALAPPDATA", "")
 			configPath := writeForkRemoveConfig(t, home)
 			before, err := os.ReadFile(configPath)
 			if err != nil {
@@ -510,22 +516,16 @@ func TestForkRemoveSafetyProjectionsStripUnsafeHostAndNameValues(t *testing.T) {
 
 func writeForkRemoveConfig(t *testing.T, home string) string {
 	t.Helper()
-	directory := filepath.Join(home, ".ycy-cli")
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		t.Fatalf("create config directory: %v", err)
+	store, err := appconfig.New(appconfig.Dependencies{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	path := filepath.Join(directory, "config.json")
-	contents := `{
-  "salt": "bGVnYWN5LWNvbmZpZy1zYWx0",
-  "fork": {"instances": {
-    "work": {"host": "gitlab.example", "type": "gitlab", "token": "MDEyMzQ1Njc4OWFiY2RlZg==:tag:ciphertext"},
-    "keep": {"host": "github.example", "type": "github", "token": "QWVy:second:ciphertext"}
-  }}
-}`
-	if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
-		t.Fatalf("write config fixture: %v", err)
+	for _, name := range []string{"work", "keep"} {
+		if err := store.SaveForkInstance(name, appconfig.ForkInput{Host: name + ".example", Type: "github", Token: name + "-token"}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return path
+	return filepath.Join(home, ".hackycy", "cli", "config.json")
 }
 
 type panicForkRemoveReader struct{}

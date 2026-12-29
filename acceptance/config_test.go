@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/hackycy/hackycy-cli/internal/appconfig"
 )
 
 func TestConfigCMListStandaloneBinary(t *testing.T) {
@@ -30,13 +32,12 @@ func TestConfigCMListStandaloneBinary(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	configDirectory := filepath.Join(home, ".ycy-cli")
+	configDirectory := filepath.Join(home, ".hackycy", "cli")
 	if err := os.MkdirAll(configDirectory, 0o700); err != nil {
 		t.Fatalf("create config directory: %v", err)
 	}
 	const secret = "api-key-that-must-not-escape"
 	config := `{
-  "salt": "bGVnYWN5LWNvbmZpZy1zYWx0",
   "cm": {"defaultProfile": "personal", "profiles": {
     "work": {"baseURL": "https://work.example/v1", "model": "gpt-4.1-mini", "apiKey": "` + secret + `"},
     "personal": {"baseURL": "https://personal.example/v1", "model": "deepseek-chat", "apiKey": "another-secret"}
@@ -90,7 +91,7 @@ func TestConfigCMAddStandaloneBinary(t *testing.T) {
 	if err == nil || string(output) != "error: config cm add requires an interactive terminal\n" || strings.Contains(string(output), apiKey) {
 		t.Fatalf("Automation config cm add = (%v, %q)", err, output)
 	}
-	if _, err := os.Stat(filepath.Join(home, ".ycy-cli", "config.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".hackycy", "cli", "config.json")); !os.IsNotExist(err) {
 		t.Fatalf("Automation config cm add wrote configuration: %v", err)
 	}
 }
@@ -130,6 +131,25 @@ func standaloneCMProfile(t *testing.T, contents []byte, name string) standaloneC
 	return profile
 }
 
+func standaloneConfigStore(t *testing.T, home string) *appconfig.Store {
+	t.Helper()
+	store, err := appconfig.New(appconfig.Dependencies{
+		Environment: func(key string) string {
+			if key == "HOME" {
+				return home
+			}
+			return ""
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveForkInstance("github", appconfig.ForkInput{Host: "github.com", Type: "github", Token: "fork-token"}); err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
 func TestConfigCMSetStandaloneBinary(t *testing.T) {
 	root := repositoryRoot(t)
 	binary := standaloneBinaryOutputPath(filepath.Join(t.TempDir(), "ycy"))
@@ -145,22 +165,12 @@ func TestConfigCMSetStandaloneBinary(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	configDirectory := filepath.Join(home, ".ycy-cli")
-	if err := os.MkdirAll(configDirectory, 0o700); err != nil {
-		t.Fatalf("create config directory: %v", err)
-	}
+	configPath := filepath.Join(home, ".hackycy", "cli", "config.json")
 	const originalAPIKey = "initial-api-key-that-must-not-escape"
 	const rotatedAPIKey = "rotated-api-key-that-must-not-escape"
-	config := `{
-  "salt": "bGVnYWN5LWNvbmZpZy1zYWx0",
-  "fork": {"instances": {"github": {"host": "github.com", "type": "github", "token": "MDEyMzQ1Njc4OWFiY2RlZg==:dc4+2YzE3mJaY01o7OyLtw==:QvEGhYbu7lpp4lc2/N0a8IXumQ=="}}},
-  "cm": {"defaultProfile": "work", "profiles": {
-    "work": {"baseURL": "https://old.example/v1", "model": "old-model", "apiKey": "` + originalAPIKey + `", "temperature": 0.2, "timeoutMs": 300000, "maxOutputTokens": 1000}
-  }}
-}`
-	configPath := filepath.Join(configDirectory, "config.json")
-	if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
-		t.Fatalf("write config fixture: %v", err)
+	store := standaloneConfigStore(t, home)
+	if err := store.AddCMProfile("work", "https://old.example/v1", "old-model", originalAPIKey); err != nil {
+		t.Fatal(err)
 	}
 	environment := environmentWith(map[string]string{"HOME": home, "USERPROFILE": ""})
 
@@ -196,6 +206,10 @@ func TestConfigCMSetStandaloneBinary(t *testing.T) {
 		t.Fatalf("default profile = %q, want work", document.CM.DefaultProfile)
 	}
 
+	resolved, err := store.ResolveCMProfile(appconfig.CMResolveOptions{ProfileName: "work"})
+	if err != nil || resolved.APIKey != rotatedAPIKey {
+		t.Fatalf("cannot read the credential written by another process: %v", err)
+	}
 	listOutput, err := runStandalone(binary, environment, "config", "cm", "list")
 	if err != nil || !strings.Contains(string(listOutput), "* work") || !strings.Contains(string(listOutput), "next-model") || strings.Contains(string(listOutput), rotatedAPIKey) || strings.Contains(string(listOutput), profile.APIKey) {
 		t.Fatalf("config cm list after set = (%v, %q)", err, listOutput)
@@ -232,22 +246,18 @@ func TestConfigCMUseStandaloneBinary(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	configDirectory := filepath.Join(home, ".ycy-cli")
-	if err := os.MkdirAll(configDirectory, 0o700); err != nil {
-		t.Fatalf("create config directory: %v", err)
-	}
+	configPath := filepath.Join(home, ".hackycy", "cli", "config.json")
 	const apiKey = "api-key-that-must-not-escape"
-	config := `{
-  "salt": "bGVnYWN5LWNvbmZpZy1zYWx0",
-  "fork": {"instances": {"github": {"host": "github.com", "type": "github", "token": "fork-token"}}},
-  "cm": {"defaultProfile": "primary", "profiles": {
-    "primary": {"baseURL": "https://primary.example/v1", "model": "primary-model", "apiKey": "` + apiKey + `"},
-    "work": {"baseURL": "https://work.example/v1", "model": "work-model", "apiKey": "work-api-key"}
-  }}
-}`
-	configPath := filepath.Join(configDirectory, "config.json")
-	if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
-		t.Fatalf("write config fixture: %v", err)
+	store := standaloneConfigStore(t, home)
+	if err := store.AddCMProfile("primary", "https://primary.example/v1", "primary-model", apiKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AddCMProfile("work", "https://work.example/v1", "work-model", "work-api-key"); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
 	}
 	environment := environmentWith(map[string]string{"HOME": home, "USERPROFILE": ""})
 
@@ -263,10 +273,10 @@ func TestConfigCMUseStandaloneBinary(t *testing.T) {
 	if document.CM.DefaultProfile != "work" {
 		t.Fatalf("default profile = %q, want work", document.CM.DefaultProfile)
 	}
-	if profile := standaloneCMProfile(t, contents, "primary"); profile.BaseURL != "https://primary.example/v1" || profile.Model != "primary-model" || profile.APIKey != apiKey {
+	if profile := standaloneCMProfile(t, contents, "primary"); profile.BaseURL != "https://primary.example/v1" || profile.Model != "primary-model" || profile.APIKey != standaloneCMProfile(t, before, "primary").APIKey {
 		t.Fatalf("primary profile = %#v", profile)
 	}
-	if profile := standaloneCMProfile(t, contents, "work"); profile.BaseURL != "https://work.example/v1" || profile.Model != "work-model" || profile.APIKey != "work-api-key" {
+	if profile := standaloneCMProfile(t, contents, "work"); profile.BaseURL != "https://work.example/v1" || profile.Model != "work-model" || profile.APIKey != standaloneCMProfile(t, before, "work").APIKey {
 		t.Fatalf("work profile = %#v", profile)
 	}
 
@@ -322,7 +332,7 @@ func TestConfigCMTestStandaloneBinaryUsesOnlyTheLocalProvider(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	configDirectory := filepath.Join(home, ".ycy-cli")
+	configDirectory := filepath.Join(home, ".hackycy", "cli")
 	if err := os.MkdirAll(configDirectory, 0o700); err != nil {
 		t.Fatalf("create config directory: %v", err)
 	}
@@ -407,13 +417,12 @@ func TestConfigCMRemoveStandaloneBinary(t *testing.T) {
 
 func writeCMRemoveConfig(t *testing.T, home string) string {
 	t.Helper()
-	directory := filepath.Join(home, ".ycy-cli")
+	directory := filepath.Join(home, ".hackycy", "cli")
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		t.Fatalf("create config directory: %v", err)
 	}
 	path := filepath.Join(directory, "config.json")
 	contents := `{
-  "salt": "bGVnYWN5LWNvbmZpZy1zYWx0",
   "fork": {"instances": {"github": {"host": "github.com", "type": "github", "token": "fork-token"}}},
   "cm": {"defaultProfile": "work", "profiles": {
     "work": {"baseURL": "https://work.example/v1", "model": "work-model", "apiKey": "work-api-key-that-must-not-escape"},

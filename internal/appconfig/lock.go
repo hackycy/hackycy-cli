@@ -23,7 +23,7 @@ type configLock struct {
 }
 
 func (store *Store) acquireConfigLock() (*configLock, error) {
-	if err := os.MkdirAll(store.configDirectory, 0o700); err != nil {
+	if err := ensurePrivateDirectory(store.configDirectory); err != nil {
 		return nil, fmt.Errorf("create configuration directory: %w", err)
 	}
 	ownerID, err := store.newLockID()

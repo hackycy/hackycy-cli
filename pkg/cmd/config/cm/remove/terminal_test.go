@@ -144,6 +144,8 @@ func TestConfigCMRemoveAutomationValidatesBeforePromptAndMutation(t *testing.T) 
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			t.Setenv("USERPROFILE", "")
+			t.Setenv("XDG_DATA_HOME", "")
+			t.Setenv("LOCALAPPDATA", "")
 			configPath := writeCMRemoveConfig(t, home)
 			before, err := os.ReadFile(configPath)
 			if err != nil {
@@ -192,6 +194,8 @@ func TestConfigCMRemovePlainConfirmationAndCancellationPreserveMutationBoundary(
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			t.Setenv("USERPROFILE", "")
+			t.Setenv("XDG_DATA_HOME", "")
+			t.Setenv("LOCALAPPDATA", "")
 			configPath := writeCMRemoveConfig(t, home)
 			before, err := os.ReadFile(configPath)
 			if err != nil {
@@ -468,23 +472,16 @@ func (function cmRemoveWriterFunc) RemoveCMProfile(name string) (bool, error) {
 
 func writeCMRemoveConfig(t *testing.T, home string) string {
 	t.Helper()
-	directory := filepath.Join(home, ".ycy-cli")
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		t.Fatalf("create config directory: %v", err)
+	store, err := appconfig.New(appconfig.Dependencies{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	path := filepath.Join(directory, "config.json")
-	contents := `{
-  "salt": "bGVnYWN5LWNvbmZpZy1zYWx0",
-  "fork": {"instances": {"github": {"host": "github.com", "type": "github", "token": "fork-token"}}},
-  "cm": {"defaultProfile": "work", "profiles": {
-    "work": {"baseURL": "https://work.example/v1", "model": "work-model", "apiKey": "work-api-key-that-must-not-escape"},
-    "keep": {"baseURL": "https://keep.example/v1", "model": "keep-model", "apiKey": "keep-api-key-that-must-not-escape"}
-  }}
-}`
-	if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
-		t.Fatalf("write config fixture: %v", err)
+	for _, name := range []string{"work", "keep"} {
+		if err := store.AddCMProfile(name, "https://"+name+".example/v1", name+"-model", name+"-api-key-that-must-not-escape"); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return path
+	return filepath.Join(home, ".hackycy", "cli", "config.json")
 }
 
 type panicCMRemoveReader struct{}

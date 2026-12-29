@@ -1,0 +1,22 @@
+name: CLI configuration and installer tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  storage:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+      - name: Test native storage permissions and installers
+        run: go test -count=1 -v ./internal/appconfig ./internal/windowsacl ./internal/updater

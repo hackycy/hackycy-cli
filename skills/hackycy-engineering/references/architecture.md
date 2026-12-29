@@ -21,7 +21,14 @@
 - Cobra 和 pflag 只在命令包中使用。命令包不直接导入 Charm UI 或 Log；`charm.land/log/v2` 由 `internal/logging` 封装。
 - `os.Exit` 仅属于 `cmd/ycy`；配置持久化细节属于 `internal/appconfig`；嵌入式 Web 资源只由明确拥有它们的包使用。
 
-用户配置由 `internal/appconfig` 持久化，目前位于 `~/.ycy-cli/config.json`。命令通过 Factory 获取存储，不在其他包自行拼接配置或锁文件路径。Tunnel Server/Node 的 SQLite 状态有独立所有者，见 [SQLite 与 Ent](sqlite-ent.md)。
+## CLI 配置与密钥
+
+- `internal/appconfig` 独占 `~/.hackycy/cli/config.json`、同目录的 `.config.lock` 和用户数据目录下的 `hackycy/cli/config.key`。命令通过 Factory 延迟获取存储。主目录依次取 `USERPROFILE`、`HOME`、`os.UserHomeDir()`。
+- Linux 用户数据目录使用绝对路径的 `XDG_DATA_HOME`，否则用 `~/.local/share`。macOS 使用 `~/Library/Application Support`。Windows 使用 `LOCALAPPDATA`，否则用 `~/AppData/Local`。涉及配置的测试要隔离这两项环境变量及两个主目录变量。
+- 首次保存凭据或生成 Tunnel 实例 ID 时，在配置写锁内复用已有合法主密钥，或通过同目录候选文件和硬链接发布 32 字节随机主密钥。再原子写入绑定其 SHA-256 标识 `keyId` 的配置。配置发布失败时保留已发布的密钥。删除最后一条凭据后保留密钥和绑定。
+- HKDF-SHA256 分别派生 AES-256-GCM 凭据加密密钥和 Tunnel 实例标识密钥。已有密文缺少绑定、密钥丢失或不匹配时禁止解密及配置写入，保留无需解密的读取行为。备份恢复必须配对保管两份文件。没有旧目录回退、机器绑定或自动迁移。
+- 安装脚本默认使用 `~/.hackycy/cli/bin/`，尊重 `YCY_INSTALL_DIR` 和 `YCY_INSTALL_SKIP_PATH`。项目目录 `<项目根>/.hackycy/cli/` 仅作约定，当前不自动发现或创建。
+- FRP、7-Zip、FS 会话和 Tunnel 各角色保留自己的运行目录。Tunnel Server/Node 的 SQLite 状态有独立所有者，见 [SQLite 与 Ent](sqlite-ent.md)。
 
 ## 平台变更
 

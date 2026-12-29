@@ -26,13 +26,12 @@ func TestConfigForkListStandaloneBinary(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	configDirectory := filepath.Join(home, ".ycy-cli")
+	configDirectory := filepath.Join(home, ".hackycy", "cli")
 	if err := os.MkdirAll(configDirectory, 0o700); err != nil {
 		t.Fatalf("create config directory: %v", err)
 	}
 	const ciphertext = "MDEyMzQ1Njc4OWFiY2RlZg==:tag:ciphertext"
 	config := `{
-  "salt": "bGVnYWN5LWNvbmZpZy1zYWx0",
   "fork": {"instances": {
     "work": {"host": "gitlab.example", "type": "gitlab", "token": "MDEyMzQ1Njc4OWFiY2RlZg==:tag:ciphertext"},
     "personal": {"host": "github.example", "scheme": "http", "type": "github", "token": "QWVy:second:ciphertext"}
@@ -89,7 +88,7 @@ func TestConfigForkAddStandaloneBinary(t *testing.T) {
 	if err == nil || string(output) != "error: config fork add requires an interactive terminal\n" || strings.Contains(string(output), "secret-token") {
 		t.Fatalf("Automation config fork add = (%v, %q)", err, output)
 	}
-	if _, err := os.Stat(filepath.Join(home, ".ycy-cli", "config.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".hackycy", "cli", "config.json")); !os.IsNotExist(err) {
 		t.Fatalf("Automation config fork add wrote configuration: %v", err)
 	}
 }
@@ -130,7 +129,7 @@ func TestConfigForkRemoveStandaloneBinary(t *testing.T) {
 	if err != nil || string(emptyOutput) != "Nothing to remove\n" {
 		t.Fatalf("empty removal = (%v, %q)", err, emptyOutput)
 	}
-	if _, err := os.Stat(filepath.Join(emptyHome, ".ycy-cli", "config.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(emptyHome, ".hackycy", "cli", "config.json")); !os.IsNotExist(err) {
 		t.Fatalf("empty removal created config: %v", err)
 	}
 
@@ -142,13 +141,12 @@ func TestConfigForkRemoveStandaloneBinary(t *testing.T) {
 
 func writeForkRemoveConfig(t *testing.T, home string) string {
 	t.Helper()
-	directory := filepath.Join(home, ".ycy-cli")
+	directory := filepath.Join(home, ".hackycy", "cli")
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		t.Fatalf("create config directory: %v", err)
 	}
 	path := filepath.Join(directory, "config.json")
 	contents := `{
-  "salt": "bGVnYWN5LWNvbmZpZy1zYWx0",
   "fork": {"instances": {
     "work": {"host": "gitlab.example", "type": "gitlab", "token": "MDEyMzQ1Njc4OWFiY2RlZg==:tag:ciphertext"},
     "keep": {"host": "github.example", "type": "github", "token": "QWVy:second:ciphertext"}

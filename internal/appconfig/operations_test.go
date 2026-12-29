@@ -12,26 +12,25 @@ import (
 	"time"
 )
 
-const (
-	testCiphertext = "MDEyMzQ1Njc4OWFiY2RlZg==:dc4+2YzE3mJaY01o7OyLtw==:QvEGhYbu7lpp4lc2/N0a8IXumQ=="
-	testSecret     = "token: hello \u4f60\u597d"
-)
-
 func TestSemanticReadsDecryptCurrentConfig(t *testing.T) {
 	store := semanticStore(t, nil)
-	writeConfigFixture(t, store, `{
-  "salt": "bGVnYWN5LWNvbmZpZy1zYWx0",
-  "fork": {"instances": {
-    "beta": {"host": "gitlab.example", "type": "gitlab", "token": "MDEyMzQ1Njc4OWFiY2RlZg==:dc4+2YzE3mJaY01o7OyLtw==:QvEGhYbu7lpp4lc2/N0a8IXumQ=="},
-    "alpha": {"host": "github.example", "scheme": "http", "type": "github", "token": "MDEyMzQ1Njc4OWFiY2RlZg==:dc4+2YzE3mJaY01o7OyLtw==:QvEGhYbu7lpp4lc2/N0a8IXumQ=="}
-  }},
-  "cm": {"defaultProfile": "work", "profiles": {
-    "work": {"baseURL": "https://provider.example/v1", "model": "model", "apiKey": "MDEyMzQ1Njc4OWFiY2RlZg==:dc4+2YzE3mJaY01o7OyLtw==:QvEGhYbu7lpp4lc2/N0a8IXumQ=="}
-  }},
-  "tunnel": {"connections": {
-    "v1_ca9ZFHpM2ZP-PeEpi-Fq8we7VIHwuyOP4iJe2ULvWOs": {"server": "https://tunnel.example", "token": "MDEyMzQ1Njc4OWFiY2RlZg==:dc4+2YzE3mJaY01o7OyLtw==:QvEGhYbu7lpp4lc2/N0a8IXumQ==", "lastAuthenticatedAt": "2026-01-01T00:00:00.000Z"}
-  }}
-}`)
+	const testSecret = "token: hello 你好"
+	for _, name := range []string{"beta", "alpha"} {
+		if err := store.SaveForkInstance(name, ForkInput{Host: name + ".example", Type: "github", Token: testSecret}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.AddCMProfile("work", "https://provider.example/v1", "model", testSecret); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RememberTunnelConnection(&url.URL{Scheme: "https", Host: "tunnel.example"}, testSecret, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	doc, _, err := store.readDocument()
+	if err != nil {
+		t.Fatal(err)
+	}
+	testCiphertext := doc.Fork.Instances["beta"].Token
 
 	forks, err := store.ListForkInstances()
 	if err != nil {
@@ -40,7 +39,7 @@ func TestSemanticReadsDecryptCurrentConfig(t *testing.T) {
 	if got, want := forkNames(forks), []string{"beta", "alpha"}; !sameStrings(got, want) {
 		t.Fatalf("Fork order = %#v, want %#v", got, want)
 	}
-	if forks[0].Scheme != "https" || forks[0].TokenPreview != "MDEy***" {
+	if forks[0].Scheme != "https" || forks[0].TokenPreview != testCiphertext[:4]+"***" {
 		t.Fatalf("safe Fork projection = %#v", forks[0])
 	}
 	if strings.Contains(fmt.Sprintf("%#v", forks), testSecret) || strings.Contains(fmt.Sprintf("%#v", forks), testCiphertext) {
@@ -58,7 +57,7 @@ func TestSemanticReadsDecryptCurrentConfig(t *testing.T) {
 	if profiles.DefaultProfile != "work" || len(profiles.Profiles) != 1 || profiles.Profiles[0].Name != "work" {
 		t.Fatalf("ListCMProfiles() = %#v", profiles)
 	}
-	if strings.Contains(fmt.Sprintf("%#v", profiles), testSecret) || strings.Contains(fmt.Sprintf("%#v", profiles), testCiphertext) {
+	if strings.Contains(fmt.Sprintf("%#v", profiles), testSecret) || strings.Contains(fmt.Sprintf("%#v", profiles), doc.CM.Profiles["work"].APIKey) {
 		t.Fatal("CM list exposed a secret or full ciphertext")
 	}
 	resolved, err := store.ResolveCMProfile(CMResolveOptions{})
@@ -494,8 +493,8 @@ func TestTunnelCatalogEncryptsSortsCapsAndSkipsCorruptEntries(t *testing.T) {
 		t.Fatalf("readDocument() returned an error: %v", err)
 	}
 	document.Tunnel.Connections[connections[0].ID] = tunnelDocumentConnection{Server: connections[0].Server, Token: "invalid-ciphertext", LastAuthenticatedAt: connections[0].LastAuthenticatedAt}
-	if err := store.writeDocument(document); err != nil {
-		t.Fatalf("writeDocument() returned an error: %v", err)
+	if err := store.publishDocument(document); err != nil {
+		t.Fatalf("publishDocument() returned an error: %v", err)
 	}
 	connections, err = store.ReadTunnelConnections()
 	if err != nil || len(connections) != 31 {
@@ -580,8 +579,6 @@ func semanticStore(t *testing.T, environment map[string]string) *Store {
 			return environment[key]
 		},
 		UserHomeDir: func() (string, error) { return home, nil },
-		MachineID:   func() (string, error) { return "machine-id", nil },
-		Username:    func() (string, error) { return "alice", nil },
 	})
 	if err != nil {
 		t.Fatalf("New() returned an error: %v", err)

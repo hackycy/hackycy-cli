@@ -74,7 +74,7 @@ func TestSaveAddSilentlyOverwritesThroughEncryptedAppconfig(t *testing.T) {
 		t.Fatalf("ForkInstance() = (%#v, %t, %v)", credentials, found, err)
 	}
 
-	contents, err := os.ReadFile(filepath.Join(home, ".ycy-cli", "config.json"))
+	contents, err := os.ReadFile(filepath.Join(home, ".hackycy", "cli", "config.json"))
 	if err != nil {
 		t.Fatalf("read persisted config: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestSaveAddPreservesConcurrentUnrelatedConfigUpdates(t *testing.T) {
 	if err != nil || len(profiles.Profiles) != 1 || profiles.Profiles[0].Name != "work" {
 		t.Fatalf("ListCMProfiles() = (%#v, %v)", profiles, err)
 	}
-	contents, err := os.ReadFile(filepath.Join(home, ".ycy-cli", "config.json"))
+	contents, err := os.ReadFile(filepath.Join(home, ".hackycy", "cli", "config.json"))
 	if err != nil {
 		t.Fatalf("read persisted config: %v", err)
 	}
@@ -163,8 +163,6 @@ func newAddStore(t *testing.T) (*appconfig.Store, string) {
 			}
 			return ""
 		},
-		MachineID: func() (string, error) { return "test-machine-id", nil },
-		Username:  func() (string, error) { return "test-user", nil },
 	})
 	if err != nil {
 		t.Fatalf("appconfig.New() returned an error: %v", err)

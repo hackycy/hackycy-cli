@@ -131,7 +131,7 @@ func cmTestResolverFailureKind(err error) string {
 	}
 	value := strings.ToLower(err.Error())
 	switch {
-	case strings.Contains(value, "decrypt"), strings.Contains(value, "machine id"), strings.Contains(value, "cipher"):
+	case strings.Contains(value, "decrypt"), strings.Contains(value, "configuration key"), strings.Contains(value, "cipher"):
 		return "decrypt"
 	case strings.Contains(value, "profile"), strings.Contains(value, "selection"), strings.Contains(value, "usable"):
 		return "selection"

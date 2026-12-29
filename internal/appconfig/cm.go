@@ -64,13 +64,13 @@ func (store *Store) ListCMProfiles() (CMProfileList, error) {
 
 // AddCMProfile silently replaces an existing profile while retaining the default selection.
 func (store *Store) AddCMProfile(name, baseURL, model, apiKey string) error {
-	return store.updateDocument(func(document *document) error {
+	return store.updateDocument(func(document *document, keys keysForWrite) error {
 		cm := ensureCMDocument(document)
-		key, err := store.keyForSalt(document.Salt)
+		key, err := keys()
 		if err != nil {
 			return err
 		}
-		encryptedAPIKey, err := encryptValue(apiKey, key, store.random)
+		encryptedAPIKey, err := encryptValue(apiKey, key.encryption, store.random)
 		if err != nil {
 			return err
 		}
@@ -92,7 +92,7 @@ func (store *Store) AddCMProfile(name, baseURL, model, apiKey string) error {
 // RemoveCMProfile removes one profile and updates the default when needed.
 func (store *Store) RemoveCMProfile(name string) (bool, error) {
 	removed := false
-	err := store.updateDocument(func(document *document) error {
+	err := store.updateDocument(func(document *document, _ keysForWrite) error {
 		cm := ensureCMDocument(document)
 		if _, exists := cm.Profiles[name]; !exists {
 			return nil
@@ -115,7 +115,7 @@ func (store *Store) RemoveCMProfile(name string) (bool, error) {
 
 // SetDefaultCMProfile selects an existing stored profile.
 func (store *Store) SetDefaultCMProfile(name string) error {
-	return store.updateDocument(func(document *document) error {
+	return store.updateDocument(func(document *document, _ keysForWrite) error {
 		cm := ensureCMDocument(document)
 		if _, exists := cm.Profiles[name]; !exists {
 			return fmt.Errorf("CM profile not found: %s", name)
@@ -127,7 +127,7 @@ func (store *Store) SetDefaultCMProfile(name string) error {
 
 // SetCMProfileValue applies the current semantic update for one supported key.
 func (store *Store) SetCMProfileValue(name, key, value string) error {
-	return store.updateDocument(func(document *document) error {
+	return store.updateDocument(func(document *document, keys keysForWrite) error {
 		cm := ensureCMDocument(document)
 		profile, exists := cm.Profiles[name]
 		if !exists {
@@ -139,11 +139,11 @@ func (store *Store) SetCMProfileValue(name, key, value string) error {
 		case "model":
 			profile.Model = strings.TrimSpace(value)
 		case "apiKey":
-			cryptoKey, err := store.keyForSalt(document.Salt)
+			cryptoKey, err := keys()
 			if err != nil {
 				return err
 			}
-			encryptedAPIKey, err := encryptValue(value, cryptoKey, store.random)
+			encryptedAPIKey, err := encryptValue(value, cryptoKey.encryption, store.random)
 			if err != nil {
 				return err
 			}
@@ -197,11 +197,11 @@ func (store *Store) ResolveCMProfile(options CMResolveOptions) (ResolvedCMProfil
 	model := firstNonEmpty(store.environment("YCY_CM_MODEL"), stored.Model)
 	apiKey := store.environment("YCY_CM_API_KEY")
 	if apiKey == "" && hasStored && stored.APIKey != "" {
-		cryptoKey, err := store.keyForSalt(document.Salt)
+		cryptoKey, err := store.readKeys(document)
 		if err != nil {
 			return ResolvedCMProfile{}, err
 		}
-		apiKey, err = decryptValue(stored.APIKey, cryptoKey)
+		apiKey, err = decryptValue(stored.APIKey, cryptoKey.encryption)
 		if err != nil {
 			return ResolvedCMProfile{}, err
 		}

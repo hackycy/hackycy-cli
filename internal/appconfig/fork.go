@@ -85,12 +85,12 @@ func (store *Store) ForkInstanceByHost(host string) (ForkCredentials, bool, erro
 
 // SaveForkInstance replaces one record while preserving all unrelated configuration fields.
 func (store *Store) SaveForkInstance(name string, input ForkInput) error {
-	return store.updateDocument(func(document *document) error {
-		key, err := store.keyForSalt(document.Salt)
+	return store.updateDocument(func(document *document, keys keysForWrite) error {
+		key, err := keys()
 		if err != nil {
 			return err
 		}
-		token, err := encryptValue(input.Token, key, store.random)
+		token, err := encryptValue(input.Token, key.encryption, store.random)
 		if err != nil {
 			return err
 		}
@@ -113,7 +113,7 @@ func (store *Store) SaveForkInstance(name string, input ForkInput) error {
 // RemoveForkInstance removes one record and reports whether it existed.
 func (store *Store) RemoveForkInstance(name string) (bool, error) {
 	removed := false
-	err := store.updateDocument(func(document *document) error {
+	err := store.updateDocument(func(document *document, _ keysForWrite) error {
 		if _, exists := document.Fork.Instances[name]; !exists {
 			return nil
 		}
@@ -126,11 +126,11 @@ func (store *Store) RemoveForkInstance(name string) (bool, error) {
 }
 
 func (store *Store) decryptForkInstance(document document, name string, instance forkDocumentInstance) (ForkCredentials, error) {
-	key, err := store.keyForSalt(document.Salt)
+	key, err := store.readKeys(document)
 	if err != nil {
 		return ForkCredentials{}, err
 	}
-	token, err := decryptValue(instance.Token, key)
+	token, err := decryptValue(instance.Token, key.encryption)
 	if err != nil {
 		return ForkCredentials{}, err
 	}

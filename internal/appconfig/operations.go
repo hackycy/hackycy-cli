@@ -1,45 +1,43 @@
 package appconfig
 
-func (store *Store) updateDocument(mutate func(*document) error) (err error) {
-	lock, err := store.acquireConfigLock()
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if releaseErr := lock.release(); releaseErr != nil && err == nil {
-			err = releaseErr
-		}
-	}()
+import "sync"
 
-	document, _, err := store.readDocument()
-	if err != nil {
-		return err
-	}
-	if err := mutate(&document); err != nil {
-		return err
-	}
-	return store.publishDocument(document)
+type keysForWrite func() (configKeys, error)
+
+func (store *Store) updateDocument(mutate func(*document, keysForWrite) error) error {
+	return store.editDocument(func(doc *document, _ bool) (bool, error) {
+		// Validate existing bindings even for deletions. An unbound document
+		// only needs a key if this edit actually saves a credential.
+		keys := sync.OnceValues(func() (configKeys, error) { return store.bindKeys(doc) })
+		if doc.requiresKey() {
+			if _, err := keys(); err != nil {
+				return false, err
+			}
+		}
+		return true, mutate(doc, keys)
+	})
 }
 
-func (store *Store) ensureDocument() (document document, err error) {
+// editDocument serializes the complete read, optional key creation and publish.
+func (store *Store) editDocument(edit func(*document, bool) (bool, error)) (err error) {
 	lock, err := store.acquireConfigLock()
 	if err != nil {
-		return document, err
+		return err
 	}
 	defer func() {
 		if releaseErr := lock.release(); releaseErr != nil && err == nil {
 			err = releaseErr
 		}
 	}()
-
-	document, exists, err := store.readDocument()
-	if err != nil || exists {
-		return document, err
+	doc, exists, err := store.readDocument()
+	if err != nil {
+		return err
 	}
-	if err := store.publishDocument(document); err != nil {
-		return document, err
+	publish, err := edit(&doc, exists)
+	if err != nil || !publish {
+		return err
 	}
-	return document, nil
+	return store.publishDocument(doc)
 }
 
 func appendOrderedName(order []string, name string) []string {

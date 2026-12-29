@@ -39,8 +39,6 @@ func TestRootConfiguresDiagnosticsBeforeTunnelConnectValidation(t *testing.T) {
 			}
 			return ""
 		},
-		MachineID: func() (string, error) { return "fixture-machine", nil },
-		Username:  func() (string, error) { return "fixture-user", nil },
 	})
 	if err != nil {
 		t.Fatalf("appconfig.New() error = %v", err)

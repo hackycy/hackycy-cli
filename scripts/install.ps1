@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 
 $Repo = if ($env:YCY_INSTALL_REPO) { $env:YCY_INSTALL_REPO } else { "hackycy/hackycy-cli" }
 $BinaryName = if ($env:YCY_INSTALL_BINARY_NAME) { $env:YCY_INSTALL_BINARY_NAME } else { "ycy.exe" }
-$InstallDir = if ($env:YCY_INSTALL_DIR) { $env:YCY_INSTALL_DIR } else { "$env:USERPROFILE\.ycy-cli\bin" }
+$InstallDir = if ($env:YCY_INSTALL_DIR) { $env:YCY_INSTALL_DIR } else { "$env:USERPROFILE\.hackycy\cli\bin" }
 $ChecksumsFile = "SHA256SUMS"
 $ApiUrl = if ($env:YCY_INSTALL_API_URL) { $env:YCY_INSTALL_API_URL } else { "https://api.github.com/repos/$Repo/releases/latest" }
 $DownloadBaseUrl = if ($env:YCY_INSTALL_DOWNLOAD_BASE) { $env:YCY_INSTALL_DOWNLOAD_BASE } else { "https://github.com/$Repo/releases/download" }
@@ -71,6 +71,17 @@ function Assert-BinaryVersion {
     }
 }
 
+function Add-InstallDirectoryToPath {
+    param([string]$CurrentPath, [string]$Directory)
+    foreach ($entry in ($CurrentPath -split ';')) {
+        if ($entry.TrimEnd('\') -eq $Directory.TrimEnd('\')) {
+            return $CurrentPath
+        }
+    }
+    if ($CurrentPath) { return "$Directory;$CurrentPath" }
+    return $Directory
+}
+
 $TempPath = $null
 
 try {
@@ -119,6 +130,7 @@ try {
         New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     }
 
+    $InstallDir = (Get-Item -LiteralPath $InstallDir).FullName
     $OutputPath = Join-Path $InstallDir $BinaryName
     $TempPath = "$OutputPath.tmp.$PID"
     $BackupPath = "$OutputPath.backup.$PID"
@@ -182,8 +194,9 @@ try {
     # 3. Add to PATH
     if ($env:YCY_INSTALL_SKIP_PATH -ne "1") {
         $CurrentPath = [Environment]::GetEnvironmentVariable("PATH", "User")
-        if ($CurrentPath -notlike "*$InstallDir*") {
-            [Environment]::SetEnvironmentVariable("PATH", "$InstallDir;$CurrentPath", "User")
+        $UpdatedPath = Add-InstallDirectoryToPath -CurrentPath $CurrentPath -Directory $InstallDir
+        if ($UpdatedPath -ne $CurrentPath) {
+            [Environment]::SetEnvironmentVariable("PATH", $UpdatedPath, "User")
             Write-Info "Added $InstallDir to your PATH."
         }
     }

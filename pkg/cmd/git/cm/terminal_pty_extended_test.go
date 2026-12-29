@@ -701,14 +701,15 @@ func runGitCMPTYProcess(t *testing.T, command *exec.Cmd, width, height uint16, p
 	if _, err := process.Terminal().Write([]byte("\r")); err != nil {
 		t.Fatalf("commit Git CM selection filter: %v", err)
 	}
-	// Huh's searchable MultiSelect may need a second Enter. Wait for the
-	// command-owned staging phase first; this avoids sending a buffered Enter
-	// into the subsequent confirmation form on compact terminals.
+	// Huh's searchable MultiSelect may need a second Enter. A compact
+	// terminal can skip the staging frame entirely. Once the provider has
+	// replied, another selection Enter would submit the confirmation form.
 	selectionDone := false
 	deadline := time.Now().Add(3 * time.Second)
 	for time.Now().Before(deadline) {
 		text := output.String()
-		if strings.Contains(text, "Stage selected files") || strings.Contains(text, "files staged") {
+		_, providerErr := os.Stat(providerDone)
+		if providerErr == nil || strings.Contains(text, "Stage selected files") || strings.Contains(text, "files staged") {
 			selectionDone = true
 			break
 		}

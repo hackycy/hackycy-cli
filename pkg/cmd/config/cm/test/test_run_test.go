@@ -60,6 +60,14 @@ func TestCMTestModuleDoesNotReturnAResultForResolverFailure(t *testing.T) {
 	}
 }
 
+func TestCMTestTreatsConfigurationKeyFailuresAsDecryptionFailures(t *testing.T) {
+	for _, message := range []string{"read configuration key", "configuration key mismatch", "missing or invalid configuration keyId"} {
+		if kind := cmTestResolverFailureKind(errors.New(message)); kind != "decrypt" {
+			t.Errorf("failure kind for %q = %q", message, kind)
+		}
+	}
+}
+
 func TestCMTestModuleRedactsTheProfileAPIKeyFromSuccessfulProviderContent(t *testing.T) {
 	profile := cmTestProfile()
 	transport := cmTestTransportFunc(func(*http.Request) (*http.Response, error) {

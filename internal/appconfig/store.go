@@ -2,30 +2,25 @@ package appconfig
 
 import (
 	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/user"
 	"path/filepath"
-	"strings"
+	"runtime"
 	"time"
 )
 
 const (
 	configFileName = "config.json"
 	configLockName = ".config.lock"
-	saltLength     = 32
+	keyFileName    = "config.key"
 )
 
 // Dependencies supplies process facts that appconfig owns.
 type Dependencies struct {
 	Environment func(string) string
 	UserHomeDir func() (string, error)
-	MachineID   func() (string, error)
-	Username    func() (string, error)
-	Hostname    func() (string, error)
 }
 
 // Store is the sole semantic owner of the local config.json document.
@@ -33,8 +28,7 @@ type Store struct {
 	configDirectory   string
 	environment       func(string) string
 	random            io.Reader
-	machineID         func() (string, error)
-	username          func() (string, error)
+	keyDirectory      string
 	now               func() time.Time
 	sleep             func(time.Duration)
 	pid               int
@@ -54,28 +48,15 @@ func New(dependencies Dependencies) (*Store, error) {
 	if dependencies.UserHomeDir == nil {
 		dependencies.UserHomeDir = os.UserHomeDir
 	}
-	if dependencies.Username == nil {
-		dependencies.Username = currentUsername
-	}
-	if dependencies.Hostname == nil {
-		dependencies.Hostname = os.Hostname
-	}
-	if dependencies.MachineID == nil {
-		dependencies.MachineID = func() (string, error) {
-			return machineIDWithFallback(nativeMachineID, dependencies.Hostname, dependencies.Username)
-		}
-	}
-
 	home, err := resolveHomeDirectory(dependencies.Environment, dependencies.UserHomeDir)
 	if err != nil {
 		return nil, err
 	}
 	store := &Store{
-		configDirectory:   filepath.Join(home, ".ycy-cli"),
+		configDirectory:   filepath.Join(home, ".hackycy", "cli"),
 		environment:       dependencies.Environment,
 		random:            rand.Reader,
-		machineID:         dependencies.MachineID,
-		username:          dependencies.Username,
+		keyDirectory:      configKeyDirectory(home, runtime.GOOS, dependencies.Environment),
 		now:               time.Now,
 		sleep:             time.Sleep,
 		pid:               os.Getpid(),
@@ -89,34 +70,6 @@ func New(dependencies Dependencies) (*Store, error) {
 		return randomUUID(store.random)
 	}
 	return store, nil
-}
-
-func currentUsername() (string, error) {
-	for _, key := range []string{"USERNAME", "USER"} {
-		if value := strings.TrimSpace(os.Getenv(key)); value != "" {
-			return value, nil
-		}
-	}
-	current, err := user.Current()
-	if err != nil {
-		return "", fmt.Errorf("resolve current username: %w", err)
-	}
-	if value := strings.TrimSpace(current.Username); value != "" {
-		return value, nil
-	}
-	return "", errors.New("resolve current username: empty username")
-}
-
-func (store *Store) keyForSalt(salt string) ([]byte, error) {
-	machineID, err := store.machineID()
-	if err != nil {
-		return nil, fmt.Errorf("resolve machine ID: %w", err)
-	}
-	username, err := store.username()
-	if err != nil {
-		return nil, fmt.Errorf("resolve username: %w", err)
-	}
-	return deriveKey(salt, machineID, username)
 }
 
 func resolveHomeDirectory(environment func(string) string, userHomeDir func() (string, error)) (string, error) {
@@ -143,21 +96,25 @@ func (store *Store) lockPath() string {
 	return filepath.Join(store.configDirectory, configLockName)
 }
 
-func (store *Store) newSalt() (string, error) {
-	bytes := make([]byte, saltLength)
-	if _, err := io.ReadFull(store.random, bytes); err != nil {
-		return "", fmt.Errorf("generate config salt: %w", err)
+func configKeyDirectory(home, platform string, environment func(string) string) string {
+	var root string
+	switch platform {
+	case "windows":
+		root = environment("LOCALAPPDATA")
+		if !filepath.IsAbs(root) {
+			root = filepath.Join(home, "AppData", "Local")
+		}
+	case "darwin":
+		root = filepath.Join(home, "Library", "Application Support")
+	default:
+		root = environment("XDG_DATA_HOME")
+		if !filepath.IsAbs(root) {
+			root = filepath.Join(home, ".local", "share")
+		}
 	}
-	return base64.StdEncoding.EncodeToString(bytes), nil
+	return filepath.Join(root, "hackycy", "cli")
 }
 
-func (store *Store) emptyDocument() (document, error) {
-	salt, err := store.newSalt()
-	if err != nil {
-		return document{}, err
-	}
-	return document{
-		Salt: salt,
-		Fork: forkDocument{Instances: map[string]forkDocumentInstance{}},
-	}, nil
+func (store *Store) keyPath() string {
+	return filepath.Join(store.keyDirectory, keyFileName)
 }

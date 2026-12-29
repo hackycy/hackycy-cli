@@ -19,7 +19,7 @@ func TestWriteDocumentPublishesCandidateAtomicallyAndRequestsPrivateModes(t *tes
 		t.Fatalf("write original config: %v", err)
 	}
 
-	if err := store.writeDocument(testDocument()); err != nil {
+	if err := store.publishDocument(testDocument()); err != nil {
 		t.Fatalf("writeDocument() returned an error: %v", err)
 	}
 	contents, err := os.ReadFile(store.configPath())
@@ -33,8 +33,8 @@ func TestWriteDocumentPublishesCandidateAtomicallyAndRequestsPrivateModes(t *tes
 	if err := json.Unmarshal(contents, &raw); err != nil {
 		t.Fatalf("parse published config: %v", err)
 	}
-	if raw["salt"] != "c2FsdA==" {
-		t.Fatalf("published salt = %#v", raw["salt"])
+	if raw["keyId"] != "fixture-id" {
+		t.Fatalf("published keyId = %#v", raw["keyId"])
 	}
 	if _, exists := raw["unknown"]; exists {
 		t.Fatal("published config retained an unknown field")
@@ -74,7 +74,7 @@ func TestWriteDocumentCleansCandidateAndPreservesTargetAfterReplacementFailure(t
 	}
 	store.replaceConfigFile = func(string, string) error { return errors.New("replace failed") }
 
-	err := store.writeDocument(testDocument())
+	err := store.publishDocument(testDocument())
 	if err == nil || !strings.Contains(err.Error(), "replace") {
 		t.Fatalf("writeDocument() error = %v", err)
 	}
@@ -96,7 +96,7 @@ func TestWriteDocumentCleansCandidateAndPreservesTargetAfterReplacementFailure(t
 func TestWriteDocumentDropsUnknownFieldsOnTheNextWrite(t *testing.T) {
 	store := lockTestStore(t)
 	writeConfigFixture(t, store, `{
-  "salt": "c2FsdA==",
+  "keyId": "fixture-id",
   "fork": {"instances": {}},
   "unknown": {"preserve": false}
 }`)
@@ -105,7 +105,7 @@ func TestWriteDocumentDropsUnknownFieldsOnTheNextWrite(t *testing.T) {
 	if err != nil || !exists {
 		t.Fatalf("readDocument() = (%#v, %t, %v)", document, exists, err)
 	}
-	if err := store.writeDocument(document); err != nil {
+	if err := store.publishDocument(document); err != nil {
 		t.Fatalf("writeDocument() returned an error: %v", err)
 	}
 	contents, err := os.ReadFile(store.configPath())
@@ -119,7 +119,7 @@ func TestWriteDocumentDropsUnknownFieldsOnTheNextWrite(t *testing.T) {
 
 func testDocument() document {
 	return document{
-		Salt: "c2FsdA==",
+		KeyID: "fixture-id",
 		Fork: forkDocument{Instances: map[string]forkDocumentInstance{
 			"github": {Host: "github.com", Scheme: "https", Type: "github", Token: "ciphertext"},
 		}},

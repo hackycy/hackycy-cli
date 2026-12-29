@@ -3,7 +3,7 @@ package appconfig
 import (
 	"crypto/aes"
 	"crypto/cipher"
-	"crypto/pbkdf2"
+	"crypto/hkdf"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
@@ -13,21 +13,25 @@ import (
 )
 
 const (
-	pbkdf2Iterations = 100_000
-	keyLength        = 32
-	ivLength         = 16
+	keyLength = 32
+	ivLength  = 16
 )
 
-func deriveKey(saltBase64, machineID, username string) ([]byte, error) {
-	salt, err := base64.StdEncoding.DecodeString(saltBase64)
+type configKeys struct {
+	encryption     []byte
+	tunnelInstance []byte
+}
+
+func deriveKeys(master []byte) (configKeys, error) {
+	encryption, err := hkdf.Key(sha256.New, master, nil, "hackycy/cli/config/v1", keyLength)
 	if err != nil {
-		return nil, fmt.Errorf("decode configuration salt: %w", err)
+		return configKeys{}, fmt.Errorf("derive configuration key: %w", err)
 	}
-	key, err := pbkdf2.Key(sha256.New, machineID+":"+username, salt, pbkdf2Iterations, keyLength)
+	instance, err := hkdf.Key(sha256.New, master, nil, "hackycy/cli/tunnel-instance/v1", keyLength)
 	if err != nil {
-		return nil, fmt.Errorf("derive configuration key: %w", err)
+		return configKeys{}, fmt.Errorf("derive tunnel instance key: %w", err)
 	}
-	return key, nil
+	return configKeys{encryption: encryption, tunnelInstance: instance}, nil
 }
 
 func encryptValue(plaintext string, key []byte, random io.Reader) (string, error) {

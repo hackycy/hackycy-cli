@@ -1,7 +1,6 @@
 package appconfig
 
 import (
-	"encoding/base64"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,14 +15,14 @@ func TestReadDocumentNormalizesCurrentShape(t *testing.T) {
 		{
 			name: "current shape",
 			body: `{
-  "salt": "c2FsdA==",
+  "keyId": "fixture-id",
   "fork": {"instances": {"github": {"host": "github.com", "scheme": "https", "type": "github", "token": "ciphertext"}}},
   "cm": {"defaultProfile": "work", "profiles": {"work": {"baseURL": "https://provider.example/v1", "model": "gpt", "apiKey": "api-ciphertext", "temperature": 0.4, "timeoutMs": 9000, "maxOutputTokens": 77}}},
   "tunnel": {"connections": {"v1_example": {"server": "https://tunnel.example", "token": "tunnel-ciphertext", "lastAuthenticatedAt": "2026-01-01T00:00:00.000Z"}}
   }
 }`,
 			want: document{
-				Salt: "c2FsdA==",
+				KeyID: "fixture-id",
 				Fork: forkDocument{Instances: map[string]forkDocumentInstance{
 					"github": {Host: "github.com", Scheme: "https", Type: "github", Token: "ciphertext"},
 				}},
@@ -59,7 +58,7 @@ func TestReadDocumentNormalizesCurrentShape(t *testing.T) {
 func TestReadDocumentIgnoresUnsupportedRootFields(t *testing.T) {
 	store := testStore(t)
 	writeConfigFixture(t, store, `{
-  "salt": "c2FsdA==",
+  "keyId": "fixture-id",
 	"unsupportedFork": {"github": {"host": "github.example", "type": "github", "token": "ciphertext"}},
 	"unsupportedProvider": {"profiles": {"work": {"baseURL": "https://provider.example/", "model": "model", "apiKey": "api-ciphertext"}}}
 }`)
@@ -83,11 +82,8 @@ func TestReadDocumentMissingFileDoesNotPublish(t *testing.T) {
 	if exists {
 		t.Fatal("readDocument() reported an existing config")
 	}
-	if got.Salt == "" {
-		t.Fatal("readDocument() did not generate a salt")
-	}
-	if _, err := base64.StdEncoding.DecodeString(got.Salt); err != nil {
-		t.Fatalf("generated salt is not base64: %v", err)
+	if got.KeyID != "" {
+		t.Fatal("a new document has no key binding")
 	}
 	if _, err := os.Stat(store.configPath()); !os.IsNotExist(err) {
 		t.Fatalf("config path stat error = %v, want not exist", err)
@@ -116,7 +112,7 @@ func TestReadDocumentRejectsMalformedJSONAndNormalizesUnexpectedRoots(t *testing
 			if !exists {
 				t.Fatal("readDocument() reported a missing config")
 			}
-			if got.Salt == "" || len(got.Fork.Instances) != 0 || got.CM != nil || got.Tunnel != nil {
+			if got.KeyID != "" || len(got.Fork.Instances) != 0 || got.CM != nil || got.Tunnel != nil {
 				t.Fatalf("readDocument() = %#v, want an empty normalized document", got)
 			}
 		})
@@ -151,7 +147,7 @@ func floatPointer(value float64) *float64 { return &value }
 func intPointer(value int) *int { return &value }
 
 func equalDocument(left, right document) bool {
-	return left.Salt == right.Salt && equalFork(left.Fork, right.Fork) && equalCM(left.CM, right.CM) && equalTunnel(left.Tunnel, right.Tunnel)
+	return left.KeyID == right.KeyID && equalFork(left.Fork, right.Fork) && equalCM(left.CM, right.CM) && equalTunnel(left.Tunnel, right.Tunnel)
 }
 
 func equalFork(left, right forkDocument) bool {

@@ -757,7 +757,7 @@ func inspectCalls(relativeDir, path string, file *ast.File) []string {
 		literal, ok := node.(*ast.BasicLit)
 		if ok && literal.Kind == token.STRING && relativeDir != "internal/appconfig" {
 			value, err := strconv.Unquote(literal.Value)
-			if err == nil && (value == "config.json" || value == ".config.lock") {
+			if err == nil && (value == "config.json" || value == "config.key" || value == ".config.lock") {
 				violations = append(violations, path+": config persistence is owned only by internal/appconfig")
 			}
 		}

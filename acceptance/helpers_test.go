@@ -58,6 +58,14 @@ func TestResolveStandaloneBinaryUsesWindowsExecutableSuffix(t *testing.T) {
 }
 
 func environmentWith(overrides map[string]string) []string {
+	// A fixture home must not inherit the developer's user data directories.
+	if _, isolated := overrides["HOME"]; isolated {
+		for _, name := range []string{"USERPROFILE", "XDG_DATA_HOME", "LOCALAPPDATA"} {
+			if _, set := overrides[name]; !set {
+				overrides[name] = ""
+			}
+		}
+	}
 	environment := make([]string, 0, len(os.Environ())+len(overrides))
 	for _, entry := range os.Environ() {
 		key, _, found := strings.Cut(entry, "=")

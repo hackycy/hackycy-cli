@@ -468,6 +468,8 @@ func TestGitForkHandlerUsesEncryptedConfigAndALocalProviderArchive(t *testing.T)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("LOCALAPPDATA", "")
 	configureGitForkFixture(t, home, server.URL)
 	destination := filepath.Join(t.TempDir(), "destination")
 	if err := os.MkdirAll(destination, 0o700); err != nil {
@@ -525,6 +527,8 @@ func TestGitForkHandlerLeavesANonemptyDestinationOnDeclinedOverwrite(t *testing.
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("LOCALAPPDATA", "")
 	destination := filepath.Join(t.TempDir(), "destination")
 	if err := os.MkdirAll(destination, 0o700); err != nil {
 		t.Fatalf("create destination: %v", err)
@@ -612,6 +616,8 @@ func TestGitForkHandlerFallsBackToTheLocalGitRunnerAndCleansMetadata(t *testing.
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("LOCALAPPDATA", "")
 	configureGitForkFixture(t, home, server.URL)
 	destination := filepath.Join(root, "destination")
 	output, diagnostics := &bytes.Buffer{}, &bytes.Buffer{}
@@ -653,7 +659,7 @@ func configureGitForkFixture(t *testing.T, home, serverURL string) {
 			switch key {
 			case "HOME":
 				return home
-			case "USERPROFILE":
+			case "USERPROFILE", "XDG_DATA_HOME", "LOCALAPPDATA":
 				return ""
 			default:
 				return os.Getenv(key)

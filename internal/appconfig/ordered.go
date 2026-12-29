@@ -8,13 +8,13 @@ import (
 
 func (document document) MarshalJSON() ([]byte, error) {
 	type serializedDocument struct {
-		Salt   string          `json:"salt"`
+		KeyID  string          `json:"keyId,omitempty"`
 		Fork   forkDocument    `json:"fork"`
 		CM     *cmDocument     `json:"cm,omitempty"`
 		Tunnel *tunnelDocument `json:"tunnel,omitempty"`
 	}
 	return json.Marshal(serializedDocument{
-		Salt:   document.Salt,
+		KeyID:  document.KeyID,
 		Fork:   document.Fork,
 		CM:     document.CM,
 		Tunnel: document.Tunnel,

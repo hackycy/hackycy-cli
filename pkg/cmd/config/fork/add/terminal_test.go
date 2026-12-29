@@ -216,6 +216,8 @@ func TestConfigForkAddAutomationFailsBeforeReadOrWrite(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("LOCALAPPDATA", "")
 	stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
 	experience := terminalexperience.NewExperience(terminalexperience.ExperienceOptions{
 		Capabilities: terminalexperience.Capabilities{Interaction: terminalexperience.Automation},
@@ -242,7 +244,7 @@ func TestConfigForkAddAutomationFailsBeforeReadOrWrite(t *testing.T) {
 	if terminaltest.ContainsTerminalControl(stderr.Bytes()) {
 		t.Fatalf("automation stderr contains terminal control: %q", stderr.String())
 	}
-	if _, err := os.Stat(filepath.Join(home, ".ycy-cli", "config.json")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(home, ".hackycy", "cli", "config.json")); !os.IsNotExist(err) {
 		t.Fatalf("Automation failure wrote configuration: %v", err)
 	}
 }

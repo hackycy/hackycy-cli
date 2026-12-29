@@ -44,10 +44,13 @@ func TestUnixInstallerFixtureFreshReplacementAndRollback(t *testing.T) {
 	defer server.Close()
 
 	root := filepath.Join(t.TempDir(), "profile with space-用户")
-	installDir := filepath.Join(root, ".ycy-cli", "bin")
+	installDir := filepath.Join(root, ".hackycy", "cli", "bin")
 	environment := append(os.Environ(),
 		"HOME="+root,
-		"YCY_INSTALL_DIR="+installDir,
+		"USERPROFILE=", "XDG_DATA_HOME=", "LOCALAPPDATA=",
+		"YCY_INSTALL_DIR=",
+		"YCY_INSTALL_BINARY_NAME=ycy",
+		"SHELL=/bin/bash",
 		"YCY_INSTALL_API_URL="+server.URL+"/latest",
 		"YCY_INSTALL_DOWNLOAD_BASE="+server.URL+"/download",
 		"YCY_INSTALL_OS=Linux",
@@ -64,6 +67,32 @@ func TestUnixInstallerFixtureFreshReplacementAndRollback(t *testing.T) {
 	bytes, err := os.ReadFile(installed)
 	if err != nil || string(bytes) != string(newBinary) {
 		t.Fatalf("installed bytes = %q, %v", bytes, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".bashrc")); !os.IsNotExist(err) {
+		t.Fatalf("installer did not skip PATH: %v", err)
+	}
+	for _, directory := range []string{installDir, filepath.Join(root, "自定义 bin's $dir")} {
+		env := append([]string{}, environment...)
+		env = append(env, "YCY_INSTALL_SKIP_PATH=0")
+		if directory != installDir {
+			env = append(env, "YCY_INSTALL_DIR="+directory)
+		}
+		for range 2 {
+			run := exec.Command("bash", rootPath)
+			run.Env = env
+			if output, err := run.CombinedOutput(); err != nil {
+				t.Fatalf("installer with PATH: %v\n%s", err, output)
+			}
+		}
+		check := exec.Command("bash", "--noprofile", "--norc", "-c", `source "$HOME/.bashrc"; command -v ycy`)
+		check.Env = env
+		if output, err := check.CombinedOutput(); err != nil || strings.TrimSpace(string(output)) != filepath.Join(directory, "ycy") {
+			t.Fatalf("installed PATH = %q, %v", output, err)
+		}
+	}
+	profile, err := os.ReadFile(filepath.Join(root, ".bashrc"))
+	if err != nil || strings.Count(string(profile), "export PATH=") != 2 {
+		t.Fatalf("profile after repeat install = %q, %v", profile, err)
 	}
 	foreignState := installed + ".update-state.json"
 	if err := os.WriteFile(foreignState, []byte("preserve"), 0o600); err != nil {
@@ -118,7 +147,7 @@ func TestInstallerScriptsExposeNativeArchitectureContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	contents := string(powershell)
-	for _, required := range []string{"RuntimeInformation", "arm64", "YCY_INSTALL_API_URL", "YCY_INSTALL_DOWNLOAD_BASE", "YCY_INSTALL_DIR"} {
+	for _, required := range []string{"RuntimeInformation", "arm64", "YCY_INSTALL_API_URL", "YCY_INSTALL_DOWNLOAD_BASE", "YCY_INSTALL_DIR", `$env:USERPROFILE\.hackycy\cli\bin`, "YCY_INSTALL_SKIP_PATH"} {
 		if !strings.Contains(contents, required) {
 			t.Fatalf("install.ps1 missing %q", required)
 		}

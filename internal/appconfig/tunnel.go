@@ -44,15 +44,18 @@ type validTunnelConnection struct {
 
 // ReadTunnelConnections returns valid remembered connections in newest-first order.
 func (store *Store) ReadTunnelConnections() ([]TunnelConnection, error) {
-	document, err := store.ensureDocument()
+	var doc document
+	err := store.editDocument(func(current *document, exists bool) (bool, error) {
+		doc = *current
+		return !exists, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	key, err := store.keyForSalt(document.Salt)
+	valid, err := store.tunnelConnections(doc)
 	if err != nil {
 		return nil, err
 	}
-	valid := validTunnelConnections(document, key)
 	connections := make([]TunnelConnection, 0, len(valid))
 	for _, connection := range valid {
 		connections = append(connections, connection.TunnelConnection)
@@ -67,14 +70,10 @@ func (store *Store) ListTunnelConnections() ([]TunnelConnectionSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	if document.Tunnel == nil || len(document.Tunnel.Connections) == 0 {
-		return nil, nil
-	}
-	key, err := store.keyForSalt(document.Salt)
+	connections, err := store.tunnelConnections(document)
 	if err != nil {
 		return nil, err
 	}
-	connections := validTunnelConnections(document, key)
 	summaries := make([]TunnelConnectionSummary, len(connections))
 	for index, connection := range connections {
 		summaries[index] = TunnelConnectionSummary{
@@ -92,15 +91,20 @@ func (store *Store) TunnelInstanceID(server *url.URL, token string) (string, err
 	if err != nil {
 		return "", err
 	}
-	document, err := store.ensureDocument()
+	var id string
+	err = store.editDocument(func(doc *document, _ bool) (bool, error) {
+		unbound := doc.KeyID == ""
+		keys, err := store.bindKeys(doc)
+		if err != nil {
+			return false, err
+		}
+		id = tunnelConnectionID(origin, token, keys.tunnelInstance)
+		return unbound, nil
+	})
 	if err != nil {
 		return "", err
 	}
-	key, err := store.keyForSalt(document.Salt)
-	if err != nil {
-		return "", err
-	}
-	return tunnelConnectionID(origin, token, key), nil
+	return id, nil
 }
 
 // RememberTunnelConnection updates one remembered connection and retains only the newest 32 valid entries.
@@ -109,20 +113,20 @@ func (store *Store) RememberTunnelConnection(server *url.URL, token string, auth
 	if err != nil {
 		return err
 	}
-	return store.updateDocument(func(document *document) error {
-		key, err := store.keyForSalt(document.Salt)
+	return store.updateDocument(func(document *document, loadKeys keysForWrite) error {
+		keys, err := loadKeys()
 		if err != nil {
 			return err
 		}
-		id := tunnelConnectionID(origin, token, key)
-		entries := validTunnelConnections(*document, key)
+		id := tunnelConnectionID(origin, token, keys.tunnelInstance)
+		entries := validTunnelConnections(*document, keys)
 		filtered := make([]validTunnelConnection, 0, len(entries)+1)
 		for _, entry := range entries {
 			if entry.ID != id {
 				filtered = append(filtered, entry)
 			}
 		}
-		encryptedToken, err := encryptValue(token, key, store.random)
+		encryptedToken, err := encryptValue(token, keys.encryption, store.random)
 		if err != nil {
 			return err
 		}
@@ -152,7 +156,7 @@ func (store *Store) RememberTunnelConnection(server *url.URL, token string, auth
 // it existed.
 func (store *Store) RemoveTunnelConnection(id string) (bool, error) {
 	removed := false
-	err := store.updateDocument(func(document *document) error {
+	err := store.updateDocument(func(document *document, _ keysForWrite) error {
 		if document.Tunnel == nil {
 			return nil
 		}
@@ -167,7 +171,18 @@ func (store *Store) RemoveTunnelConnection(id string) (bool, error) {
 	return removed, err
 }
 
-func validTunnelConnections(document document, key []byte) []validTunnelConnection {
+func (store *Store) tunnelConnections(doc document) ([]validTunnelConnection, error) {
+	if doc.Tunnel == nil || len(doc.Tunnel.Connections) == 0 {
+		return nil, nil
+	}
+	keys, err := store.readKeys(doc)
+	if err != nil {
+		return nil, err
+	}
+	return validTunnelConnections(doc, keys), nil
+}
+
+func validTunnelConnections(document document, keys configKeys) []validTunnelConnection {
 	if document.Tunnel == nil {
 		return nil
 	}
@@ -184,12 +199,12 @@ func validTunnelConnections(document document, key []byte) []validTunnelConnecti
 		if _, err := time.Parse(time.RFC3339, stored.LastAuthenticatedAt); err != nil {
 			continue
 		}
-		token, err := decryptValue(stored.Token, key)
+		token, err := decryptValue(stored.Token, keys.encryption)
 		if err != nil {
 			continue
 		}
 		token = strings.TrimSpace(token)
-		if token == "" || tunnelConnectionID(origin, token, key) != id {
+		if token == "" || tunnelConnectionID(origin, token, keys.tunnelInstance) != id {
 			continue
 		}
 		valid = append(valid, validTunnelConnection{

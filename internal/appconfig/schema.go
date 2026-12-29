@@ -9,10 +9,11 @@ import (
 )
 
 type document struct {
-	Salt   string
-	Fork   forkDocument
-	CM     *cmDocument
-	Tunnel *tunnelDocument
+	KeyID        string
+	invalidKeyID bool
+	Fork         forkDocument
+	CM           *cmDocument
+	Tunnel       *tunnelDocument
 }
 
 type forkDocument struct {
@@ -56,8 +57,7 @@ type tunnelDocumentConnection struct {
 func (store *Store) readDocument() (document, bool, error) {
 	contents, err := os.ReadFile(store.configPath())
 	if errors.Is(err, os.ErrNotExist) {
-		document, emptyErr := store.emptyDocument()
-		return document, false, emptyErr
+		return emptyDocument(), false, nil
 	}
 	if err != nil {
 		return document{}, false, fmt.Errorf("read ycy configuration: %w", err)
@@ -69,31 +69,31 @@ func (store *Store) readDocument() (document, bool, error) {
 	}
 	root, ok := raw.(map[string]any)
 	if !ok {
-		normalized, err := store.emptyDocument()
-		return normalized, true, err
+		return emptyDocument(), true, nil
 	}
 	var rawFields map[string]json.RawMessage
 	if err := json.Unmarshal(contents, &rawFields); err != nil {
 		return document{}, true, fmt.Errorf("parse ycy configuration fields: %w", err)
 	}
-	normalized, err := store.normalizeDocument(root, rawFields)
+	normalized, err := normalizeDocument(root, rawFields)
 	if err != nil {
 		return document{}, true, err
 	}
 	return normalized, true, nil
 }
 
-func (store *Store) normalizeDocument(root map[string]any, rawFields map[string]json.RawMessage) (document, error) {
-	empty, err := store.emptyDocument()
-	if err != nil {
-		return document{}, err
+func emptyDocument() document {
+	return document{Fork: forkDocument{Instances: map[string]forkDocumentInstance{}}}
+}
+
+func normalizeDocument(root map[string]any, rawFields map[string]json.RawMessage) (document, error) {
+	normalized := emptyDocument()
+	if value, present := root["keyId"]; present {
+		normalized.KeyID = optionalString(value)
+		normalized.invalidKeyID = normalized.KeyID == ""
 	}
 
-	normalized := empty
-	if salt, ok := stringValue(root["salt"]); ok && salt != "" {
-		normalized.Salt = salt
-	}
-
+	var err error
 	fork, hasFork := objectValue(root["fork"])
 	forkInstances, hasForkInstances := objectValue(fork["instances"])
 	forkFields := rawObjectFields(rawFields["fork"])

@@ -883,6 +883,8 @@ func configureGitCMProvider(t *testing.T, baseURL string) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	t.Setenv("LOCALAPPDATA", "")
 	t.Setenv("YCY_CM_PROFILE", "")
 	t.Setenv("YCY_CM_BASE_URL", baseURL)
 	t.Setenv("YCY_CM_MODEL", "fixture-model")

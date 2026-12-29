@@ -6,20 +6,10 @@ import (
 	"testing"
 )
 
-func TestDeriveKeyMatchesCurrentPBKDF2Vector(t *testing.T) {
-	key, err := deriveKey("bGVnYWN5LWNvbmZpZy1zYWx0", "machine-id", "alice")
-	if err != nil {
-		t.Fatalf("deriveKey() returned an error: %v", err)
-	}
-	if got, want := hex.EncodeToString(key), "7f30e9a513db373c895c4d0282ada956e89e78411e6b17e65e6a9918bee5cd37"; got != want {
-		t.Fatalf("deriveKey() = %s, want %s", got, want)
-	}
-}
-
 func TestEncryptAndDecryptMatchCurrentAESGCMVector(t *testing.T) {
-	key, err := deriveKey("bGVnYWN5LWNvbmZpZy1zYWx0", "machine-id", "alice")
+	key, err := hex.DecodeString("7f30e9a513db373c895c4d0282ada956e89e78411e6b17e65e6a9918bee5cd37")
 	if err != nil {
-		t.Fatalf("deriveKey() returned an error: %v", err)
+		t.Fatal(err)
 	}
 
 	got, err := encryptValue("token: hello \u4f60\u597d", key, bytes.NewReader([]byte("0123456789abcdef")))
