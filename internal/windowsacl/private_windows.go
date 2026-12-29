@@ -10,8 +10,31 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+// SetNamedSecurityInfo propagates inheritance changes to existing children.
+// Grant access to files (OI) and subdirectories (CI) so children relying on
+// inherited permissions don't end up with an empty DACL.
+const directoryInheritance = "OICI"
+
+func EnsurePrivateDirectory(path string) error {
+	if VerifyPrivateDirectory(path) == nil {
+		return nil
+	}
+	if err := restrictPrivatePath(path, directoryInheritance); err != nil {
+		return err
+	}
+	return VerifyPrivateDirectory(path)
+}
+
+func VerifyPrivateDirectory(path string) error {
+	return verifyPrivatePath(path, directoryInheritance)
+}
+
 func RestrictPrivatePath(path string) error {
-	dacl, _, descriptor, err := privateDACL()
+	return restrictPrivatePath(path, "")
+}
+
+func restrictPrivatePath(path, inheritance string) error {
+	dacl, _, descriptor, err := privateDACL(inheritance)
 	if err != nil {
 		return err
 	}
@@ -32,7 +55,11 @@ func RestrictPrivatePath(path string) error {
 }
 
 func VerifyPrivatePath(path string) error {
-	_, expected, _, err := privateDACL()
+	return verifyPrivatePath(path, "")
+}
+
+func verifyPrivatePath(path, inheritance string) error {
+	_, expected, _, err := privateDACL(inheritance)
 	if err != nil {
 		return err
 	}
@@ -50,7 +77,7 @@ func VerifyPrivatePath(path string) error {
 	return nil
 }
 
-func privateDACL() (*windows.ACL, string, *windows.SECURITY_DESCRIPTOR, error) {
+func privateDACL(inheritance string) (*windows.ACL, string, *windows.SECURITY_DESCRIPTOR, error) {
 	token, err := windows.OpenCurrentProcessToken()
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("open current process token: %w", err)
@@ -62,7 +89,8 @@ func privateDACL() (*windows.ACL, string, *windows.SECURITY_DESCRIPTOR, error) {
 	}
 	// Windows canonicalizes generic-all rights to file-all rights and marks the
 	// protected DACL as auto-inherited when it is written to a file object.
-	sddl := "D:PAI(A;;FA;;;" + user.User.Sid.String() + ")(A;;FA;;;SY)(A;;FA;;;BA)"
+	grant := func(sid string) string { return "(A;" + inheritance + ";FA;;;" + sid + ")" }
+	sddl := "D:PAI" + grant(user.User.Sid.String()) + grant("SY") + grant("BA")
 	descriptor, err := windows.SecurityDescriptorFromString(sddl)
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("construct private Windows DACL: %w", err)

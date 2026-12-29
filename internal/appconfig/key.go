@@ -108,7 +108,7 @@ func (store *Store) readMasterKey() ([]byte, error) {
 		return nil, errors.New("configuration key directory must be a real directory")
 	}
 	if runtime.GOOS == "windows" {
-		if err := windowsacl.VerifyPrivatePath(store.keyDirectory); err != nil {
+		if err := windowsacl.VerifyPrivateDirectory(store.keyDirectory); err != nil {
 			return nil, fmt.Errorf("configuration key directory: %w", err)
 		}
 	} else if directory.Mode().Perm() != 0o700 {

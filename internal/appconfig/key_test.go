@@ -318,8 +318,8 @@ func TestMalformedBindingCannotBeReinitialized(t *testing.T) {
 			store := testStore(t)
 			original := `{"keyId":` + value + `}`
 			writeConfigFixture(t, store, original)
-			if err := store.AddCMProfile("test", "url", "model", "secret"); err == nil {
-				t.Fatal("replaced invalid binding")
+			if err := store.AddCMProfile("test", "url", "model", "secret"); err == nil || !strings.Contains(err.Error(), "keyId") {
+				t.Fatalf("expected a binding error, got %v", err)
 			}
 			assertMissing(t, store.keyDirectory)
 			if string(readFixture(t, store.configPath())) != original {
@@ -374,7 +374,11 @@ func TestPrivateConfigAndKeyPaths(t *testing.T) {
 	}
 	for path, mode := range map[string]os.FileMode{store.configDirectory: 0o700, store.keyDirectory: 0o700, store.configPath(): 0o600, store.keyPath(): 0o600} {
 		if runtime.GOOS == "windows" {
-			if err := windowsacl.VerifyPrivatePath(path); err != nil {
+			verify := windowsacl.VerifyPrivatePath
+			if mode == 0o700 {
+				verify = windowsacl.VerifyPrivateDirectory
+			}
+			if err := verify(path); err != nil {
 				t.Fatalf("private ACL %s: %v", path, err)
 			}
 			continue

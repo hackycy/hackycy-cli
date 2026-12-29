@@ -126,6 +126,35 @@ func TestConfigLockReleaseRequiresMatchingOwner(t *testing.T) {
 	}
 }
 
+func TestStaleLockRecoveryPreservesNewOwnerDuringProcessProbe(t *testing.T) {
+	store := lockTestStore(t)
+	now := time.Now()
+	store.now = func() time.Time { return now }
+	store.sleep = func(d time.Duration) { now = now.Add(d) }
+	store.lockTimeout = 2 * store.lockRetry
+	old := configLockOwner{ID: "old", PID: 41, StartedAt: now.Format(time.RFC3339Nano)}
+	next := configLockOwner{ID: "next", PID: 42, StartedAt: now.Format(time.RFC3339Nano)}
+	writeLockOwnerFixture(t, store, old)
+	store.processAlive = func(pid int) (bool, error) {
+		if pid == old.PID {
+			// The previous writer released its lock and exited during the probe.
+			if err := os.RemoveAll(store.lockPath()); err != nil {
+				t.Fatal(err)
+			}
+			writeLockOwnerFixture(t, store, next)
+			return false, nil
+		}
+		return true, nil
+	}
+
+	if _, err := store.acquireConfigLock(); err == nil || !strings.Contains(err.Error(), "Could not lock") {
+		t.Fatalf("expected to time out waiting for the new owner, got %v", err)
+	}
+	if owner, ok := readConfigLockOwner(store.lockPath()); !ok || owner != next {
+		t.Fatal("stale lock recovery removed the new owner")
+	}
+}
+
 func TestNativeProcessAliveRecognizesCurrentProcess(t *testing.T) {
 	alive, err := nativeProcessAlive(os.Getpid())
 	if err != nil {

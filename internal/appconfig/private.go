@@ -21,10 +21,7 @@ func ensurePrivateDirectory(path string) error {
 		return fmt.Errorf("%s must be a directory, not a link", path)
 	}
 	if runtime.GOOS == "windows" {
-		if err := windowsacl.RestrictPrivatePath(path); err != nil {
-			return err
-		}
-		return windowsacl.VerifyPrivatePath(path)
+		return windowsacl.EnsurePrivateDirectory(path)
 	}
 	if info.Mode().Perm() != 0o700 {
 		return os.Chmod(path, 0o700)
@@ -32,8 +29,7 @@ func ensurePrivateDirectory(path string) error {
 	return nil
 }
 
-// Restrict the candidate before writing any data, including on Windows where
-// a private directory's DACL does not grant its children the same protection.
+// Protect the candidate independently of its parent before writing any data.
 func writePrivateCandidate(directory, pattern string, contents []byte) (string, error) {
 	file, err := os.CreateTemp(directory, pattern)
 	if err != nil {

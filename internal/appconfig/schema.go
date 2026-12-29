@@ -55,7 +55,7 @@ type tunnelDocumentConnection struct {
 }
 
 func (store *Store) readDocument() (document, bool, error) {
-	contents, err := os.ReadFile(store.configPath())
+	contents, err := readReplaceableFile(store.configPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return emptyDocument(), false, nil
 	}

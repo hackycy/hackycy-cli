@@ -51,27 +51,22 @@ func (store *Store) acquireConfigLock() (*configLock, error) {
 		}
 
 		current, hasOwner := readConfigLockOwner(store.lockPath())
-		if !hasOwner {
-			if store.hasOwnerPublicationGrace() {
+		if hasOwner {
+			alive, err := store.processAlive(current.PID)
+			if err != nil {
+				return nil, fmt.Errorf("inspect configuration lock owner: %w", err)
+			}
+			if alive {
 				store.sleep(store.lockRetry)
 				continue
 			}
-			if err := store.removeStaleConfigLock(); err != nil {
-				return nil, err
-			}
+		} else if store.hasOwnerPublicationGrace() {
+			store.sleep(store.lockRetry)
 			continue
 		}
-		alive, err := store.processAlive(current.PID)
-		if err != nil {
-			return nil, fmt.Errorf("inspect configuration lock owner: %w", err)
+		if err := store.removeStaleConfigLock(current); err != nil {
+			return nil, err
 		}
-		if !alive {
-			if err := store.removeStaleConfigLock(); err != nil {
-				return nil, err
-			}
-			continue
-		}
-		store.sleep(store.lockRetry)
 	}
 
 	return nil, fmt.Errorf("Could not lock ycy configuration within %s", formatLockTimeout(store.lockTimeout))
@@ -79,18 +74,21 @@ func (store *Store) acquireConfigLock() (*configLock, error) {
 
 func (store *Store) hasOwnerPublicationGrace() bool {
 	info, err := os.Stat(store.lockPath())
-	if err != nil {
-		return false
-	}
-	return store.now().Sub(info.ModTime()) < store.lockGrace
+	// A lock that disappeared during inspection is not a stale lock to rename.
+	return err != nil || store.now().Sub(info.ModTime()) < store.lockGrace
 }
 
-func (store *Store) removeStaleConfigLock() error {
+func (store *Store) removeStaleConfigLock(expected configLockOwner) error {
 	id, err := store.newLockID()
 	if err != nil {
 		return fmt.Errorf("create stale configuration lock ID: %w", err)
 	}
 	stalePath := store.lockPath() + ".stale-" + id
+	// The probe can outlive the writer. Recheck before renaming in case
+	// another writer has acquired the lock or is still publishing its owner.
+	if current, ok := readConfigLockOwner(store.lockPath()); current != expected || (!ok && store.hasOwnerPublicationGrace()) {
+		return nil
+	}
 	if err := os.Rename(store.lockPath(), stalePath); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -133,7 +131,7 @@ func writeConfigLockOwner(lockPath string, owner configLockOwner) error {
 }
 
 func readConfigLockOwner(lockPath string) (configLockOwner, bool) {
-	contents, err := os.ReadFile(filepath.Join(lockPath, "owner.json"))
+	contents, err := readReplaceableFile(filepath.Join(lockPath, "owner.json"))
 	if err != nil {
 		return configLockOwner{}, false
 	}
