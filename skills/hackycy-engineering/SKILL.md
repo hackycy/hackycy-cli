@@ -10,7 +10,7 @@ description: 维护 hackycy-cli 仓库的 Go CLI 与嵌入式 Web 应用。处�
 ## 沿功能所有者开展工作
 
 1. 从需求涉及的行为确定代码所有者。CLI 功能先看 `pkg/cmd/root/` 的注册，再沿 `pkg/cmd/<domain>[/<leaf>]/command.go`、runner、包内测试和相关 `internal/` 模块纵向阅读。跨进程、终端、浏览器或包边界的行为还要阅读 `acceptance/`。
-2. 参数或默认值有影响时，用 `make build` 和 `./build/ycy <command> --help` 核对实际 CLI 语法。具体行为由代码和测试定义，不在 skill 中复制完整命令表。
+2. 参数或默认值有影响时，用 `make build` 和 `./build/ycy <command> --help` 核对实际 CLI 语法。具体行为由代码和测试定义，不在 skill 中复制完整命令表。命令的用户用法与行为限制写在命令包目录的 `README.md`；新增或修改命令时同步更新包内 README、父命令 README 的子命令索引和根 README 的顶层命令索引，根 README 不介绍单个命令。
 3. 修改公开契约前说明实质性歧义和取舍。优先在现有所有者内作满足需求的最小修改。只有真正拥有共享能力时才新增共享模块，避免顺带清理无关代码。
 4. 先运行受影响所有者的针对性测试，再按[验证指南](references/verification.md)选择相关检查。交付代码修改前，在环境允许时运行 `make check` 和 `make build`；未运行或失败的检查要说明原因。
 
@@ -22,6 +22,7 @@ description: 维护 hackycy-cli 仓库的 Go CLI 与嵌入式 Web 应用。处�
 
 ## 按任务读取引用
 
+- 命令用法、示例与行为限制：命令所属包目录的 `README.md`（顶层入口见根 README 的「命令」一节）。
 - 命令边界、Factory、配置或平台分支：阅读[架构](references/architecture.md)。
 - 开发环境、测试、生成文件、命令界面、Git hook 或调试：阅读[验证指南](references/verification.md)。
 - React、Vite、嵌入页面或浏览器流程：修改前必须阅读[Web](references/web.md)，遵守共享组件与滚动容器约束。
