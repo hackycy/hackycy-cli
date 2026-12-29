@@ -140,6 +140,46 @@ func TestUnixInstallerFixtureFreshReplacementAndRollback(t *testing.T) {
 	}
 }
 
+func TestPowerShellInstallerVerifiesHashWithoutGetFileHash(t *testing.T) {
+	shell, err := exec.LookPath("pwsh")
+	if err != nil && runtime.GOOS == "windows" {
+		shell, err = exec.LookPath("powershell.exe")
+	}
+	if err != nil {
+		t.Skip("PowerShell is unavailable")
+	}
+	payload := []byte{0, 0xff, 0x80, '\r', '\n', 1}
+	path := filepath.Join(t.TempDir(), "测试 download.exe")
+	if err := os.WriteFile(path, payload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Load only the verifier so this also runs on non-Windows PowerShell.
+	check := exec.Command(shell, "-NoProfile", "-NonInteractive", "-Command", `
+		$ErrorActionPreference = 'Stop'
+		$source = Get-Content -LiteralPath $env:TEST_INSTALLER -Raw
+		$verifier = [scriptblock]::Create($source).Ast.Find({
+			param($node)
+			$node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Assert-FileHash'
+		}, $true)
+		. ([scriptblock]::Create($verifier.Extent.Text))
+		function Get-FileHash { throw 'Get-FileHash is unavailable' }
+		try {
+			Assert-FileHash $env:TEST_DOWNLOAD ('0' * 64)
+			throw 'accepted the wrong checksum'
+		} catch {
+			if ($_.Exception.Message -notlike 'Checksum verification failed*') { throw }
+		}
+		[System.IO.File]::Open($env:TEST_DOWNLOAD, 'Open', 'Read', 'None').Dispose()
+		Assert-FileHash $env:TEST_DOWNLOAD $env:TEST_HASH
+	`)
+	check.Env = append(os.Environ(),
+		"TEST_INSTALLER="+filepath.Join(repositoryRootForUpgradeTest(t), "scripts", "install.ps1"),
+		"TEST_DOWNLOAD="+path, "TEST_HASH="+sha256Hex(payload))
+	if output, err := check.CombinedOutput(); err != nil {
+		t.Fatalf("PowerShell checksum check: %v\n%s", err, output)
+	}
+}
+
 func TestInstallerScriptsExposeNativeArchitectureContract(t *testing.T) {
 	root := repositoryRootForUpgradeTest(t)
 	powershell, err := os.ReadFile(filepath.Join(root, "scripts", "install.ps1"))

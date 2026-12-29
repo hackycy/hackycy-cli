@@ -67,6 +67,9 @@ func TestPowerShellInstallerAndPath(t *testing.T) {
 		case "/latest":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = fmt.Fprintf(w, `{"tag_name":"v1.2.3","assets":[{"name":"%s","digest":"sha256:%s"}]}`, name, sha256Hex(payload))
+		case "/wrong-checksum":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"tag_name":"v1.2.3","assets":[{"name":"%s","digest":"sha256:%s"}]}`, name, sha256Hex(nil))
 		case "/wrong-version":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = fmt.Fprintf(w, `{"tag_name":"v9.9.9","assets":[{"name":"%s","digest":"sha256:%s"}]}`, name, sha256Hex(payload))
@@ -101,10 +104,15 @@ func TestPowerShellInstallerAndPath(t *testing.T) {
 	if err := os.WriteFile(target, previous, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if output, err := install(custom, "/wrong-version"); err == nil || !bytes.Contains(output, []byte("unexpected version")) {
-		t.Fatalf("expected a self-check failure: %v\n%s", err, output)
-	}
-	if actual, err := os.ReadFile(target); err != nil || !bytes.Equal(actual, previous) {
-		t.Fatalf("failed to restore previous binary: %v", err)
+	for _, tc := range []struct{ release, message string }{
+		{"/wrong-checksum", "Checksum verification failed"},
+		{"/wrong-version", "unexpected version"},
+	} {
+		if output, err := install(custom, tc.release); err == nil || !bytes.Contains(output, []byte(tc.message)) {
+			t.Fatalf("expected %s to fail with %q: %v\n%s", tc.release, tc.message, err, output)
+		}
+		if actual, err := os.ReadFile(target); err != nil || !bytes.Equal(actual, previous) {
+			t.Fatalf("%s failed to preserve previous binary: %v", tc.release, err)
+		}
 	}
 }

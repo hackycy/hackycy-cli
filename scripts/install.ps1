@@ -49,7 +49,18 @@ function Assert-FileHash {
         [string]$ExpectedHash
     )
 
-    $actualHash = (Get-FileHash -Path $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    # Use the .NET stream API even when the PowerShell hash cmdlet is unavailable.
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    $stream = $null
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        $digest = $sha256.ComputeHash($stream)
+        $actualHash = [System.BitConverter]::ToString($digest).Replace("-", "").ToLowerInvariant()
+    }
+    finally {
+        if ($null -ne $stream) { $stream.Dispose() }
+        $sha256.Dispose()
+    }
     if ($actualHash -ne $ExpectedHash) {
         throw "Checksum verification failed for $(Split-Path $Path -Leaf)."
     }
