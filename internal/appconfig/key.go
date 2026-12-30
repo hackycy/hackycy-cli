@@ -28,13 +28,6 @@ func (doc document) requiresKey() bool {
 			}
 		}
 	}
-	if doc.Tunnel != nil {
-		for _, connection := range doc.Tunnel.Connections {
-			if connection.Token != "" {
-				return true
-			}
-		}
-	}
 	return false
 }
 

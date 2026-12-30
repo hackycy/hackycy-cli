@@ -16,7 +16,6 @@ import (
 	gitcommand "github.com/hackycy/hackycy-cli/pkg/cmd/git"
 	npmcommand "github.com/hackycy/hackycy-cli/pkg/cmd/npm"
 	rmcommand "github.com/hackycy/hackycy-cli/pkg/cmd/rm"
-	tunnelcommand "github.com/hackycy/hackycy-cli/pkg/cmd/tunnel"
 	upgradecommand "github.com/hackycy/hackycy-cli/pkg/cmd/upgrade"
 	zipcommand "github.com/hackycy/hackycy-cli/pkg/cmd/zip"
 	"github.com/hackycy/hackycy-cli/pkg/cmdutil"
@@ -165,13 +164,12 @@ func (app *App) rootCommandWithPresentationError(controls diagnosticControls, ca
 	root.SetErr(app.diagnostics())
 	root.PersistentPreRunE = func(command *cobra.Command, _ []string) error {
 		switch command.CommandPath() {
-		case "ycy diff", "ycy fs", "ycy rm", "ycy export env", "ycy zip", "ycy tunnel server", "ycy tunnel connect", "ycy tunnel node",
+		case "ycy diff", "ycy fs", "ycy rm", "ycy export env", "ycy zip",
 			"ycy upgrade", "ycy npm open package-settings",
 			"ycy git heat", "ycy git pulse", "ycy git fork", "ycy git cm", "ycy git sync",
 			"ycy config fork list", "ycy config fork add", "ycy config fork remove",
 			"ycy config cm list", "ycy config cm add", "ycy config cm use",
-			"ycy config cm set", "ycy config cm remove", "ycy config cm test",
-			"ycy config tunnel list", "ycy config tunnel remove":
+			"ycy config cm set", "ycy config cm remove", "ycy config cm test":
 			return configureDiagnostics()
 		}
 		return nil
@@ -190,7 +188,6 @@ func (app *App) rootCommandWithPresentationError(controls diagnosticControls, ca
 	root.AddCommand(npmcommand.NewCmdNPM(app.factory))
 	root.AddCommand(diffcommand.NewCmdDiff(app.factory, nil))
 	root.AddCommand(fscommand.NewCmdFS(app.factory, nil))
-	root.AddCommand(tunnelcommand.NewCmdTunnel(app.factory))
 	root.AddCommand(upgradecommand.NewCmdUpgrade(app.factory, nil))
 	root.SetHelpFunc(func(command *cobra.Command, _ []string) {
 		capturePresentationError(presentDiscovery(command))

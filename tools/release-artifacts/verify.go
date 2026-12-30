@@ -11,9 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 
-	"github.com/hackycy/hackycy-cli/internal/tunnelruntime"
 	"github.com/hackycy/hackycy-cli/internal/updater"
 )
 
@@ -61,9 +59,6 @@ func verifyReleaseCandidate(directory, sourceRoot, version string) error {
 			return err
 		}
 		if err := verifyEmbeddedSevenZip(binary, sourceRoot, artifact); err != nil {
-			return err
-		}
-		if err := verifyFRPManifest(binary, artifact.name); err != nil {
 			return err
 		}
 	}
@@ -215,7 +210,7 @@ func verifyReleaseInputs(sourceRoot string) error {
 			return fmt.Errorf("third-party notices are missing %q", required)
 		}
 	}
-	return verifyNoEmbeddedFRP(sourceRoot)
+	return nil
 }
 
 func verifyEmbeddedWeb(binary []byte, sourceRoot, artifactName string) error {
@@ -311,40 +306,4 @@ func containsPayload(payload map[string][]byte, candidate []byte) bool {
 		}
 	}
 	return false
-}
-
-func verifyFRPManifest(binary []byte, artifactName string) error {
-	for _, artifact := range tunnelruntime.FRPArtifacts() {
-		for _, value := range []string{
-			artifact.Description.Archive,
-			artifact.Description.SHA256,
-			artifact.Description.FRPCSHA256,
-			artifact.FRPSSHA256,
-		} {
-			if !bytes.Contains(binary, []byte(value)) {
-				return fmt.Errorf("%s does not embed FRP manifest value %s", artifactName, value)
-			}
-		}
-	}
-	return nil
-}
-
-func verifyNoEmbeddedFRP(sourceRoot string) error {
-	root := filepath.Join(sourceRoot, "internal", "tunnelruntime")
-	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() || filepath.Ext(path) != ".go" {
-			return nil
-		}
-		contents, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if strings.Contains(string(contents), "//go:embed") {
-			return fmt.Errorf("Tunnel source embeds a file instead of acquiring FRP at runtime: %s", path)
-		}
-		return nil
-	})
 }

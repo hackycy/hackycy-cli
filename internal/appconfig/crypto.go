@@ -18,8 +18,7 @@ const (
 )
 
 type configKeys struct {
-	encryption     []byte
-	tunnelInstance []byte
+	encryption []byte
 }
 
 func deriveKeys(master []byte) (configKeys, error) {
@@ -27,11 +26,7 @@ func deriveKeys(master []byte) (configKeys, error) {
 	if err != nil {
 		return configKeys{}, fmt.Errorf("derive configuration key: %w", err)
 	}
-	instance, err := hkdf.Key(sha256.New, master, nil, "hackycy/cli/tunnel-instance/v1", keyLength)
-	if err != nil {
-		return configKeys{}, fmt.Errorf("derive tunnel instance key: %w", err)
-	}
-	return configKeys{encryption: encryption, tunnelInstance: instance}, nil
+	return configKeys{encryption: encryption}, nil
 }
 
 func encryptValue(plaintext string, key []byte, random io.Reader) (string, error) {

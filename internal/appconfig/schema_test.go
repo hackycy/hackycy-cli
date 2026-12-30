@@ -17,9 +17,7 @@ func TestReadDocumentNormalizesCurrentShape(t *testing.T) {
 			body: `{
   "keyId": "fixture-id",
   "fork": {"instances": {"github": {"host": "github.com", "scheme": "https", "type": "github", "token": "ciphertext"}}},
-  "cm": {"defaultProfile": "work", "profiles": {"work": {"baseURL": "https://provider.example/v1", "model": "gpt", "apiKey": "api-ciphertext", "temperature": 0.4, "timeoutMs": 9000, "maxOutputTokens": 77}}},
-  "tunnel": {"connections": {"v1_example": {"server": "https://tunnel.example", "token": "tunnel-ciphertext", "lastAuthenticatedAt": "2026-01-01T00:00:00.000Z"}}
-  }
+  "cm": {"defaultProfile": "work", "profiles": {"work": {"baseURL": "https://provider.example/v1", "model": "gpt", "apiKey": "api-ciphertext", "temperature": 0.4, "timeoutMs": 9000, "maxOutputTokens": 77}}}
 }`,
 			want: document{
 				KeyID: "fixture-id",
@@ -28,9 +26,6 @@ func TestReadDocumentNormalizesCurrentShape(t *testing.T) {
 				}},
 				CM: &cmDocument{DefaultProfile: "work", Profiles: map[string]cmDocumentProfile{
 					"work": {BaseURL: "https://provider.example/v1", Model: "gpt", APIKey: "api-ciphertext", Temperature: floatPointer(0.4), TimeoutMS: intPointer(9000), MaxOutputTokens: intPointer(77)},
-				}},
-				Tunnel: &tunnelDocument{Connections: map[string]tunnelDocumentConnection{
-					"v1_example": {Server: "https://tunnel.example", Token: "tunnel-ciphertext", LastAuthenticatedAt: "2026-01-01T00:00:00.000Z"},
 				}},
 			},
 		},
@@ -112,7 +107,7 @@ func TestReadDocumentRejectsMalformedJSONAndNormalizesUnexpectedRoots(t *testing
 			if !exists {
 				t.Fatal("readDocument() reported a missing config")
 			}
-			if got.KeyID != "" || len(got.Fork.Instances) != 0 || got.CM != nil || got.Tunnel != nil {
+			if got.KeyID != "" || len(got.Fork.Instances) != 0 || got.CM != nil {
 				t.Fatalf("readDocument() = %#v, want an empty normalized document", got)
 			}
 		})
@@ -147,7 +142,7 @@ func floatPointer(value float64) *float64 { return &value }
 func intPointer(value int) *int { return &value }
 
 func equalDocument(left, right document) bool {
-	return left.KeyID == right.KeyID && equalFork(left.Fork, right.Fork) && equalCM(left.CM, right.CM) && equalTunnel(left.Tunnel, right.Tunnel)
+	return left.KeyID == right.KeyID && equalFork(left.Fork, right.Fork) && equalCM(left.CM, right.CM)
 }
 
 func equalFork(left, right forkDocument) bool {
@@ -172,21 +167,6 @@ func equalCM(left, right *cmDocument) bool {
 	for name, leftProfile := range left.Profiles {
 		rightProfile, ok := right.Profiles[name]
 		if !ok || leftProfile.BaseURL != rightProfile.BaseURL || leftProfile.Model != rightProfile.Model || leftProfile.APIKey != rightProfile.APIKey || !equalFloatPointer(leftProfile.Temperature, rightProfile.Temperature) || !equalIntPointer(leftProfile.TimeoutMS, rightProfile.TimeoutMS) || !equalIntPointer(leftProfile.MaxOutputTokens, rightProfile.MaxOutputTokens) {
-			return false
-		}
-	}
-	return true
-}
-
-func equalTunnel(left, right *tunnelDocument) bool {
-	if left == nil || right == nil {
-		return left == right
-	}
-	if len(left.Connections) != len(right.Connections) {
-		return false
-	}
-	for name, leftConnection := range left.Connections {
-		if rightConnection, ok := right.Connections[name]; !ok || leftConnection != rightConnection {
 			return false
 		}
 	}

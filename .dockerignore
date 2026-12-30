@@ -1,9 +1,7 @@
 .git
 .github
 .cache
-.tmp/*
-!.tmp/docker
-!.tmp/docker/**
+.tmp
 build
 release
 web/node_modules

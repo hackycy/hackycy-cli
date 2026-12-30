@@ -6,9 +6,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 export const developmentApps = {
-  'diff': { entry: '/diff/index.html', port: 5173, proxy: ['/api', '/mcp'] },
-  'fs': { entry: '/fs/index.html', port: 5174, proxy: ['/api', '/files', '/thumbnails'] },
-  'tunnel-server': { entry: '/tunnel-server/index.html', port: 5175, proxy: ['/api'] },
+  diff: { entry: '/diff/index.html', port: 5173, proxy: ['/api', '/mcp'] },
+  fs: { entry: '/fs/index.html', port: 5174, proxy: ['/api', '/files', '/thumbnails'] },
 } as const
 
 type AppMode = keyof typeof developmentApps
@@ -24,9 +23,7 @@ function isReservedRoute(mode: AppMode, pathname: string): boolean {
 function isShellRoute(mode: AppMode, pathname: string): boolean {
   if (mode === 'diff')
     return true
-  if (mode === 'fs')
-    return pathname === '/' || pathname === '/browse' || pathname.startsWith('/browse/')
-  return pathname === '/' || pathname === '/clients' || pathname.startsWith('/clients/') || pathname === '/nodes' || pathname.startsWith('/nodes/') || pathname === '/accounts' || pathname === '/server'
+  return pathname === '/' || pathname === '/browse' || pathname.startsWith('/browse/')
 }
 
 function developmentShellPlugin(mode: AppMode): Plugin {
@@ -44,7 +41,7 @@ function developmentShellPlugin(mode: AppMode): Plugin {
           next()
           return
         }
-        if (url.pathname.startsWith('/diff/') || url.pathname.startsWith('/fs/') || url.pathname.startsWith('/tunnel-server/')) {
+        if (url.pathname.startsWith('/diff/') || url.pathname.startsWith('/fs/')) {
           if (!url.pathname.startsWith(app.entry.slice(0, app.entry.lastIndexOf('/') + 1))) {
             response.statusCode = 404
             response.end()
@@ -61,27 +58,6 @@ function developmentShellPlugin(mode: AppMode): Plugin {
   }
 }
 
-function tunnelProxyOptions(backend: string): ProxyOptions {
-  return {
-    target: backend,
-    changeOrigin: true,
-    configure(proxy) {
-      proxy.on('proxyReq', (proxyRequest, request) => {
-        const origin = request.headers.origin
-        if (!origin || !request.headers.host)
-          return
-        try {
-          if (new URL(origin).origin === `http://${request.headers.host}`)
-            proxyRequest.setHeader('Origin', new URL(backend).origin)
-        }
-        catch {
-          // Leave malformed or foreign origins for the backend to reject.
-        }
-      })
-    },
-  }
-}
-
 export default defineConfig(({ mode }) => {
   const selected = selectedApp(mode)
   const app = developmentApps[selected]
@@ -90,7 +66,7 @@ export default defineConfig(({ mode }) => {
     ? { '^/api/(?:directory|canvas/images|open-containing-folder)(?:\\?|$)': { target: backend } }
     : {}
   for (const path of app.proxy)
-    proxy[path] = selected === 'tunnel-server' ? tunnelProxyOptions(backend) : { target: backend, changeOrigin: true }
+    proxy[path] = { target: backend, changeOrigin: true }
 
   return {
     plugins: [developmentShellPlugin(selected), react(), tailwindcss()],
@@ -107,7 +83,6 @@ export default defineConfig(({ mode }) => {
         input: {
           diff: resolve(import.meta.dirname, 'diff/index.html'),
           fs: resolve(import.meta.dirname, 'fs/index.html'),
-          tunnelServer: resolve(import.meta.dirname, 'tunnel-server/index.html'),
         },
       },
     },

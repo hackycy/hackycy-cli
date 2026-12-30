@@ -60,7 +60,7 @@ func TestIsTerminalRejectsCharacterDevicesWithoutTTYSemantics(t *testing.T) {
 	}
 }
 
-func TestRootTunnelServerDiagnosticsPreserveSessionStreamContracts(t *testing.T) {
+func TestRootDiagnosticsPreserveSessionStreamContracts(t *testing.T) {
 	for _, testCase := range []struct {
 		name        string
 		environment map[string]string
@@ -100,7 +100,7 @@ func TestRootTunnelServerDiagnosticsPreserveSessionStreamContracts(t *testing.T)
 			factory := newCommandFactoryForProcessFacts(facts)
 			runtime := factory.Logging
 			runtime.SetFormat(testCase.format)
-			runtime.Logger("tunnel.server").Info("Tunnel started Bearer server-secret", map[string]any{
+			runtime.Logger("fs").Info("Server started Bearer server-secret", map[string]any{
 				"authorization": "authorization-secret",
 				"port":          7000,
 			})
@@ -123,7 +123,7 @@ func TestRootTunnelServerDiagnosticsPreserveSessionStreamContracts(t *testing.T)
 				if err := json.Unmarshal([]byte(stderr), &record); err != nil {
 					t.Fatalf("stderr is not NDJSON: %v; output = %q", err, stderr)
 				}
-				if record["scope"] != "tunnel.server" || record["level"] != "info" {
+				if record["scope"] != "fs" || record["level"] != "info" {
 					t.Fatalf("NDJSON record = %#v", record)
 				}
 			}
@@ -134,7 +134,7 @@ func TestRootTunnelServerDiagnosticsPreserveSessionStreamContracts(t *testing.T)
 	}
 }
 
-func TestRootTunnelServerPlainDiagnosticsWriteImmediately(t *testing.T) {
+func TestRootPlainDiagnosticsWriteImmediately(t *testing.T) {
 	input, err := os.CreateTemp(t.TempDir(), "stdin")
 	if err != nil {
 		t.Fatalf("create stdin: %v", err)
@@ -181,7 +181,7 @@ func TestRootTunnelServerPlainDiagnosticsWriteImmediately(t *testing.T) {
 	if _, err := io.WriteString(factory.Terminal.DiagnosticWriter(), "cobra diagnostic\n"); err != nil {
 		t.Fatalf("write normal diagnostic: %v", err)
 	}
-	runtime.Logger("tunnel.server").Info("logger diagnostic", nil)
+	runtime.Logger("fs").Info("logger diagnostic", nil)
 	if got := readRootDiagnostic(t, diagnostics); !strings.Contains(got, "cobra diagnostic") || !strings.Contains(got, "logger diagnostic") {
 		t.Fatalf("Plain diagnostics did not write immediately: %q", got)
 	}

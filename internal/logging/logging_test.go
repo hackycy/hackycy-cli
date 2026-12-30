@@ -60,7 +60,7 @@ func TestRuntimeRoutesRedactedDiagnosticsOnlyToInjectedStderr(t *testing.T) {
 		Writer: streams.Stderr,
 		Now:    func() time.Time { return time.Date(2026, 8, 27, 0, 0, 0, 0, time.UTC) },
 	})
-	runtime.Logger("tunnel.server").Info("Bearer service-token", map[string]any{
+	runtime.Logger("fs").Info("Bearer service-token", map[string]any{
 		"authorization": "hidden-value",
 		"port":          7000,
 	})
@@ -186,15 +186,15 @@ func TestRuntimeFormatsTextAndNDJSONRecords(t *testing.T) {
 
 	var text bytes.Buffer
 	textRuntime := NewRuntime(Options{Writer: &text, Now: timestamp})
-	textRuntime.Logger("tunnel.server").Info("Tunnel started", map[string]any{"port": 7000})
-	if got, want := text.String(), "2026-08-26T12:34:56.789Z INFO tunnel.server: Tunnel started {\"port\":7000}\n"; got != want {
+	textRuntime.Logger("fs").Info("Server started", map[string]any{"port": 7000})
+	if got, want := text.String(), "2026-08-26T12:34:56.789Z INFO fs: Server started {\"port\":7000}\n"; got != want {
 		t.Fatalf("text record = %q, want %q", got, want)
 	}
 
 	var jsonOutput bytes.Buffer
 	jsonRuntime := NewRuntime(Options{Writer: &jsonOutput, Now: timestamp, Profile: terminal.TrueColor, Format: JSONFormat})
-	jsonRuntime.Logger("tunnel.server").Info("Tunnel started", map[string]any{"port": 7000})
-	if got, want := jsonOutput.String(), "{\"timestamp\":\"2026-08-26T12:34:56.789Z\",\"level\":\"info\",\"scope\":\"tunnel.server\",\"message\":\"Tunnel started\",\"context\":{\"port\":7000}}\n"; got != want {
+	jsonRuntime.Logger("fs").Info("Server started", map[string]any{"port": 7000})
+	if got, want := jsonOutput.String(), "{\"timestamp\":\"2026-08-26T12:34:56.789Z\",\"level\":\"info\",\"scope\":\"fs\",\"message\":\"Server started\",\"context\":{\"port\":7000}}\n"; got != want {
 		t.Fatalf("NDJSON record = %q, want %q", got, want)
 	}
 	if terminaltest.ContainsTerminalControl(jsonOutput.Bytes()) {
@@ -203,8 +203,8 @@ func TestRuntimeFormatsTextAndNDJSONRecords(t *testing.T) {
 
 	var bareJSON bytes.Buffer
 	bareRuntime := NewRuntime(Options{Writer: &bareJSON, Now: timestamp, Format: JSONFormat})
-	bareRuntime.Logger("").Info("Tunnel started", nil)
-	if got, want := bareJSON.String(), "{\"timestamp\":\"2026-08-26T12:34:56.789Z\",\"level\":\"info\",\"message\":\"Tunnel started\"}\n"; got != want {
+	bareRuntime.Logger("").Info("Server started", nil)
+	if got, want := bareJSON.String(), "{\"timestamp\":\"2026-08-26T12:34:56.789Z\",\"level\":\"info\",\"message\":\"Server started\"}\n"; got != want {
 		t.Fatalf("NDJSON record without optional fields = %q, want %q", got, want)
 	}
 }
@@ -243,7 +243,7 @@ func TestRuntimeRecursivelyRedactsCredentialShapedDiagnostics(t *testing.T) {
 		t.Run(string(format), func(t *testing.T) {
 			var output bytes.Buffer
 			runtime := NewRuntime(Options{Writer: &output, Format: format})
-			logger := runtime.Logger("tunnel.server").With(map[string]any{
+			logger := runtime.Logger("fs").With(map[string]any{
 				"Authorization": "root-authorization",
 				"metadata": map[string]any{
 					"API-Key":      "nested-api-key",

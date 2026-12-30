@@ -8,16 +8,14 @@ import (
 
 func (document document) MarshalJSON() ([]byte, error) {
 	type serializedDocument struct {
-		KeyID  string          `json:"keyId,omitempty"`
-		Fork   forkDocument    `json:"fork"`
-		CM     *cmDocument     `json:"cm,omitempty"`
-		Tunnel *tunnelDocument `json:"tunnel,omitempty"`
+		KeyID string       `json:"keyId,omitempty"`
+		Fork  forkDocument `json:"fork"`
+		CM    *cmDocument  `json:"cm,omitempty"`
 	}
 	return json.Marshal(serializedDocument{
-		KeyID:  document.KeyID,
-		Fork:   document.Fork,
-		CM:     document.CM,
-		Tunnel: document.Tunnel,
+		KeyID: document.KeyID,
+		Fork:  document.Fork,
+		CM:    document.CM,
 	})
 }
 
@@ -62,26 +60,6 @@ func (profile cmDocumentProfile) MarshalJSON() ([]byte, error) {
 		Temperature:     profile.Temperature,
 		TimeoutMS:       profile.TimeoutMS,
 		MaxOutputTokens: profile.MaxOutputTokens,
-	})
-}
-
-func (document tunnelDocument) MarshalJSON() ([]byte, error) {
-	type serializedTunnel struct {
-		Connections orderedJSONMap[tunnelDocumentConnection] `json:"connections"`
-	}
-	return json.Marshal(serializedTunnel{Connections: orderedJSONMap[tunnelDocumentConnection]{order: document.order, values: document.Connections}})
-}
-
-func (connection tunnelDocumentConnection) MarshalJSON() ([]byte, error) {
-	type serializedConnection struct {
-		Server              string `json:"server"`
-		Token               string `json:"token"`
-		LastAuthenticatedAt string `json:"lastAuthenticatedAt"`
-	}
-	return json.Marshal(serializedConnection{
-		Server:              connection.Server,
-		Token:               connection.Token,
-		LastAuthenticatedAt: connection.LastAuthenticatedAt,
 	})
 }
 

@@ -21,7 +21,7 @@ type runningServer struct {
 
 func main() {
 	servers := make([]runningServer, 0, 3)
-	for _, application := range []string{"diff", "fs", "tunnel-server"} {
+	for _, application := range []string{"diff", "fs"} {
 		handler, err := webassets.NewReadinessHandler(application, webassets.ReadinessHandlerOptions{})
 		if err != nil {
 			fail(err)

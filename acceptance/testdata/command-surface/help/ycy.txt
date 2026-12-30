@@ -11,7 +11,6 @@ Commands:
   git	Git utilities
   npm	npm utilities
   rm	Remove files/dirs, or smartly clean project artifacts when no path given
-  tunnel	Manage trusted tunnel clients and tunnel definitions
   upgrade	Update ycy to the latest release
   zip	Zip a directory into a zip file
 Flags:

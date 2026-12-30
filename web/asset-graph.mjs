@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 
-export const requiredShells = ['diff/index.html', 'fs/index.html', 'tunnel-server/index.html']
+export const requiredShells = ['diff/index.html', 'fs/index.html']
 
 const requiredWorkerAssetPrefixes = [
   ['Monaco CSS worker', 'css.worker-'],

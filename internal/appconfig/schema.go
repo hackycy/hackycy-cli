@@ -13,7 +13,6 @@ type document struct {
 	invalidKeyID bool
 	Fork         forkDocument
 	CM           *cmDocument
-	Tunnel       *tunnelDocument
 }
 
 type forkDocument struct {
@@ -41,17 +40,6 @@ type cmDocumentProfile struct {
 	Temperature     *float64
 	TimeoutMS       *int
 	MaxOutputTokens *int
-}
-
-type tunnelDocument struct {
-	Connections map[string]tunnelDocumentConnection
-	order       []string
-}
-
-type tunnelDocumentConnection struct {
-	Server              string
-	Token               string
-	LastAuthenticatedAt string
 }
 
 func (store *Store) readDocument() (document, bool, error) {
@@ -108,12 +96,6 @@ func normalizeDocument(root map[string]any, rawFields map[string]json.RawMessage
 		cmFields := rawObjectFields(rawFields["cm"])
 		normalized.CM = normalizeCM(cm, orderedObjectKeys(cmFields["profiles"]))
 	}
-	if tunnel, ok := objectValue(root["tunnel"]); ok {
-		if connections, ok := objectValue(tunnel["connections"]); ok {
-			tunnelFields := rawObjectFields(rawFields["tunnel"])
-			normalized.Tunnel = normalizeTunnel(connections, orderedObjectKeys(tunnelFields["connections"]))
-		}
-	}
 	return normalized, nil
 }
 
@@ -156,23 +138,6 @@ func normalizeCM(raw map[string]any, order []string) *cmDocument {
 		}
 	}
 	normalized.order = normalizedOrder(order, normalized.Profiles)
-	return normalized
-}
-
-func normalizeTunnel(raw map[string]any, order []string) *tunnelDocument {
-	normalized := &tunnelDocument{Connections: make(map[string]tunnelDocumentConnection, len(raw))}
-	for id, value := range raw {
-		connection, ok := objectValue(value)
-		if !ok {
-			continue
-		}
-		normalized.Connections[id] = tunnelDocumentConnection{
-			Server:              optionalString(connection["server"]),
-			Token:               optionalString(connection["token"]),
-			LastAuthenticatedAt: optionalString(connection["lastAuthenticatedAt"]),
-		}
-	}
-	normalized.order = normalizedOrder(order, normalized.Connections)
 	return normalized
 }
 

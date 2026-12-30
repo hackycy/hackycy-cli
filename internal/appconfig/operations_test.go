@@ -1,15 +1,13 @@
 package appconfig
 
 import (
+	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 )
 
 func TestSemanticReadsDecryptCurrentConfig(t *testing.T) {
@@ -21,9 +19,6 @@ func TestSemanticReadsDecryptCurrentConfig(t *testing.T) {
 		}
 	}
 	if err := store.AddCMProfile("work", "https://provider.example/v1", "model", testSecret); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.RememberTunnelConnection(&url.URL{Scheme: "https", Host: "tunnel.example"}, testSecret, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	doc, _, err := store.readDocument()
@@ -63,11 +58,6 @@ func TestSemanticReadsDecryptCurrentConfig(t *testing.T) {
 	resolved, err := store.ResolveCMProfile(CMResolveOptions{})
 	if err != nil || resolved.APIKey != testSecret || resolved.TimeoutMS != 300000 || resolved.MaxOutputTokens != 1000 {
 		t.Fatalf("ResolveCMProfile() = (%#v, %v)", resolved, err)
-	}
-
-	connections, err := store.ReadTunnelConnections()
-	if err != nil || len(connections) != 1 || connections[0].Token != testSecret {
-		t.Fatalf("ReadTunnelConnections() = (%#v, %v)", connections, err)
 	}
 }
 
@@ -456,113 +446,59 @@ func TestCMResolutionEnvironmentPrecedenceAndErrors(t *testing.T) {
 	}
 }
 
-func TestTunnelCatalogEncryptsSortsCapsAndSkipsCorruptEntries(t *testing.T) {
-	store := semanticStore(t, nil)
-	connections, err := store.ReadTunnelConnections()
-	if err != nil || len(connections) != 0 {
-		t.Fatalf("initial ReadTunnelConnections() = (%#v, %v)", connections, err)
+func TestLegacyTunnelConfigDroppedOnlyOnSuccessfulWrite(t *testing.T) {
+	store := testStore(t)
+	if err := store.SaveForkInstance("fork", ForkInput{Host: "example.com", Token: "fork-secret"}); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := os.Stat(store.configPath()); err != nil {
-		t.Fatalf("ReadTunnelConnections() did not ensure config: %v", err)
+	if err := store.AddCMProfile("work", "https://provider.example", "model", "cm-secret"); err != nil {
+		t.Fatal(err)
 	}
 
-	for index := 0; index < 33; index++ {
-		server, err := url.Parse(fmt.Sprintf("https://host-%d.example", index))
-		if err != nil {
-			t.Fatalf("parse tunnel server: %v", err)
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(readFixture(t, store.configPath()), &fields); err != nil {
+		t.Fatal(err)
+	}
+	fields["tunnel"] = json.RawMessage(`{"connections":{"old":{"server":"https://example.com","token":"obsolete"}}}`)
+	before, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeConfigFixture(t, store, string(before))
+	master := readFixture(t, store.keyPath())
+	checkCredentials := func() {
+		t.Helper()
+		if fork, ok, err := store.ForkInstance("fork"); err != nil || !ok || fork.Token != "fork-secret" {
+			t.Fatalf("read Fork credential: %v", err)
 		}
-		if err := store.RememberTunnelConnection(server, fmt.Sprintf("token-%d", index), time.Date(2026, time.January, index+1, 0, 0, 0, 0, time.UTC)); err != nil {
-			t.Fatalf("RememberTunnelConnection(%d) returned an error: %v", index, err)
-		}
-	}
-	connections, err = store.ReadTunnelConnections()
-	if err != nil || len(connections) != 32 || connections[0].Token != "token-32" {
-		t.Fatalf("ReadTunnelConnections() = (%#v, %v)", connections, err)
-	}
-	server, err := url.Parse("https://host-32.example")
-	if err != nil {
-		t.Fatalf("parse tunnel server: %v", err)
-	}
-	id, err := store.TunnelInstanceID(server, "token-32")
-	if err != nil || id != connections[0].ID || !strings.HasPrefix(id, "v1_") || len(id) != 46 {
-		t.Fatalf("TunnelInstanceID() = (%q, %v)", id, err)
-	}
-
-	document, _, err := store.readDocument()
-	if err != nil {
-		t.Fatalf("readDocument() returned an error: %v", err)
-	}
-	document.Tunnel.Connections[connections[0].ID] = tunnelDocumentConnection{Server: connections[0].Server, Token: "invalid-ciphertext", LastAuthenticatedAt: connections[0].LastAuthenticatedAt}
-	if err := store.publishDocument(document); err != nil {
-		t.Fatalf("publishDocument() returned an error: %v", err)
-	}
-	connections, err = store.ReadTunnelConnections()
-	if err != nil || len(connections) != 31 {
-		t.Fatalf("ReadTunnelConnections() after corruption = (%#v, %v)", connections, err)
-	}
-}
-
-func TestTunnelConnectionSummariesAndRemovalPreserveUnrelatedConfiguration(t *testing.T) {
-	store := semanticStore(t, nil)
-	if err := store.SaveForkInstance("work", ForkInput{Host: "github.example", Type: "github", Token: "fork-secret"}); err != nil {
-		t.Fatalf("SaveForkInstance() error = %v", err)
-	}
-	server, err := url.Parse("https://tunnel.example")
-	if err != nil {
-		t.Fatalf("parse tunnel server: %v", err)
-	}
-	for index, token := range []string{"older-token", "newer-token"} {
-		if err := store.RememberTunnelConnection(server, token, time.Date(2026, time.September, 18+index, 0, 0, 0, 0, time.UTC)); err != nil {
-			t.Fatalf("RememberTunnelConnection(%q) error = %v", token, err)
+		if cm, err := store.ResolveCMProfile(CMResolveOptions{}); err != nil || cm.APIKey != "cm-secret" {
+			t.Fatalf("read CM credential: %v", err)
 		}
 	}
-
-	summaries, err := store.ListTunnelConnections()
-	if err != nil || len(summaries) != 2 {
-		t.Fatalf("ListTunnelConnections() = (%#v, %v)", summaries, err)
+	checkCredentials()
+	if !bytes.Equal(before, readFixture(t, store.configPath())) {
+		t.Fatal("reading credentials modified the config")
 	}
-	if summaries[0].LastAuthenticatedAt != "2026-09-19T00:00:00.000Z" || summaries[1].LastAuthenticatedAt != "2026-09-18T00:00:00.000Z" {
-		t.Fatalf("summary order = %#v", summaries)
+	if err := store.SetCMProfileValue("missing", "model", "new"); err == nil {
+		t.Fatal("accepted an unknown profile")
 	}
-	if summaries[0].ID == "" || summaries[0].Server != server.String() {
-		t.Fatalf("newest summary = %#v", summaries[0])
+	if !bytes.Equal(before, readFixture(t, store.configPath())) {
+		t.Fatal("failed edit modified the config")
 	}
-
-	removed, err := store.RemoveTunnelConnection(summaries[0].ID)
-	if err != nil || !removed {
-		t.Fatalf("RemoveTunnelConnection() = (%t, %v)", removed, err)
+	if err := store.SetCMProfileValue("work", "model", "new"); err != nil {
+		t.Fatal(err)
 	}
-	remaining, err := store.ListTunnelConnections()
-	if err != nil || len(remaining) != 1 || remaining[0].ID != summaries[1].ID {
-		t.Fatalf("remaining connections = (%#v, %v)", remaining, err)
+	var after map[string]json.RawMessage
+	if err := json.Unmarshal(readFixture(t, store.configPath()), &after); err != nil {
+		t.Fatal(err)
 	}
-	if instance, found, err := store.ForkInstance("work"); err != nil || !found || instance.Token != "fork-secret" {
-		t.Fatalf("preserved Fork instance = (%#v, %t, %v)", instance, found, err)
+	if _, exists := after["tunnel"]; exists {
+		t.Fatal("saved config retained the removed section")
 	}
-
-	removed, err = store.RemoveTunnelConnection(summaries[1].ID)
-	if err != nil || !removed {
-		t.Fatalf("RemoveTunnelConnection(last) = (%t, %v)", removed, err)
+	if !bytes.Equal(master, readFixture(t, store.keyPath())) || !bytes.Equal(fields["keyId"], after["keyId"]) {
+		t.Fatal("key or binding changed")
 	}
-	document, _, err := store.readDocument()
-	if err != nil || document.Tunnel == nil || len(document.Tunnel.Connections) != 0 {
-		t.Fatalf("empty Tunnel document = (%#v, %v)", document.Tunnel, err)
-	}
-	removed, err = store.RemoveTunnelConnection(summaries[1].ID)
-	if err != nil || removed {
-		t.Fatalf("RemoveTunnelConnection(missing) = (%t, %v)", removed, err)
-	}
-}
-
-func TestListTunnelConnectionsDoesNotCreateEmptyConfiguration(t *testing.T) {
-	store := semanticStore(t, nil)
-	summaries, err := store.ListTunnelConnections()
-	if err != nil || len(summaries) != 0 {
-		t.Fatalf("ListTunnelConnections() = (%#v, %v)", summaries, err)
-	}
-	if _, err := os.Stat(store.configPath()); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("ListTunnelConnections() created empty configuration: %v", err)
-	}
+	checkCredentials()
 }
 
 func semanticStore(t *testing.T, environment map[string]string) *Store {

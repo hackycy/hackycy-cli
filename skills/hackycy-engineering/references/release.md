@@ -6,4 +6,4 @@
 
 推送 tag 后触发 `.github/workflows/release.yml`。CI 校验 tag 类型、稳定版本格式及其与 `VERSION` 的一致性，并在干净环境中运行 `make release-candidate`。正式 Release 包含六个二进制文件及 `SHA256SUMS`；candidate 构建会重新准备全部嵌入资源。当前 macOS 和 Windows 产物没有 code signing，修改校验和或产物契约前需有明确的迁移设计。
 
-Docker 是 GitHub Release 完成后，从对应 release tag 手动触发的 `.github/workflows/docker.yml`。它下载已发布的 Linux 二进制文件，用 `SHA256SUMS` 验证，准备固定版本的 FRP runtime，并向工作流指定的仓库发布 `linux/amd64` 与 `linux/arm64` 镜像；它不会自行重建另一套 CLI 二进制文件。执行发布任务前，核对 `Makefile`、`tools/release/`、`tools/release-artifacts/` 及两个工作流的当前行为。
+Docker 是 GitHub Release 完成后，从对应 release tag 手动触发的 `.github/workflows/docker.yml`。它下载已发布的 Linux 二进制文件，用 `SHA256SUMS` 验证，并向工作流指定的仓库发布 `linux/amd64` 与 `linux/arm64` 镜像；它不会自行重建另一套 CLI 二进制文件。执行发布任务前，核对 `Makefile`、`tools/release/`、`tools/release-artifacts/` 及两个工作流的当前行为。

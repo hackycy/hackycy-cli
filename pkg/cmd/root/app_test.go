@@ -324,21 +324,15 @@ func TestConfigParentExposesMigratedForkGroup(t *testing.T) {
 	}
 }
 
-func TestConfigParentExposesTunnelConnectionManagement(t *testing.T) {
-	app, output, errors, _ := testApp(t, nil)
-
-	if outcome := app.Execute(context.Background(), []string{"config", "--help"}); outcome.Code != 0 || !strings.Contains(output.String(), "tunnel") || errors.Len() != 0 {
-		t.Fatalf("config help outcome = %#v, stdout = %q, stderr = %q", outcome, output.String(), errors.String())
-	}
-	output.Reset()
-	errors.Reset()
-	if outcome := app.Execute(context.Background(), []string{"config", "tunnel", "--help"}); outcome.Code != 0 || !strings.Contains(output.String(), "list") || !strings.Contains(output.String(), "remove") || errors.Len() != 0 {
-		t.Fatalf("config tunnel help outcome = %#v, stdout = %q, stderr = %q", outcome, output.String(), errors.String())
-	}
-	output.Reset()
-	errors.Reset()
-	if outcome := app.Execute(context.Background(), []string{"config", "tunnel", "remove", "--help"}); outcome.Code != 0 || !strings.Contains(output.String(), "[connection-id]") || !strings.Contains(output.String(), "--force") || errors.Len() != 0 {
-		t.Fatalf("config tunnel remove help outcome = %#v, stdout = %q, stderr = %q", outcome, output.String(), errors.String())
+func TestRemovedTunnelCommandsAreUnknown(t *testing.T) {
+	for _, args := range [][]string{{"tunnel"}, {"config", "tunnel"}} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			app, output, diagnostics, _ := testApp(t, nil)
+			outcome := app.Execute(context.Background(), args)
+			if outcome.Code != 1 || output.Len() != 0 || !strings.Contains(diagnostics.String(), "unknown command 'tunnel'") {
+				t.Fatalf("outcome = %#v, stdout = %q, stderr = %q", outcome, output.String(), diagnostics.String())
+			}
+		})
 	}
 }
 
@@ -352,24 +346,6 @@ func TestFSLeafIsAlwaysRegistered(t *testing.T) {
 	errors.Reset()
 	if outcome := app.Execute(context.Background(), []string{"fs", "--help"}); outcome.Code != 0 || !strings.Contains(output.String(), "Browse a directory in a browser") || errors.Len() != 0 {
 		t.Fatalf("fs help outcome = %#v, stdout = %q, stderr = %q", outcome, output.String(), errors.String())
-	}
-}
-
-func TestTunnelLeafIsAlwaysRegistered(t *testing.T) {
-	app, output, errors, _ := testApp(t, nil)
-
-	if outcome := app.Execute(context.Background(), []string{"--help"}); outcome.Code != 0 || !strings.Contains(output.String(), "\n  tunnel") {
-		t.Fatalf("help outcome = %#v, stdout = %q", outcome, output.String())
-	}
-	output.Reset()
-	errors.Reset()
-	if outcome := app.Execute(context.Background(), []string{"tunnel", "--help"}); outcome.Code != 0 || !strings.Contains(output.String(), "server") || !strings.Contains(output.String(), "connect") || errors.Len() != 0 {
-		t.Fatalf("tunnel help outcome = %#v, stdout = %q, stderr = %q", outcome, output.String(), errors.String())
-	}
-	output.Reset()
-	errors.Reset()
-	if outcome := app.Execute(context.Background(), []string{"tunnel", "connect", "--help"}); outcome.Code != 0 || !strings.Contains(output.String(), "--server") || !strings.Contains(output.String(), "--token") || strings.Contains(output.String(), "--control-port") || !strings.Contains(output.String(), "--log-level") || !strings.Contains(output.String(), "--log-format") || !strings.Contains(output.String(), "--quiet") || !strings.Contains(output.String(), "--verbose") || errors.Len() != 0 {
-		t.Fatalf("tunnel connect help outcome = %#v, stdout = %q, stderr = %q", outcome, output.String(), errors.String())
 	}
 }
 

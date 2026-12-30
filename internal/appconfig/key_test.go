@@ -7,14 +7,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/hackycy/hackycy-cli/internal/windowsacl"
 )
@@ -43,24 +41,12 @@ func TestKeyInitializationAndReuse(t *testing.T) {
 	if _, err := store.ListForkInstances(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ListTunnelConnections(); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := store.ResolveCMProfile(CMResolveOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	assertMissing(t, store.configDirectory)
 	assertMissing(t, store.keyDirectory)
-	if _, err := store.ReadTunnelConnections(); err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Contains(readFixture(t, store.configPath()), []byte("keyId")) {
-		t.Fatal("empty config already bound")
-	}
-	assertMissing(t, store.keyDirectory)
-	server := &url.URL{Scheme: "https", Host: "example.com"}
-	id, err := store.TunnelInstanceID(server, "token")
-	if err != nil {
+	if err := store.AddCMProfile("test", "https://provider.example", "model", "saved-api-key"); err != nil {
 		t.Fatal(err)
 	}
 	master := readFixture(t, store.keyPath())
@@ -71,17 +57,6 @@ func TestKeyInitializationAndReuse(t *testing.T) {
 	doc, _, err := store.readDocument()
 	if err != nil || doc.KeyID != hex.EncodeToString(digest[:]) {
 		t.Fatalf("wrong key binding: %v", err)
-	}
-	expected, err := hkdf.Key(sha256.New, master, nil, "hackycy/cli/tunnel-instance/v1", 32)
-	if err != nil || id != tunnelConnectionID(server.String(), "token", expected) {
-		t.Fatalf("wrong instance key: %v", err)
-	}
-	if err := store.AddCMProfile("test", "https://provider.example", "model", "saved-api-key"); err != nil {
-		t.Fatal(err)
-	}
-	doc, _, err = store.readDocument()
-	if err != nil {
-		t.Fatal(err)
 	}
 	encryption, err := hkdf.Key(sha256.New, master, nil, "hackycy/cli/config/v1", 32)
 	if err != nil {
@@ -100,8 +75,11 @@ func TestKeyInitializationAndReuse(t *testing.T) {
 	if err := os.Remove(store.configPath()); err != nil {
 		t.Fatal(err)
 	}
-	if next, err := store.TunnelInstanceID(server, "token"); err != nil || next != id {
-		t.Fatalf("lost instance identity: %v", err)
+	if err := store.SaveForkInstance("fork", ForkInput{Host: "example.com", Token: "new-token"}); err != nil {
+		t.Fatal(err)
+	}
+	if fork, ok, err := store.ForkInstance("fork"); err != nil || !ok || fork.Token != "new-token" {
+		t.Fatalf("read credential with reused key: %v", err)
 	}
 	if !bytes.Equal(master, readFixture(t, store.keyPath())) {
 		t.Fatal("replaced orphaned key")
@@ -117,21 +95,17 @@ func TestPairedFilesRestoreAndIgnoreOldPaths(t *testing.T) {
 	if err := os.WriteFile(old, []byte("invalid old document"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	server := &url.URL{Scheme: "https", Host: "example.com"}
 	if err := original.SaveForkInstance("fork", ForkInput{Host: "example.com", Token: "fork-secret"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := original.AddCMProfile("cm", "https://provider.example", "model", "cm-secret"); err != nil {
 		t.Fatal(err)
 	}
-	if err := original.RememberTunnelConnection(server, "tunnel-secret", time.Now()); err != nil {
-		t.Fatal(err)
-	}
 	if string(readFixture(t, old)) != "invalid old document" {
 		t.Fatal("old config was changed")
 	}
 	config := readFixture(t, original.configPath())
-	for _, value := range []string{"fork-secret", "cm-secret", "tunnel-secret", `"salt"`, string(readFixture(t, original.keyPath()))} {
+	for _, value := range []string{"fork-secret", "cm-secret", `"salt"`, string(readFixture(t, original.keyPath()))} {
 		if bytes.Contains(config, []byte(value)) {
 			t.Fatal("config contains a secret or obsolete salt")
 		}
@@ -153,21 +127,13 @@ func TestPairedFilesRestoreAndIgnoreOldPaths(t *testing.T) {
 	if cm, err := restored.ResolveCMProfile(CMResolveOptions{}); err != nil || cm.APIKey != "cm-secret" {
 		t.Fatalf("restored cm: %v", err)
 	}
-	before, err := original.TunnelInstanceID(server, "tunnel-secret")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if entries, err := restored.ReadTunnelConnections(); err != nil || len(entries) != 1 || entries[0].ID != before || entries[0].Token != "tunnel-secret" {
-		t.Fatalf("restored tunnel: %v", err)
-	}
 }
 
 func TestInvalidKeyProtectsCredentials(t *testing.T) {
 	for _, scenario := range []string{"missing", "short", "long", "mismatch", "symlink", "directory", "permissions", "directory permissions", "missing keyId", "invalid keyId"} {
 		t.Run(scenario, func(t *testing.T) {
 			store := testStore(t)
-			server := &url.URL{Scheme: "https", Host: "example.com"}
-			if err := store.RememberTunnelConnection(server, "saved-token", time.Now()); err != nil {
+			if err := store.SaveForkInstance("fork", ForkInput{Host: "example.com", Token: "saved-token"}); err != nil {
 				t.Fatal(err)
 			}
 			path := store.keyPath()
@@ -226,22 +192,16 @@ func TestInvalidKeyProtectsCredentials(t *testing.T) {
 			if _, err := store.ListForkInstances(); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := store.ListTunnelConnections(); err == nil {
-				t.Fatal("masked key error as empty catalog")
-			}
-			if _, err := store.ReadTunnelConnections(); err == nil {
+			if _, _, err := store.ForkInstance("fork"); err == nil {
 				t.Fatal("read accepted bad key")
 			}
-			if _, err := store.TunnelInstanceID(server, "saved-token"); err == nil {
-				t.Fatal("generated new ID")
-			}
-			if err := store.RememberTunnelConnection(server, "next-token", time.Now()); err == nil || strings.Contains(err.Error(), "next-token") {
-				t.Fatal("unsafe tunnel write or error")
+			if err := store.SaveForkInstance("fork", ForkInput{Host: "example.com", Token: "next-token"}); err == nil || strings.Contains(err.Error(), "next-token") {
+				t.Fatal("unsafe credential write or error")
 			}
 			if err := store.AddCMProfile("new", "url", "model", "secret"); err == nil {
 				t.Fatal("overwrote existing config")
 			}
-			if _, err := store.RemoveTunnelConnection("missing"); err == nil {
+			if _, err := store.RemoveForkInstance("fork"); err == nil {
 				t.Fatal("permitted deletion")
 			}
 			if !bytes.Equal(before, readFixture(t, store.configPath())) {

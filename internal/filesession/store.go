@@ -35,8 +35,6 @@ var (
 // accesses its go-v1 child, leaving all sibling state unexamined.
 type Options struct {
 	BaseDirectory      string
-	StateDirectoryName string
-	LockBaseDirectory  bool
 	IdleLifetime       time.Duration
 	MaxSubjectSessions int
 	MaxSessions        int
@@ -117,14 +115,7 @@ func Open(options Options) (*Manager, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: resolve base directory: %v", ErrStorageUnavailable, err)
 	}
-	directoryName := options.StateDirectoryName
-	if directoryName == "" {
-		directoryName = goStateDirectoryName
-	}
-	if directoryName == "." || directoryName == ".." || filepath.Base(directoryName) != directoryName {
-		return nil, fmt.Errorf("%w: invalid state directory name", ErrStorageUnavailable)
-	}
-	directory := filepath.Join(baseDirectory, directoryName)
+	directory := filepath.Join(baseDirectory, goStateDirectoryName)
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return nil, fmt.Errorf("%w: create session directory: %v", ErrStorageUnavailable, err)
 	}
@@ -132,11 +123,7 @@ func Open(options Options) (*Manager, error) {
 		return nil, fmt.Errorf("%w: protect session directory: %v", ErrStorageUnavailable, err)
 	}
 
-	lockDirectory := directory
-	if options.LockBaseDirectory {
-		lockDirectory = baseDirectory
-	}
-	lock, err := acquireLock(lockDirectory)
+	lock, err := acquireLock(directory)
 	if err != nil {
 		return nil, err
 	}
@@ -312,28 +299,6 @@ func (manager *Manager) Revoke(token string) error {
 		return err
 	}
 	notifications = append(notifications, revoked...)
-	manager.scheduleExpirationLocked()
-	return nil
-}
-
-func (manager *Manager) RevokeSubject(subject string) error {
-	manager.mu.Lock()
-	var notifications []func()
-	defer func() { notify(notifications) }()
-	defer manager.mu.Unlock()
-	if manager.closed || subject == "" {
-		return nil
-	}
-	for hash, record := range manager.sessions {
-		if record.Subject != subject {
-			continue
-		}
-		revoked, err := manager.revokeHashLocked(hash)
-		if err != nil {
-			return err
-		}
-		notifications = append(notifications, revoked...)
-	}
 	manager.scheduleExpirationLocked()
 	return nil
 }

@@ -5,7 +5,6 @@ package web
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -15,7 +14,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,7 +21,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chromedp/cdproto/emulation"
 	cdplog "github.com/chromedp/cdproto/log"
 	"github.com/chromedp/cdproto/network"
 	cdpruntime "github.com/chromedp/cdproto/runtime"
@@ -45,15 +42,13 @@ func TestBrowserAcceptanceLoadsRealServices(t *testing.T) {
 	binary := buildStandaloneBinary(t)
 
 	for _, testCase := range []struct {
-		name              string
-		readyText         string
-		apiPaths          []string
-		start             func(*testing.T, string) (*runningService, string)
-		browserSessionFor func(*testing.T, string) *http.Cookie
+		name      string
+		readyText string
+		apiPaths  []string
+		start     func(*testing.T, string) (*runningService, string)
 	}{
 		{name: "diff", readyText: "HACKYCY CLI — DIFF SERVER", apiPaths: []string{"/api/state"}, start: startDiffService},
 		{name: "fs", readyText: "HACKYCY CLI · FILE BROWSER", apiPaths: []string{"/api/session", "/api/directory"}, start: startFSService},
-		{name: "tunnel", readyText: "Overview", apiPaths: []string{"/api/state"}, start: startTunnelService, browserSessionFor: signInTunnelBrowserSession},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			service, pageURL := testCase.start(t, binary)
@@ -65,99 +60,18 @@ func TestBrowserAcceptanceLoadsRealServices(t *testing.T) {
 			})
 
 			waitForHTTPService(t, service, pageURL)
-			var browserSession *http.Cookie
-			if testCase.browserSessionFor != nil {
-				browserSession = testCase.browserSessionFor(t, pageURL)
-			}
-			var browserClientID string
-			if testCase.name == "tunnel" {
-				browserClientID = createTunnelBrowserClient(t, pageURL, browserSession)
-			}
-			assertBrowserJourney(t, pageURL, testCase.readyText, testCase.apiPaths, browserSession)
+			assertBrowserJourney(t, pageURL, testCase.readyText, testCase.apiPaths)
 			if testCase.name == "diff" {
 				assertDiffControls(t, pageURL)
 			}
 			if testCase.name == "fs" {
 				assertImageCanvas(t, pageURL, service.command.Dir)
 			}
-			if testCase.name == "tunnel" {
-				assertTunnelOverviewWorkflow(t, pageURL, signInTunnelBrowserSession(t, pageURL), browserClientID)
-				assertTunnelDialogRestoresPointerEvents(t, pageURL, signInTunnelBrowserSession(t, pageURL))
-				assertTunnelClientAssignmentPage(t, pageURL, signInTunnelBrowserSession(t, pageURL), browserClientID)
-				assertTunnelNodePages(t, pageURL, signInTunnelBrowserSession(t, pageURL))
-				assertTunnelDialogScrolling(t, pageURL, signInTunnelBrowserSession(t, pageURL), browserClientID)
-			}
 			if err := service.stop(); err != nil {
 				t.Fatalf("clean shutdown: %v", err)
 			}
 			stopped = true
 		})
-	}
-}
-
-func assertTunnelOverviewWorkflow(t *testing.T, pageURL string, browserSession *http.Cookie, clientID string) {
-	t.Helper()
-	allocatorOptions := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	allocatorOptions = append(allocatorOptions, chromedp.ExecPath(chromeExecutable(t)), chromedp.Flag("disable-gpu", true), chromedp.Flag("headless", true))
-	allocatorContext, closeAllocator := chromedp.NewExecAllocator(context.Background(), allocatorOptions...)
-	defer closeAllocator()
-	browserContext, closeBrowser := chromedp.NewContext(allocatorContext)
-	defer closeBrowser()
-	ctx, cancel := context.WithTimeout(browserContext, 45*time.Second)
-	defer cancel()
-
-	if err := chromedp.Run(ctx,
-		network.Enable(),
-		network.SetCookie(browserSession.Name, browserSession.Value).WithURL(pageURL).WithHTTPOnly(browserSession.HttpOnly).WithSameSite(network.CookieSameSiteStrict),
-		chromedp.Navigate(pageURL),
-		chromedp.WaitVisible(`.overview-signals`, chromedp.ByQuery),
-		chromedp.WaitVisible(`//button[contains(@class,"attention-row")][.//strong[normalize-space()="Browser dialog client"]]`, chromedp.BySearch),
-		chromedp.Click(`//button[contains(@class,"attention-row")][.//strong[normalize-space()="Browser dialog client"]]`, chromedp.BySearch),
-		chromedp.WaitVisible(`.client-routing`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("open affected Client from overview: %v", err)
-	}
-	var path string
-	if err := chromedp.Run(ctx, chromedp.Evaluate(`location.pathname`, &path)); err != nil || path != "/clients/"+clientID {
-		t.Fatalf("overview destination = %q: %v", path, err)
-	}
-
-	if err := chromedp.Run(ctx,
-		chromedp.Navigate(pageURL+"/clients"),
-		chromedp.WaitVisible(`.clients-table`, chromedp.ByQuery),
-		chromedp.Click(`//button[normalize-space()="Create client"]`, chromedp.BySearch),
-		chromedp.WaitVisible(`[role="dialog"] textarea`, chromedp.ByQuery),
-		chromedp.SendKeys(`[role="dialog"] textarea`, "New browser client", chromedp.ByQuery),
-		chromedp.Click(`//div[@role="dialog"]//button[normalize-space()="Create"]`, chromedp.BySearch),
-		chromedp.WaitVisible(`.client-routing-identity .token`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("create Client and open its detail: %v", err)
-	}
-	if err := chromedp.Run(ctx, chromedp.Evaluate(`location.pathname`, &path)); err != nil || !strings.HasPrefix(path, "/clients/") || path == "/clients/"+clientID {
-		t.Fatalf("new Client destination = %q: %v", path, err)
-	}
-
-	serverSession := signInTunnelBrowserSession(t, pageURL)
-	if err := chromedp.Run(ctx,
-		network.SetCookie(serverSession.Name, serverSession.Value).WithURL(pageURL).WithHTTPOnly(serverSession.HttpOnly).WithSameSite(network.CookieSameSiteStrict),
-		chromedp.Navigate(pageURL+"/server"),
-		chromedp.WaitVisible(`.server-runtime-panel`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("open Server controls: %v", err)
-	}
-	var canStop bool
-	if err := chromedp.Run(ctx, chromedp.Evaluate(`!![...document.querySelectorAll('.runtime-controls button')].find(button => button.textContent.trim() === 'Stop')`, &canStop)); err != nil {
-		t.Fatalf("inspect Server controls: %v", err)
-	}
-	if canStop {
-		if err := chromedp.Run(ctx,
-			chromedp.Click(`//div[contains(@class,"runtime-controls")]//button[normalize-space()="Stop"]`, chromedp.BySearch),
-			chromedp.WaitVisible(`[role="alertdialog"]`, chromedp.ByQuery),
-			chromedp.Click(`//div[@role="alertdialog"]//button[normalize-space()="Cancel"]`, chromedp.BySearch),
-			chromedp.WaitNotPresent(`[role="alertdialog"]`, chromedp.ByQuery),
-		); err != nil {
-			t.Fatalf("cancel Stop FRPS confirmation: %v", err)
-		}
 	}
 }
 
@@ -255,112 +169,6 @@ shift
 		"YCY_FS_UPLOAD_CHUNK_SIZE_MIB": "8",
 	}), "fs", "--address", "127.0.0.1", "--port", strconv.Itoa(port), root)
 	return service, localURL(port)
-}
-
-func startTunnelService(t *testing.T, binary string) (*runningService, string) {
-	t.Helper()
-	controlPort := reserveTCPPort(t)
-	frpPort := reserveTCPPort(t)
-	httpPort := reserveTCPPort(t)
-	stateDirectory := t.TempDir()
-	service := startService(t, binary, t.TempDir(), environmentWith(map[string]string{
-		"HOME":                         t.TempDir(),
-		"USERPROFILE":                  "",
-		"XDG_STATE_HOME":               t.TempDir(),
-		"YCY_TUNNEL_ADMIN_USER":        "browser-admin",
-		"YCY_TUNNEL_ADMIN_PASSWORD":    "browser-acceptance-password",
-		"YCY_TUNNEL_DOCKER":            "",
-		"YCY_TUNNEL_FRP_TOKEN":         "browser-acceptance-token",
-		"YCY_TUNNEL_SESSION_IDLE_DAYS": "7",
-	}), "tunnel", "server",
-		"--address", "127.0.0.1",
-		"--control-port", strconv.Itoa(controlPort),
-		"--frp-port", strconv.Itoa(frpPort),
-		"--http-port", strconv.Itoa(httpPort),
-		"--port-range", "20000-20100",
-		"--data-dir", stateDirectory,
-	)
-	return service, localURL(controlPort)
-}
-
-func signInTunnelBrowserSession(t *testing.T, pageURL string) *http.Cookie {
-	t.Helper()
-	request, err := http.NewRequest(http.MethodPost, pageURL+"/api/session", strings.NewReader(`{"username":"browser-admin","password":"browser-acceptance-password"}`))
-	if err != nil {
-		t.Fatalf("create Tunnel browser session request: %v", err)
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", pageURL)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatalf("create Tunnel browser session: %v", err)
-	}
-	defer response.Body.Close()
-	body, err := io.ReadAll(response.Body)
-	if err != nil {
-		t.Fatalf("read Tunnel browser session response: %v", err)
-	}
-	if response.StatusCode != http.StatusOK {
-		t.Fatalf("create Tunnel browser session: got %s\n%s", response.Status, body)
-	}
-	for _, cookie := range response.Cookies() {
-		if cookie.Name == "ycy_tunnel_session" {
-			return cookie
-		}
-	}
-	t.Fatalf("create Tunnel browser session: response omitted ycy_tunnel_session\n%s", body)
-	return nil
-}
-
-func createTunnelBrowserClient(t *testing.T, pageURL string, session *http.Cookie) string {
-	t.Helper()
-	request, err := http.NewRequest(http.MethodPost, pageURL+"/api/clients", strings.NewReader(`{"remark":"Browser dialog client"}`))
-	if err != nil {
-		t.Fatalf("create Tunnel browser client request: %v", err)
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", pageURL)
-	request.AddCookie(session)
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatalf("create Tunnel browser client: %v", err)
-	}
-	defer response.Body.Close()
-	body, err := io.ReadAll(response.Body)
-	if err != nil {
-		t.Fatalf("read Tunnel browser client response: %v", err)
-	}
-	if response.StatusCode != http.StatusCreated {
-		t.Fatalf("create Tunnel browser client: got %s\n%s", response.Status, body)
-	}
-	var created struct {
-		Client struct {
-			ID string `json:"id"`
-		} `json:"client"`
-	}
-	if err := json.Unmarshal(body, &created); err != nil || created.Client.ID == "" {
-		t.Fatalf("decode Tunnel browser client: %v\n%s", err, body)
-	}
-	request, err = http.NewRequest(http.MethodPost, pageURL+"/api/clients/"+created.Client.ID+"/tunnels", strings.NewReader(`{"protocol":"http","customDomains":["browser.example.test"],"localPort":3000}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", pageURL)
-	request.AddCookie(session)
-	response, err = http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatalf("create browser HTTP Tunnel: %v", err)
-	}
-	defer response.Body.Close()
-	body, err = io.ReadAll(response.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response.StatusCode != http.StatusCreated {
-		t.Fatalf("create browser HTTP Tunnel: got %s\n%s", response.Status, body)
-	}
-	return created.Client.ID
 }
 
 func startService(t *testing.T, binary, directory string, environment []string, arguments ...string) *runningService {
@@ -533,7 +341,7 @@ func environmentWith(overrides map[string]string) []string {
 	return environment
 }
 
-func assertBrowserJourney(t *testing.T, pageURL, readyText string, apiPaths []string, browserSession *http.Cookie) {
+func assertBrowserJourney(t *testing.T, pageURL, readyText string, apiPaths []string) {
 	t.Helper()
 	allocatorOptions := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
 	allocatorOptions = append(allocatorOptions,
@@ -552,11 +360,6 @@ func assertBrowserJourney(t *testing.T, pageURL, readyText string, apiPaths []st
 	chromedp.ListenTarget(ctx, observer.observe)
 	if err := chromedp.Run(ctx, network.Enable(), cdpruntime.Enable(), cdplog.Enable()); err != nil {
 		t.Fatalf("enable browser observers: %v", err)
-	}
-	if browserSession != nil {
-		if err := chromedp.Run(ctx, network.SetCookie(browserSession.Name, browserSession.Value).WithURL(pageURL).WithHTTPOnly(browserSession.HttpOnly).WithSameSite(network.CookieSameSiteStrict)); err != nil {
-			t.Fatalf("set browser session cookie: %v", err)
-		}
 	}
 	if err := chromedp.Run(ctx, chromedp.Navigate(pageURL), chromedp.WaitReady("body", chromedp.ByQuery)); err != nil {
 		t.Fatalf("open %s in headless Chrome: %v", pageURL, err)
@@ -577,250 +380,6 @@ func assertBrowserJourney(t *testing.T, pageURL, readyText string, apiPaths []st
 	}
 	if err := observer.assertClean(pageURL, criticalResources, apiPaths); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func assertTunnelDialogRestoresPointerEvents(t *testing.T, pageURL string, browserSession *http.Cookie) {
-	t.Helper()
-	allocatorOptions := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	allocatorOptions = append(allocatorOptions,
-		chromedp.ExecPath(chromeExecutable(t)),
-		chromedp.Flag("disable-gpu", true),
-		chromedp.Flag("headless", true),
-	)
-	allocatorContext, closeAllocator := chromedp.NewExecAllocator(context.Background(), allocatorOptions...)
-	defer closeAllocator()
-	browserContext, closeBrowser := chromedp.NewContext(allocatorContext)
-	defer closeBrowser()
-	ctx, cancel := context.WithTimeout(browserContext, browserReadyTimeout)
-	defer cancel()
-
-	run := func(label string, actions ...chromedp.Action) {
-		t.Helper()
-		if err := chromedp.Run(ctx, actions...); err != nil {
-			t.Fatalf("%s: %v", label, err)
-		}
-	}
-	run("open Tunnel clients page",
-		network.Enable(),
-		network.SetCookie(browserSession.Name, browserSession.Value).WithURL(pageURL).WithHTTPOnly(browserSession.HttpOnly).WithSameSite(network.CookieSameSiteStrict),
-		chromedp.Navigate(pageURL+"/clients"),
-		chromedp.WaitReady("body", chromedp.ByQuery),
-	)
-	if body, err := waitForBrowserText(ctx, "Browser dialog client"); err != nil {
-		t.Fatalf("wait for Tunnel browser client: %v\nbody:\n%s", err, body)
-	}
-	run("open Tunnel row actions",
-		chromedp.WaitVisible(`[aria-label="Actions for Browser dialog client"]`, chromedp.ByQuery),
-		chromedp.Click(`[aria-label="Actions for Browser dialog client"]`, chromedp.ByQuery),
-		chromedp.WaitVisible(`//div[@role="menuitem"][.//span[normalize-space()="Edit remark"]]`, chromedp.BySearch),
-	)
-	run("open Tunnel client editor",
-		chromedp.Click(`//div[@role="menuitem"][.//span[normalize-space()="Edit remark"]]`, chromedp.BySearch),
-		chromedp.WaitVisible(`[role="dialog"]`, chromedp.ByQuery),
-	)
-	run("cancel Tunnel client editor",
-		chromedp.Click(`//div[@role="dialog"]//button[normalize-space()="Cancel"]`, chromedp.BySearch),
-		chromedp.WaitNotPresent(`[role="dialog"]`, chromedp.ByQuery),
-	)
-
-	var pointerEvents string
-	run("read Tunnel body pointer events", chromedp.Evaluate(`document.body.style.pointerEvents`, &pointerEvents))
-	if pointerEvents != "" {
-		t.Fatalf("closing a row-action dialog left body pointer events locked: %q", pointerEvents)
-	}
-}
-
-func assertTunnelClientAssignmentPage(t *testing.T, pageURL string, browserSession *http.Cookie, clientID string) {
-	t.Helper()
-	allocatorOptions := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	allocatorOptions = append(allocatorOptions, chromedp.ExecPath(chromeExecutable(t)), chromedp.Flag("disable-gpu", true), chromedp.Flag("headless", true))
-	allocatorContext, closeAllocator := chromedp.NewExecAllocator(context.Background(), allocatorOptions...)
-	defer closeAllocator()
-	browserContext, closeBrowser := chromedp.NewContext(allocatorContext)
-	defer closeBrowser()
-	ctx, cancel := context.WithTimeout(browserContext, browserReadyTimeout)
-	defer cancel()
-	if err := chromedp.Run(ctx,
-		network.Enable(),
-		network.SetCookie(browserSession.Name, browserSession.Value).WithURL(pageURL).WithHTTPOnly(browserSession.HttpOnly).WithSameSite(network.CookieSameSiteStrict),
-		chromedp.Navigate(pageURL+"/clients/"+clientID),
-		chromedp.WaitVisible(`.client-routing`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("open Client assignment page: %v", err)
-	}
-	for _, viewport := range []struct{ width, height int64 }{{1280, 800}, {390, 844}, {320, 700}} {
-		if err := chromedp.Run(ctx, emulation.SetDeviceMetricsOverride(viewport.width, viewport.height, 1, false)); err != nil {
-			t.Fatalf("set Client viewport %d: %v", viewport.width, err)
-		}
-		var result struct {
-			Labels   []string `json:"labels"`
-			Route    []string `json:"route"`
-			Ingress  string   `json:"ingress"`
-			Overflow bool     `json:"overflow"`
-		}
-		if err := chromedp.Run(ctx, chromedp.Evaluate(`(() => ({
-			labels: [...document.querySelectorAll('.client-node-health > div > span, .client-runtime-summary > div > span')].map(element => element.textContent.trim()),
-			route: [...document.querySelectorAll('.client-route-step > span:first-child')].map(element => element.textContent.trim()),
-			ingress: [...document.querySelectorAll('.client-node-endpoints dd')].map(element => element.textContent.trim()).join(' '),
-			overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
-		}))()`, &result)); err != nil {
-			t.Fatalf("inspect Client viewport %d: %v", viewport.width, err)
-		}
-		for _, label := range []string{"Availability", "Management", "FRPS", "Connection", "Node application", "Configuration"} {
-			found := false
-			for _, actual := range result.Labels {
-				if actual == label {
-					found = true
-				}
-			}
-			if !found {
-				t.Fatalf("Client viewport %d omitted %q: %+v", viewport.width, label, result)
-			}
-		}
-		if result.Ingress == "" || result.Overflow {
-			t.Fatalf("Client viewport %d ingress or layout: %+v", viewport.width, result)
-		}
-		if !slices.Equal(result.Route, []string{"Current Node", "Pending Node", "Client applied Node"}) {
-			t.Fatalf("Client viewport %d Node route order: %+v", viewport.width, result.Route)
-		}
-		if err := chromedp.Run(ctx,
-			chromedp.Click(`//button[normalize-space()="Change Node"]`, chromedp.BySearch),
-			chromedp.WaitVisible(`[role="dialog"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[role="radiogroup"]`, chromedp.ByQuery),
-		); err != nil {
-			t.Fatalf("open Client Node dialog at %d: %v", viewport.width, err)
-		}
-		var dialog struct {
-			CurrentDisabled bool `json:"currentDisabled"`
-			ConfirmDisabled bool `json:"confirmDisabled"`
-			Overflow        bool `json:"overflow"`
-		}
-		if err := chromedp.Run(ctx, chromedp.Evaluate(`(() => ({
-			currentDisabled: document.querySelector('.change-node-option input')?.disabled ?? false,
-			confirmDisabled: document.querySelector('[role="dialog"] button[type="submit"]')?.disabled ?? false,
-			overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
-		}))()`, &dialog)); err != nil {
-			t.Fatalf("inspect Client Node dialog at %d: %v", viewport.width, err)
-		}
-		if !dialog.CurrentDisabled || !dialog.ConfirmDisabled || dialog.Overflow {
-			t.Fatalf("Client Node dialog at %d permits an unintended switch: %+v", viewport.width, dialog)
-		}
-		if err := chromedp.Run(ctx,
-			chromedp.Click(`//div[@role="dialog"]//button[normalize-space()="Cancel"]`, chromedp.BySearch),
-			chromedp.WaitNotPresent(`[role="dialog"]`, chromedp.ByQuery),
-		); err != nil {
-			t.Fatalf("cancel Client Node dialog at %d: %v", viewport.width, err)
-		}
-	}
-}
-
-func assertTunnelNodePages(t *testing.T, pageURL string, browserSession *http.Cookie) {
-	t.Helper()
-	allocatorOptions := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	allocatorOptions = append(allocatorOptions, chromedp.ExecPath(chromeExecutable(t)), chromedp.Flag("disable-gpu", true), chromedp.Flag("headless", true))
-	allocatorContext, closeAllocator := chromedp.NewExecAllocator(context.Background(), allocatorOptions...)
-	defer closeAllocator()
-	browserContext, closeBrowser := chromedp.NewContext(allocatorContext)
-	defer closeBrowser()
-	ctx, cancel := context.WithTimeout(browserContext, 45*time.Second)
-	defer cancel()
-	if err := chromedp.Run(ctx,
-		network.Enable(),
-		network.SetCookie(browserSession.Name, browserSession.Value).WithURL(pageURL).WithHTTPOnly(browserSession.HttpOnly).WithSameSite(network.CookieSameSiteStrict),
-		chromedp.Navigate(pageURL+"/nodes"),
-		chromedp.WaitVisible(`.nodes-table tbody tr`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("open Node list: %v", err)
-	}
-	for _, viewport := range []struct{ width, height int64 }{{1280, 800}, {390, 844}, {320, 700}} {
-		if err := chromedp.Run(ctx, emulation.SetDeviceMetricsOverride(viewport.width, viewport.height, 1, false)); err != nil {
-			t.Fatalf("set Node viewport %d: %v", viewport.width, err)
-		}
-		var result struct {
-			Availability string `json:"availability"`
-			FRP          string `json:"frp"`
-			Overflow     bool   `json:"overflow"`
-		}
-		if err := chromedp.Run(ctx, chromedp.Evaluate(`(() => ({
-			availability: document.querySelector('.nodes-table td[data-label="Availability"]')?.textContent.trim() ?? '',
-			frp: document.querySelector('.node-endpoints code')?.textContent.trim() ?? '',
-			overflow: document.documentElement.scrollWidth > window.innerWidth + 1
-		}))()`, &result)); err != nil {
-			t.Fatalf("inspect Node list viewport %d: %v", viewport.width, err)
-		}
-		if result.Availability == "" || result.FRP == "" || result.Overflow {
-			t.Fatalf("Node list viewport %d: %+v", viewport.width, result)
-		}
-	}
-	if err := chromedp.Run(ctx,
-		chromedp.Click(`.nodes-table .entity-link`, chromedp.ByQuery),
-		chromedp.WaitVisible(`.node-health`, chromedp.ByQuery),
-		emulation.SetDeviceMetricsOverride(1280, 800, 1, false),
-	); err != nil {
-		t.Fatalf("open local Node detail: %v", err)
-	}
-	var detail struct {
-		Health          string  `json:"health"`
-		LayoutWidth     float64 `json:"layoutWidth"`
-		ConnectionWidth float64 `json:"connectionWidth"`
-		Overflow        bool    `json:"overflow"`
-	}
-	if err := chromedp.Run(ctx, chromedp.Evaluate(`(() => ({
-		health: document.querySelector('.node-health')?.textContent.trim() ?? '',
-		layoutWidth: document.querySelector('.node-detail-layout')?.getBoundingClientRect().width ?? 0,
-		connectionWidth: document.querySelector('.node-detail-band')?.getBoundingClientRect().width ?? 0,
-		overflow: document.documentElement.scrollWidth > window.innerWidth + 1
-	}))()`, &detail)); err != nil {
-		t.Fatalf("inspect local Node detail: %v", err)
-	}
-	if !strings.Contains(detail.Health, "Availability") || !strings.Contains(detail.Health, "FRPS now") || detail.Overflow || detail.LayoutWidth-detail.ConnectionWidth > 1 {
-		t.Fatalf("local Node detail: %+v", detail)
-	}
-	if err := chromedp.Run(ctx,
-		emulation.SetDeviceMetricsOverride(320, 700, 1, false),
-		chromedp.Click(`.admin-back-button`, chromedp.ByQuery),
-		chromedp.WaitVisible(`.nodes-table tbody tr`, chromedp.ByQuery),
-		chromedp.Click(`//button[normalize-space()="Add Node"]`, chromedp.BySearch),
-		chromedp.WaitVisible(`.node-modal`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("open Add Node dialog: %v", err)
-	}
-	var addDialog struct {
-		Mode     bool `json:"mode"`
-		Preview  bool `json:"preview"`
-		Overflow bool `json:"overflow"`
-	}
-	if err := chromedp.Run(ctx, chromedp.Evaluate(`(() => ({
-		mode: !!document.querySelector('[aria-label="Registration mode"]'),
-		preview: [...document.querySelectorAll('.node-modal button')].some(button => button.textContent.includes('Preview fingerprint')),
-		overflow: document.documentElement.scrollWidth > window.innerWidth + 1
-	}))()`, &addDialog)); err != nil {
-		t.Fatalf("inspect Add Node dialog: %v", err)
-	}
-	if !addDialog.Mode || !addDialog.Preview || addDialog.Overflow {
-		t.Fatalf("Add Node dialog: %+v", addDialog)
-	}
-	if err := chromedp.Run(ctx,
-		chromedp.SendKeys(`.node-modal input[required]:not([type="url"])`, "Unreachable preview", chromedp.ByQuery),
-		chromedp.SendKeys(`.node-modal input[type="url"]`, "http://127.0.0.1:1", chromedp.ByQuery),
-		chromedp.Click(`//button[normalize-space()="Preview fingerprint"]`, chromedp.BySearch),
-		chromedp.WaitVisible(`.node-modal [role="alert"]`, chromedp.ByQuery),
-	); err != nil {
-		t.Fatalf("preview unreachable Node: %v", err)
-	}
-	var previewError struct {
-		Message  string `json:"message"`
-		Overflow bool   `json:"overflow"`
-	}
-	if err := chromedp.Run(ctx, chromedp.Evaluate(`(() => ({
-		message: document.querySelector('.node-modal [role="alert"]')?.textContent.trim() ?? '',
-		overflow: document.documentElement.scrollWidth > window.innerWidth + 1
-	}))()`, &previewError)); err != nil {
-		t.Fatalf("inspect Node preview error: %v", err)
-	}
-	if !strings.Contains(previewError.Message, "management address") || previewError.Overflow {
-		t.Fatalf("Node preview error: %+v", previewError)
 	}
 }
 

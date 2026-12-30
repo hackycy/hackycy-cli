@@ -5,7 +5,6 @@ Usage:
 Commands:
   cm	Manage CM profiles
   fork	Manage git fork provider instances
-  tunnel	Manage remembered Tunnel connections
 Flags:
   -h, --help	help for config
   --log-format	Diagnostic format: text or json

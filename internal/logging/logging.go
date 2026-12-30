@@ -150,23 +150,6 @@ func (logger Logger) Info(message string, fields map[string]any)  { logger.Log(I
 func (logger Logger) Warn(message string, fields map[string]any)  { logger.Log(Warn, message, fields) }
 func (logger Logger) Error(message string, fields map[string]any) { logger.Log(Error, message, fields) }
 
-// Event writes a lifecycle record with a stable semantic identifier. The
-// identifier is kept inside the existing context object so text and NDJSON
-// records retain the established outer schema.
-func (logger Logger) Event(level Level, event, message string, fields map[string]any) {
-	context := make(map[string]any, len(logger.context)+len(fields)+1)
-	for key, value := range logger.context {
-		context[key] = value
-	}
-	for key, value := range fields {
-		context[key] = value
-	}
-	if strings.TrimSpace(event) != "" {
-		context["event"] = strings.TrimSpace(event)
-	}
-	logger.Log(level, message, context)
-}
-
 // Log formats one redacted structured line on stderr-selected output.
 func (logger Logger) Log(level Level, message string, fields map[string]any) {
 	if logger.runtime == nil {
@@ -286,7 +269,7 @@ func textMessage(record diagnosticRecord) string {
 }
 
 func lifecycleSymbol(scope, message string, level Level, lifecycleEvent bool) string {
-	if scope == "tunnel.client" || scope == "tunnel.server" || scope == "upgrade" {
+	if scope == "upgrade" {
 		if !lifecycleEvent {
 			return ""
 		}

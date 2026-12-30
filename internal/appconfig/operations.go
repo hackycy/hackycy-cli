@@ -4,22 +4,8 @@ import "sync"
 
 type keysForWrite func() (configKeys, error)
 
-func (store *Store) updateDocument(mutate func(*document, keysForWrite) error) error {
-	return store.editDocument(func(doc *document, _ bool) (bool, error) {
-		// Validate existing bindings even for deletions. An unbound document
-		// only needs a key if this edit actually saves a credential.
-		keys := sync.OnceValues(func() (configKeys, error) { return store.bindKeys(doc) })
-		if doc.requiresKey() {
-			if _, err := keys(); err != nil {
-				return false, err
-			}
-		}
-		return true, mutate(doc, keys)
-	})
-}
-
-// editDocument serializes the complete read, optional key creation and publish.
-func (store *Store) editDocument(edit func(*document, bool) (bool, error)) (err error) {
+// updateDocument serializes the complete read, optional key creation and publish.
+func (store *Store) updateDocument(mutate func(*document, keysForWrite) error) (err error) {
 	lock, err := store.acquireConfigLock()
 	if err != nil {
 		return err
@@ -29,12 +15,19 @@ func (store *Store) editDocument(edit func(*document, bool) (bool, error)) (err 
 			err = releaseErr
 		}
 	}()
-	doc, exists, err := store.readDocument()
+	doc, _, err := store.readDocument()
 	if err != nil {
 		return err
 	}
-	publish, err := edit(&doc, exists)
-	if err != nil || !publish {
+	// Validate existing bindings even for deletions. An unbound document
+	// only needs a key if this edit actually saves a credential.
+	keys := sync.OnceValues(func() (configKeys, error) { return store.bindKeys(&doc) })
+	if doc.requiresKey() {
+		if _, err := keys(); err != nil {
+			return err
+		}
+	}
+	if err := mutate(&doc, keys); err != nil {
 		return err
 	}
 	return store.publishDocument(doc)

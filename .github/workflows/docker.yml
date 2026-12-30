@@ -43,15 +43,6 @@ jobs:
           (cd docker-assets && grep -E ' (ycy-linux-x64|ycy-linux-arm64)$' SHA256SUMS | sha256sum -c -)
           chmod +x docker-assets/ycy-linux-x64 docker-assets/ycy-linux-arm64
 
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: '1.27.5'
-          cache: true
-
-      - name: Prepare manifest-pinned FRP runtimes
-        run: go run ./tools/prepare-frp-runtime --output .tmp/docker
-
       - name: Login to GHCR
         uses: docker/login-action@v4
         with:

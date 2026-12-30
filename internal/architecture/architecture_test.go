@@ -22,36 +22,6 @@ const modulePath = "github.com/hackycy/hackycy-cli"
 
 var approvedPackageInventory = []string{
 	"cmd/ycy",
-	"ent",
-	"ent/tunnel",
-	"ent/tunnel/node",
-	"ent/tunnel/node/controllerbinding",
-	"ent/tunnel/node/enttest",
-	"ent/tunnel/node/hook",
-	"ent/tunnel/node/identity",
-	"ent/tunnel/node/migrate",
-	"ent/tunnel/node/predicate",
-	"ent/tunnel/node/runtime",
-	"ent/tunnel/node/runtimestate",
-	"ent/tunnel/node/schema",
-	"ent/tunnel/server",
-	"ent/tunnel/server/account",
-	"ent/tunnel/server/enttest",
-	"ent/tunnel/server/hook",
-	"ent/tunnel/server/meta",
-	"ent/tunnel/server/migrate",
-	"ent/tunnel/server/node",
-	"ent/tunnel/server/nodemanagementcandidate",
-	"ent/tunnel/server/nodeobservation",
-	"ent/tunnel/server/nodeportpool",
-	"ent/tunnel/server/predicate",
-	"ent/tunnel/server/remotenode",
-	"ent/tunnel/server/runtime",
-	"ent/tunnel/server/schema",
-	"ent/tunnel/server/schemamigration",
-	"ent/tunnel/server/serverclient",
-	"ent/tunnel/server/tunnel",
-	"ent/tunnel/server/tunnelhttproute",
 	"internal/appconfig",
 	"internal/architecture",
 	"internal/filesession",
@@ -63,7 +33,6 @@ var approvedPackageInventory = []string{
 	"internal/sevenzipruntime",
 	"internal/terminal",
 	"internal/terminaltest",
-	"internal/tunnelruntime",
 	"internal/updater",
 	"internal/windowsacl",
 	"internal/ycycmd",
@@ -79,9 +48,6 @@ var approvedPackageInventory = []string{
 	"pkg/cmd/config/fork/add",
 	"pkg/cmd/config/fork/list",
 	"pkg/cmd/config/fork/remove",
-	"pkg/cmd/config/tunnel",
-	"pkg/cmd/config/tunnel/list",
-	"pkg/cmd/config/tunnel/remove",
 	"pkg/cmd/diff",
 	"pkg/cmd/export",
 	"pkg/cmd/export/env",
@@ -98,15 +64,10 @@ var approvedPackageInventory = []string{
 	"pkg/cmd/npm/open/packagesettings",
 	"pkg/cmd/rm",
 	"pkg/cmd/root",
-	"pkg/cmd/tunnel",
-	"pkg/cmd/tunnel/connect",
-	"pkg/cmd/tunnel/node",
-	"pkg/cmd/tunnel/server",
 	"pkg/cmd/upgrade",
 	"pkg/cmd/zip",
 	"pkg/cmdutil",
 	"tools/hookctl",
-	"tools/prepare-frp-runtime",
 	"tools/prepare-sevenzip",
 	"tools/release",
 	"tools/release-artifacts",
@@ -329,7 +290,7 @@ func assertFinalPaths(t *testing.T, root string) {
 	rootDirectory := filepath.Join(root, "pkg", "cmd", "root")
 	for _, name := range []string{
 		"config.go", "configcm.go", "configfork.go", "exportenv.go",
-		"gitcm.go", "gitfork.go", "githeat.go", "gitpulse.go", "tunnel.go",
+		"gitcm.go", "gitfork.go", "githeat.go", "gitpulse.go",
 		"diff.go", "fs.go", "rm.go", "upgrade.go", "zip.go",
 	} {
 		if _, err := os.Lstat(filepath.Join(rootDirectory, name)); err == nil {
@@ -829,7 +790,7 @@ func allowedYcycmdImport(imported string) bool {
 }
 
 func allowedWebassetsConsumer(path string) bool {
-	return path == "internal/ycycmd" || path == "pkg/cmd/diff" || path == "pkg/cmd/fs" || path == "pkg/cmd/tunnel/server" || path == "tools/web-browser-harness"
+	return path == "internal/ycycmd" || path == "pkg/cmd/diff" || path == "pkg/cmd/fs" || path == "tools/web-browser-harness"
 }
 
 func repositoryRoot(t *testing.T) string {

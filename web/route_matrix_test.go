@@ -9,10 +9,9 @@ import (
 )
 
 const (
-	diffContentSecurityPolicy   = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-	fsContentSecurityPolicy     = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self'; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-	tunnelContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-	apiContentSecurityPolicy    = "default-src 'none'; frame-ancestors 'none'"
+	diffContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+	fsContentSecurityPolicy   = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; img-src 'self' blob: data:; media-src 'self'; frame-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+	apiContentSecurityPolicy  = "default-src 'none'; frame-ancestors 'none'"
 )
 
 func TestDiffRouteMatrix(t *testing.T) {
@@ -78,32 +77,6 @@ func TestFSRouteMatrix(t *testing.T) {
 	assertRouteError(t, routeResponse(handler, http.MethodGet, "/api/missing"), http.StatusNotFound, "NOT_FOUND", "Route not found")
 	assertRouteError(t, routeResponse(handler, http.MethodGet, "/files/missing"), http.StatusNotFound, "NOT_FOUND", "Route not found")
 	assertRouteError(t, routeResponse(handler, http.MethodGet, "/not-fs"), http.StatusNotFound, "NOT_FOUND", "Route not found")
-}
-
-func TestTunnelRouteMatrix(t *testing.T) {
-	site, err := Load("tunnel-server")
-	if err != nil {
-		t.Fatalf("Load returned an error: %v", err)
-	}
-	handler, err := NewReadinessHandler("tunnel-server", ReadinessHandlerOptions{})
-	if err != nil {
-		t.Fatalf("New returned an error: %v", err)
-	}
-
-	for _, path := range []string{"/", "/clients", "/clients/client-1", "/nodes", "/nodes/node-1", "/accounts", "/server"} {
-		t.Run("GET "+path, func(t *testing.T) {
-			assertShell(t, routeResponse(handler, http.MethodGet, path), "HACKYCY CLI - TUNNEL CONTROL PLANE", tunnelContentSecurityPolicy)
-		})
-	}
-	assertHeadShell(t, routeResponse(handler, http.MethodHead, "/clients/client-1"), tunnelContentSecurityPolicy)
-	assertAsset(t, routeResponse(handler, http.MethodGet, "/"+firstAsset(t, site.files)))
-	assertHeadAsset(t, routeResponse(handler, http.MethodHead, "/"+firstAsset(t, site.files)))
-	assertRouteError(t, routeResponse(handler, http.MethodPost, "/"), http.StatusNotFound, "NOT_FOUND", "Route not found")
-	assertRouteError(t, routeResponse(handler, http.MethodOptions, "/clients"), http.StatusNotFound, "NOT_FOUND", "Route not found")
-	assertRouteError(t, routeResponse(handler, http.MethodPost, "/"+firstAsset(t, site.files)), http.StatusNotFound, "NOT_FOUND", "Route not found")
-	assertRouteError(t, routeResponse(handler, http.MethodGet, "/assets/missing.js"), http.StatusNotFound, "NOT_FOUND", "Route not found")
-	assertRouteError(t, routeResponse(handler, http.MethodGet, "/api/missing"), http.StatusNotFound, "NOT_FOUND", "Route not found")
-	assertRouteError(t, routeResponse(handler, http.MethodGet, "/not-tunnel"), http.StatusNotFound, "NOT_FOUND", "Route not found")
 }
 
 func routeResponse(handler http.Handler, method, path string) *httptest.ResponseRecorder {
