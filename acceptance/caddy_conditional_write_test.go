@@ -36,7 +36,7 @@ func TestCaddyConditionalRootWrite(t *testing.T) {
 
 	dir := t.TempDir()
 	t.Chdir(dir) // Keep the Unix socket name short even under a long TMPDIR.
-	old := caddyBackend(t, "V10")
+	v10BackendAddr := caddyBackend(t, "V10")
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -45,7 +45,7 @@ func TestCaddyConditionalRootWrite(t *testing.T) {
 	if err := listener.Close(); err != nil {
 		t.Fatal(err)
 	}
-	initial := caddyConfig("V10", frontend, old)
+	initial := caddyConfig("V10", frontend, v10BackendAddr)
 	startCaddy(t, binary, dir, initial, frontend)
 
 	// A lost admin endpoint must not mask the independent forwarding result.
@@ -75,17 +75,17 @@ func TestCaddyConditionalRootWrite(t *testing.T) {
 		t.Fatal("root ETag did not change after A")
 	}
 
-	other := caddyBackend(t, "B")
-	postCaddyRoot(t, b, "B", tagB, caddyConfig("B", frontend, other), http.StatusPreconditionFailed)
+	bBackendAddr := caddyBackend(t, "B")
+	postCaddyRoot(t, b, "B", tagB, caddyConfig("B", frontend, bBackendAddr), http.StatusPreconditionFailed)
 	fresh := verify(b, "after-B", winner, "A")
 	if fresh != current {
 		t.Fatal("root ETag changed after B")
 	}
 
 	// V10 still owns this port. Force a load failure with valid native JSON.
-	body := postCaddyRoot(t, a, "occupied", fresh, caddyConfig("B", old, other), http.StatusInternalServerError)
-	if !strings.Contains(body, old) || !strings.Contains(body, "address already in use") {
-		t.Errorf("no evidence that binding %s failed", old)
+	body := postCaddyRoot(t, a, "occupied", fresh, caddyConfig("B", v10BackendAddr, bBackendAddr), http.StatusInternalServerError)
+	if !strings.Contains(body, v10BackendAddr) || !strings.Contains(body, "address already in use") {
+		t.Errorf("no evidence that binding %s failed", v10BackendAddr)
 	}
 	retained := verify(a, "after-rejection", winner, "A")
 	if retained != fresh {
