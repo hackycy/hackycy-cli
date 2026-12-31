@@ -1,0 +1,206 @@
+=== RUN   TestCaddyConditionalRootWrite
+    caddy_conditional_write_test.go:49: 2026-12-31T17:21:31Z darwin/arm64 go1.27.5 binary sha256=151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd
+    caddy_conditional_write_test.go:49: caddy version: v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
+    caddy_conditional_write_test.go:49: caddy list-modules: admin.api.load
+        admin.api.metrics
+        admin.api.pki
+        admin.api.reverse_proxy
+        caddy.adapters.caddyfile
+        caddy.config_loaders.http
+        caddy.filesystems
+        caddy.listeners.http_redirect
+        caddy.listeners.proxy_protocol
+        caddy.listeners.tls
+        caddy.logging.cores.mock
+        caddy.logging.encoders.append
+        caddy.logging.encoders.console
+        caddy.logging.encoders.filter
+        caddy.logging.encoders.filter.cookie
+        caddy.logging.encoders.filter.delete
+        caddy.logging.encoders.filter.hash
+        caddy.logging.encoders.filter.ip_mask
+        caddy.logging.encoders.filter.multi_regexp
+        caddy.logging.encoders.filter.query
+        caddy.logging.encoders.filter.regexp
+        caddy.logging.encoders.filter.rename
+        caddy.logging.encoders.filter.replace
+        caddy.logging.encoders.filter.set_cookie
+        caddy.logging.encoders.journald
+        caddy.logging.encoders.json
+        caddy.logging.writers.discard
+        caddy.logging.writers.file
+        caddy.logging.writers.net
+        caddy.logging.writers.stderr
+        caddy.logging.writers.stdout
+        caddy.network_proxy.none
+        caddy.network_proxy.url
+        caddy.storage.file_system
+        events
+        http
+        http.authentication.hashes.argon2id
+        http.authentication.hashes.bcrypt
+        http.authentication.providers.http_basic
+        http.encoders.gzip
+        http.encoders.zstd
+        http.handlers.acme_server
+        http.handlers.authentication
+        http.handlers.copy_response
+        http.handlers.copy_response_headers
+        http.handlers.encode
+        http.handlers.error
+        http.handlers.file_server
+        http.handlers.headers
+        http.handlers.intercept
+        http.handlers.invoke
+        http.handlers.log_append
+        http.handlers.map
+        http.handlers.metrics
+        http.handlers.push
+        http.handlers.request_body
+        http.handlers.reverse_proxy
+        http.handlers.rewrite
+        http.handlers.static_response
+        http.handlers.subroute
+        http.handlers.templates
+        http.handlers.timeouts
+        http.handlers.tracing
+        http.handlers.vars
+        http.ip_sources.static
+        http.matchers.client_ip
+        http.matchers.expression
+        http.matchers.file
+        http.matchers.header
+        http.matchers.header_regexp
+        http.matchers.host
+        http.matchers.method
+        http.matchers.not
+        http.matchers.path
+        http.matchers.path_regexp
+        http.matchers.protocol
+        http.matchers.query
+        http.matchers.remote_ip
+        http.matchers.tls
+        http.matchers.url_pattern
+        http.matchers.vars
+        http.matchers.vars_regexp
+        http.precompressed.br
+        http.precompressed.gzip
+        http.precompressed.zstd
+        http.reverse_proxy.selection_policies.client_ip_hash
+        http.reverse_proxy.selection_policies.cookie
+        http.reverse_proxy.selection_policies.first
+        http.reverse_proxy.selection_policies.header
+        http.reverse_proxy.selection_policies.ip_hash
+        http.reverse_proxy.selection_policies.least_conn
+        http.reverse_proxy.selection_policies.query
+        http.reverse_proxy.selection_policies.random
+        http.reverse_proxy.selection_policies.random_choose
+        http.reverse_proxy.selection_policies.round_robin
+        http.reverse_proxy.selection_policies.uri_hash
+        http.reverse_proxy.selection_policies.weighted_round_robin
+        http.reverse_proxy.transport.fastcgi
+        http.reverse_proxy.transport.http
+        http.reverse_proxy.upstreams.a
+        http.reverse_proxy.upstreams.multi
+        http.reverse_proxy.upstreams.srv
+        pki
+        tls
+        tls.ca_pool.source.combined
+        tls.ca_pool.source.file
+        tls.ca_pool.source.http
+        tls.ca_pool.source.inline
+        tls.ca_pool.source.pki_intermediate
+        tls.ca_pool.source.pki_root
+        tls.ca_pool.source.storage
+        tls.ca_pool.source.system
+        tls.certificates.automate
+        tls.certificates.load_files
+        tls.certificates.load_folders
+        tls.certificates.load_pem
+        tls.certificates.load_storage
+        tls.client_auth.verifier.leaf
+        tls.ech.publishers.dns
+        tls.get_certificate.http
+        tls.get_certificate.tailscale
+        tls.handshake_match.local_ip
+        tls.handshake_match.not
+        tls.handshake_match.remote_ip
+        tls.handshake_match.sni
+        tls.handshake_match.sni_regexp
+        tls.issuance.acme
+        tls.issuance.internal
+        tls.issuance.zerossl
+        tls.leaf_cert_loader.file
+        tls.leaf_cert_loader.folder
+        tls.leaf_cert_loader.pem
+        tls.leaf_cert_loader.storage
+        tls.permission.http
+        tls.stek.distributed
+        tls.stek.standard
+
+          Standard modules: 136
+    caddy_conditional_write_test.go:49: pid=30167 cwd=/tmp/TestCaddyConditionalRootWrite1128311443/001 admin=unix/admin.sock current.json={
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{"http":{"servers":{"V10":{
+                                "listen":["127.0.0.1:60007"],
+                                "routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60006"}]}]}]
+                        }}}}
+                }
+    caddy_conditional_write_test.go:64: A GET /config/ -> 200 ETag="/config/ beaf89cc3f6eba9a" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"listen":["127.0.0.1:60007"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60006"}]}]}]}}}}}
+    caddy_conditional_write_test.go:65: B-initial GET /config/ -> 200 ETag="/config/ beaf89cc3f6eba9a" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"listen":["127.0.0.1:60007"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60006"}]}]}]}}}}}
+    caddy_conditional_write_test.go:65: B-initial client -> 127.0.0.1:60007 -> 200 V10 GET /probe?step=B-initial
+    caddy_conditional_write_test.go:72: A POST /config/ If-Match="/config/ beaf89cc3f6eba9a" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{"http":{"servers":{"A":{
+                                "listen":["127.0.0.1:60007"],
+                                "routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60012"}]}]}]
+                        }}}}
+                }
+    caddy_conditional_write_test.go:72: A POST -> 200
+    caddy_conditional_write_test.go:73: after-A GET /config/ -> 200 ETag="/config/ eaa8a0642ddbe4da" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"A":{"listen":["127.0.0.1:60007"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60012"}]}]}]}}}}}
+    caddy_conditional_write_test.go:73: after-A client -> 127.0.0.1:60007 -> 200 A GET /probe?step=after-A
+    caddy_conditional_write_test.go:79: B POST /config/ If-Match="/config/ beaf89cc3f6eba9a" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{"http":{"servers":{"B":{
+                                "listen":["127.0.0.1:60007"],
+                                "routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60015"}]}]}]
+                        }}}}
+                }
+    caddy_conditional_write_test.go:79: B POST -> 412 {"error":"If-Match header did not match current config hash"}
+    caddy_conditional_write_test.go:80: after-B GET /config/ -> 200 ETag="/config/ eaa8a0642ddbe4da" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"A":{"listen":["127.0.0.1:60007"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60012"}]}]}]}}}}}
+    caddy_conditional_write_test.go:80: after-B client -> 127.0.0.1:60007 -> 200 A GET /probe?step=after-B
+    caddy_conditional_write_test.go:86: occupied POST /config/ If-Match="/config/ eaa8a0642ddbe4da" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{"http":{"servers":{"B":{
+                                "listen":["127.0.0.1:60006"],
+                                "routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60015"}]}]}]
+                        }}}}
+                }
+    caddy_conditional_write_test.go:86: occupied POST -> 500 {"error":"loading new config: http app module: start: listening on 127.0.0.1:60006: listen tcp 127.0.0.1:60006: bind: address already in use"}
+    caddy_conditional_write_test.go:90: after-rejection GET /config/ -> 200 ETag="/config/ eaa8a0642ddbe4da" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"A":{"listen":["127.0.0.1:60007"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60012"}]}]}]}}}}}
+    caddy_conditional_write_test.go:90: after-rejection client -> 127.0.0.1:60007 -> 200 A GET /probe?step=after-rejection
+    caddy_conditional_write_test.go:97: external-start GET /config/ -> 200 ETag="/config/ eaa8a0642ddbe4da" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"A":{"listen":["127.0.0.1:60007"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60012"}]}]}]}}}}}
+    caddy_conditional_write_test.go:98: external-change POST /config/ If-Match="/config/ eaa8a0642ddbe4da" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{"http":{"servers":{"V10":{
+                                "listen":["127.0.0.1:60007"],
+                                "routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60006"}]}]}]
+                        }}}}
+                }
+    caddy_conditional_write_test.go:98: external-change POST -> 200
+    caddy_conditional_write_test.go:99: external-change GET /config/ -> 200 ETag="/config/ beaf89cc3f6eba9a" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"listen":["127.0.0.1:60007"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60006"}]}]}]}}}}}
+    caddy_conditional_write_test.go:99: external-change client -> 127.0.0.1:60007 -> 200 V10 GET /probe?step=external-change
+    caddy_conditional_write_test.go:100: external-restore POST /config/ If-Match="/config/ beaf89cc3f6eba9a" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{"http":{"servers":{"A":{
+                                "listen":["127.0.0.1:60007"],
+                                "routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60012"}]}]}]
+                        }}}}
+                }
+    caddy_conditional_write_test.go:100: external-restore POST -> 200
+    caddy_conditional_write_test.go:101: external-restore GET /config/ -> 200 ETag="/config/ eaa8a0642ddbe4da" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"A":{"listen":["127.0.0.1:60007"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:60012"}]}]}]}}}}}
+    caddy_conditional_write_test.go:101: external-restore client -> 127.0.0.1:60007 -> 200 A GET /probe?step=external-restore
+    caddy_conditional_write_test.go:102: same ETag before and after A -> V10 -> A: true
+--- PASS: TestCaddyConditionalRootWrite (0.10s)
+PASS
+ok      github.com/hackycy/hackycy-cli/acceptance       0.312s
