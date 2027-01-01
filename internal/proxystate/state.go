@@ -58,15 +58,17 @@ const (
 )
 
 type State struct {
-	blocks   sync.Map // pending logout request ID -> pendingLogout
-	dir      string
-	db       *sql.DB
-	now      func() time.Time
-	id       identity
-	run      runMarker
-	started  bool
-	phase    phase
-	complete bool
+	restrictions   sync.Map // user ID -> pending restriction
+	blocks         sync.Map // pending logout request ID -> pendingLogout
+	dir            string
+	db             *sql.DB
+	now            func() time.Time
+	id             identity
+	run            runMarker
+	started        bool
+	phase          phase
+	complete       bool
+	initialDeleted bool
 }
 
 func keyID(key []byte) string {
@@ -276,8 +278,13 @@ func (s *State) load(staged bool) error {
 		if !absent(s.path(PasswordFile)) {
 			return errFiles
 		}
-		var original string
-		if s.db.QueryRow("SELECT id FROM users WHERE username='admin'").Scan(&original) != nil || original != s.id.Admin {
+		// A recycled name never proves that the original identity survived.
+		// Only an audited deletion after initialization permits its absence.
+		var present bool
+		err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND username='admin'),
+ EXISTS(SELECT 1 FROM global_audit WHERE generation=? AND action='delete_user' AND subject=? AND outcome='committed')`,
+			s.id.Admin, s.id.Generation, s.id.Admin).Scan(&present, &s.initialDeleted)
+		if err != nil || present == s.initialDeleted || s.initialDeleted && s.phase != completed {
 			return errAccount
 		}
 	}

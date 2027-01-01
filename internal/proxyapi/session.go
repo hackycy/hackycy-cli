@@ -8,6 +8,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"strings"
 
 	strictjson "github.com/go-json-experiment/json"
 
@@ -24,7 +25,10 @@ func decode(w http.ResponseWriter, r *http.Request, body any) bool {
 		strictjson.Unmarshal(data, body, strictjson.RejectUnknownMembers(true)) == nil
 }
 
-var routes = map[string]struct{ method, action string }{
+type endpoint struct{ method, action string }
+
+var routes = map[string]endpoint{
+	"/api/v1/users":    {"GET", "list_users"},
 	"/api/v1/session":  {"GET", "initialize_session"},
 	"/api/v1/login":    {"POST", "login"},
 	"/api/v1/me":       {"GET", "me"},
@@ -33,13 +37,32 @@ var routes = map[string]struct{ method, action string }{
 	"/api/v1/logout":   {"POST", "logout"},
 }
 
+func routeFor(r *http.Request) (endpoint, string) {
+	if r.URL.Path == "/api/v1/users" && r.Method == "POST" {
+		return endpoint{"POST", "create_user"}, ""
+	}
+	if rest, ok := strings.CutPrefix(r.URL.Path, "/api/v1/users/"); ok {
+		id, op, found := strings.Cut(rest, "/")
+		if id != "" && !found {
+			return endpoint{"DELETE", "delete_user"}, id
+		}
+		if id != "" && found && userActions[op] != "" {
+			return endpoint{"POST", userActions[op]}, id
+		}
+	}
+	return routes[r.URL.Path], ""
+}
+
 func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	route, ok := routes[r.URL.Path]
-	if !ok {
+	route, target := routeFor(r)
+	if route.action == "" {
 		NotFound(w, r)
 		return
 	}
 	if r.Method != route.method {
+		if route.action == "list_users" {
+			route.method = "GET, POST"
+		}
 		w.Header().Set("Allow", route.method)
 		reject(h, w, r, 405, "method_not_allowed", "Use "+route.method)
 		return
@@ -52,10 +75,16 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reject(h, w, r, 403, "invalid_credentials", "Check authentication method and CSRF token")
 		return
 	}
+	if target != "" || route.action == "create_user" {
+		h.changeUser(w, r, req, route.action, target)
+		return
+	}
 	invalid := func() { sessionError(w, req.ID, h.state.InvalidInput(req, route.action)) }
 	result := map[string]any{"requestId": req.ID}
 	var err error
 	switch route.action {
+	case "list_users":
+		result["users"], err = h.state.Users(req)
 	case "initialize_session":
 		if r.Header.Get("Origin") == "" && r.Header.Get("Sec-Fetch-Site") != "same-origin" {
 			reject(h, w, r, 403, "origin_forbidden", "Same origin required")
@@ -125,6 +154,10 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func sessionError(w http.ResponseWriter, id string, err error) {
 	switch {
+	case errors.Is(err, proxystate.ErrAdministrator):
+		problem(w, id, 403, "administrator_required", "Control plane administrator required", "check_session")
+	case errors.Is(err, proxystate.ErrRestrictionPending):
+		problem(w, id, 503, "restriction_pending", "Account access blocked. Permanent restriction pending", "contact_operator")
 	case errors.Is(err, proxystate.ErrLogoutPending):
 		problem(w, id, 503, "logout_pending", "Session access blocked. Logout audit pending", "contact_operator")
 	case errors.Is(err, proxystate.ErrInvalidRequest):

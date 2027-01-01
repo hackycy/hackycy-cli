@@ -87,6 +87,20 @@ func (s *State) initialize(interactive bool, deliver func(string) error) error {
 			return err
 		}
 	}
+	if s.phase == completed {
+		var active, cleanup bool
+		if s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM users u JOIN global_audit a ON a.id=u.credential_version
+ WHERE u.administrator=1 AND u.enabled=1 AND a.generation=server.generation AND a.subject=u.id AND a.outcome='committed'),
+ cleanup_pending FROM server`).Scan(&active, &cleanup) != nil || !active {
+			return errAccount
+		}
+		if s.initialDeleted {
+			if cleanup {
+				return s.cleanupInitial(file)
+			}
+			return nil
+		}
+	}
 	var hash []byte
 	// The active credential's version is the ID of the audit event that
 	// issued it. Keep that event while active, independent of older history.
@@ -95,7 +109,9 @@ func (s *State) initialize(interactive bool, deliver func(string) error) error {
 	err := s.db.QueryRow(`SELECT u.password_hash, a.action, s.cleanup_pending, u.password_change_required
 		FROM server s JOIN users u ON u.id=s.initial_admin
 		JOIN global_audit a ON a.id=u.credential_version AND a.subject=u.id AND a.generation=s.generation
-		WHERE u.administrator=1 AND u.enabled=1 AND a.outcome='committed'`).
+		WHERE a.outcome='committed'
+ AND (u.administrator=1 OR EXISTS(SELECT 1 FROM global_audit WHERE action='revoke_administrator' AND subject=u.id AND generation=s.generation AND outcome='committed'))
+ AND (u.enabled=1 OR EXISTS(SELECT 1 FROM global_audit WHERE action='disable_user' AND subject=u.id AND generation=s.generation AND outcome='committed'))`).
 		Scan(&hash, &issuedBy, &cleanup, &required)
 	if err != nil {
 		return errAccount
@@ -110,8 +126,8 @@ func (s *State) initialize(interactive bool, deliver func(string) error) error {
 		if err != nil {
 			return err
 		}
-	case "reset_admin", "change_password":
-		if required != (issuedBy == "reset_admin") || (!required && s.phase != completed) {
+	case "reset_admin", "reset_password", "change_password":
+		if required != (issuedBy != "change_password") || (!required && s.phase != completed) {
 			return errAccount
 		}
 		if _, err := bcrypt.Cost(hash); err != nil || s.phase == accountCreated {

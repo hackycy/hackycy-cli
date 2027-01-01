@@ -30,14 +30,14 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/BrowserSession'}
         '403': &forbidden
-          description: 来源或令牌校验失败、尚须改密或当前密码不正确
+          description: 来源或令牌校验失败、尚须改密、当前密码不正确或缺少总控权限
           content: &problem
             application/json:
               schema: {$ref: '#/components/schemas/Problem'}
         '503': &unavailable
           description: |
             会话存储或审计不可用。先核对会话。logout_pending 表示当前访问已阻断，
-            持久撤销尚未确认，请联系运维人员核查。
+            持久撤销尚未确认。restriction_pending 表示目标账号已阻断，永久撤权待核实。请联系运维人员核查。
           content: *problem
         '405': &method
           description: 方法不支持，请核对 Allow 响应头
@@ -193,12 +193,146 @@ paths:
         '403': *forbidden
         '405': *method
         '503': *unavailable
+  /users:
+    get:
+      operationId: listUsers
+      summary: 总控管理员按用户名列出全部本地账号，不含密码或会话
+      security:
+        - bearer: []
+        - browser: []
+      responses:
+        '200':
+          description: 当前账号及状态
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [requestId, users]
+                properties:
+                  requestId: {type: string}
+                  users:
+                    type: array
+                    items: {$ref: '#/components/schemas/Account'}
+        '401': *unauthorized
+        '403': *forbidden
+        '405': *method
+        '503': *unavailable
+    post:
+      operationId: createUser
+      summary: 创建普通账号，临时密码仅在首次提交响应中交付
+      parameters:
+        - &key
+          name: Idempotency-Key
+          in: header
+          required: true
+          description: 每个操作使用独立键。结果不明时使用同一键和相同参数核对，不可更换键猜测。
+          schema: {type: string, minLength: 1, maxLength: 200, pattern: '^[^, ]+$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username]
+              properties:
+                username: {type: string, minLength: 1, maxLength: 64, description: 精确匹配，禁止首尾空白和控制字符}
+      responses:
+        '201': &changed
+          description: 重送返回原请求 ID、用户 ID 及处理结果，无临时密码。去重至少 24 小时，过期后仍须核实。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UserResult'}
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '405': *method
+        '409': &conflict
+          description: 用户名已占用、同一请求键用于不同操作或须保留另一位已启用且完成改密的总控管理员
+          content: *problem
+        '422':
+          description: 用户名不合法
+          content: *problem
+        '503': *unavailable
+  /users/{userId}/{action}:
+    post:
+      operationId: manageUser
+      summary: 总控管理员按稳定用户 ID 管理账号
+      description: 重置、禁用、总控身份变化和强制下线立即撤销全部会话。临时密码仅在首次重置的响应内交付。启用不会恢复旧会话。
+      parameters:
+        - *key
+        - &userId
+          name: userId
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+        - name: action
+          in: path
+          required: true
+          schema: {type: string, enum: [reset-password, disable, enable, grant-administrator, revoke-administrator, force-logout]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '200': *changed
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '404': &missing
+          description: 账号不存在或已删除
+          content: *problem
+        '405': *method
+        '409': *conflict
+        '503': *unavailable
+  /users/{userId}:
+    delete:
+      operationId: deleteUser
+      summary: 总控管理员永久删除账号并撤销全部会话及授权，历史保留原 ID
+      parameters: [*key, *userId]
+      responses:
+        '200': *changed
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '404': *missing
+        '405': *method
+        '409': *conflict
+        '503': *unavailable
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: opaque}
     browser: {type: apiKey, in: cookie, name: ycy_proxy_session}
     csrf: {type: apiKey, in: header, name: X-CSRF-Token}
   schemas:
+    UserResult:
+      type: object
+      additionalProperties: false
+      required: [requestId, userId, changed, replayed, deduplicateUntil]
+      properties:
+        requestId: {type: string, minLength: 1}
+        userId: {type: string, minLength: 1}
+        changed: {type: boolean}
+        replayed: {type: boolean}
+        deduplicateUntil: {type: string, format: date-time}
+        temporaryPassword: {type: string, format: password, minLength: 1}
+      if:
+        properties:
+          replayed: {const: true}
+      then:
+        not: {required: [temporaryPassword]}
+    Account:
+      type: object
+      additionalProperties: false
+      required: [userId, username, administrator, enabled, passwordChangeRequired]
+      properties:
+        userId: {type: string, minLength: 1}
+        username: {type: string, minLength: 1}
+        administrator: {type: boolean}
+        enabled: {type: boolean}
+        passwordChangeRequired: {type: boolean}
     BrowserSession:
       type: object
       additionalProperties: false
@@ -254,10 +388,14 @@ components:
           properties:
             code:
               type: string
-              enum: [invalid_request, invalid_credentials, unauthorized, wrong_password, invalid_password, password_change_required, origin_forbidden, csrf_required, method_not_allowed, session_unavailable, logout_pending]
+              enum: [restriction_pending, last_administrator, user_not_found, invalid_username, username_taken, idempotency_conflict, administrator_required, invalid_request, invalid_credentials, unauthorized, wrong_password, invalid_password, password_change_required, origin_forbidden, csrf_required, method_not_allowed, session_unavailable, logout_pending]
             message: {type: string}
             retryable: {type: boolean}
             nextAction:
               type: string
               enum: [check_request, login, check_password, change_password, check_session, contact_operator]
-            details: {type: object, additionalProperties: false}
+            details:
+              type: object
+              additionalProperties: false
+              properties:
+                field: {type: string, enum: [username, Idempotency-Key]}

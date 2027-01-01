@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../shared/components/ui/button'
 import { Input } from '../shared/components/ui/input'
 import * as api from './api'
+import UserDirectory from './users'
 
 type View = Session & { user?: User }
 
@@ -169,6 +170,9 @@ export default function Console() {
     void submit(signedOut ? 'login' : 'password', event.currentTarget)
   }
 
+  if (view && user?.administrator && window.location.pathname === '/users')
+    return <UserDirectory key={view.csrfToken} user={user} csrf={view.csrfToken} refresh={refresh} />
+
   return (
     <main className="grid min-h-dvh place-items-center bg-zinc-50 p-5 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
       <section className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm sm:p-10 dark:border-zinc-800 dark:bg-zinc-900">
@@ -239,6 +243,12 @@ export default function Console() {
                 <dd>{new Date(user.expiresAt).toLocaleString('zh-CN')}</dd>
               </div>
             </dl>
+            {user.administrator && (
+              <a href="/users" className="rounded-md border border-teal-600 px-4 py-2.5 text-center text-sm font-medium text-teal-800 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950">
+                用户管理
+              </a>
+            )}
+            {!user.administrator && window.location.pathname === '/users' && <p role="status" className="text-sm">此页面仅对总控管理员开放。</p>}
             <Button variant="default" className="h-10" onClick={() => setChange(true)} disabled={busy}>
               <KeyRound size={16} aria-hidden />
               修改密码

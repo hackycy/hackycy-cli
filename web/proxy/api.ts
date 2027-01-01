@@ -19,17 +19,20 @@ export class SessionError extends Error {
   }
 }
 
-async function request<T>(path: string, csrfToken?: string, data?: object): Promise<T> {
+async function request<T>(path: string, csrfToken?: string, data?: object, key?: string, method = data ? 'POST' : 'GET'): Promise<T> {
   const response = await fetch(`/api/v1/${path}`, {
     mode: 'same-origin',
     credentials: 'same-origin',
     redirect: 'error',
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
-    method: data ? 'POST' : 'GET',
-    headers: data
-      ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken ?? '' }
-      : { Accept: 'application/json' },
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(data && { 'Content-Type': 'application/json' }),
+      ...(method !== 'GET' && { 'X-CSRF-Token': csrfToken ?? '' }),
+      ...(key && { 'Idempotency-Key': key }),
+    },
     body: data ? JSON.stringify(data) : undefined,
   })
   const result = await response.json()
@@ -44,3 +47,38 @@ export const me = () => request<{ user: User }>('me')
 export const activity = (token: string) => request<{ user: User }>('activity', token, {})
 export const changePassword = (token: string, currentPassword: string, newPassword: string) => request<{ cleanupPending: boolean }>('password', token, { currentPassword, newPassword })
 export const logout = (token: string, scope: 'current' | 'all') => request('logout', token, { scope })
+
+export interface Account {
+  userId: string
+  username: string
+  administrator: boolean
+  enabled: boolean
+  passwordChangeRequired: boolean
+}
+
+export type UserAction = 'create' | 'reset-password' | 'grant-administrator' | 'revoke-administrator' | 'disable' | 'enable' | 'force-logout' | 'delete'
+
+export interface UserChange {
+  action: UserAction
+  username: string
+  userId?: string
+  key: string
+}
+
+export interface Receipt {
+  requestId: string
+  userId: string
+  changed: boolean
+  replayed: boolean
+  temporaryPassword?: string
+}
+
+export const listUsers = () => request<{ users: Account[] }>('users')
+
+export function changeUser(csrf: string, { action, userId, username, key }: UserChange) {
+  if (action === 'create')
+    return request<Receipt>('users', csrf, { username }, key)
+  if (action === 'delete')
+    return request<Receipt>(`users/${userId}`, csrf, undefined, key, 'DELETE')
+  return request<Receipt>(`users/${userId}/${action}`, csrf, {}, key)
+}

@@ -8,7 +8,7 @@ ycy proxy server -a ::1 -p 0
 ycy proxy server --state-dir ./server --instance-dir ./instances
 ```
 
-打开启动输出中的 `Console` 地址即可访问内嵌管理台。运行时无需 Node.js。当前版本支持登录、修改密码、查看本人会话及退出。环境管理、其他用户管理和 Agent 登记尚未开放。
+打开启动输出中的 `Console` 地址即可访问内嵌管理台。运行时无需 Node.js。登录后可修改密码、查看本人会话及退出。总控管理员还可进入「用户管理」。环境管理和 Agent 登记尚未开放。
 
 ## 首次启动与本机重置
 
@@ -22,7 +22,7 @@ ycy proxy server --state-dir ./server --instance-dir ./instances
 ycy proxy server --state-dir ./server --reset-admin admin
 ```
 
-该操作仅重置已有且启用的总控账号。它取得同一把目录锁，记录全局审计，更新密码校验信息和凭据版本，在终端交付一次临时密码后退出。不会监听端口或重建初始密码文件。交付中断需再次显式重置。初始和临时密码均标记为首次使用须改密。重置同时撤销该用户的全部会话。
+若初始管理员已降级、禁用或删除，改用当前总控管理员的用户名。该操作仅重置已有且启用的总控账号。它取得同一把目录锁，记录全局审计，更新密码校验信息和凭据版本，在终端交付一次临时密码后退出。不会监听端口或重建初始密码文件。交付中断需再次显式重置。初始和临时密码均标记为首次使用须改密。重置同时撤销该用户的全部会话。
 
 密码文件权限异常时，先核实归属、修复权限或安全移除该文件，再显式重置。重置提交后若中断，下次启动会续办旧文件清理。临时密码不会再次显示。
 
@@ -48,6 +48,29 @@ ycy proxy server --state-dir ./server --reset-admin admin
 
 浏览器先向同源 `GET /session` 取得 HttpOnly、SameSite=Strict 的 Cookie 和 `csrfToken`。HTTPS 下 Cookie 带 Secure。登录及之后的 POST 同时校验 Origin 和 `X-CSRF-Token`。登录成功后使用替换后的 Cookie 与令牌。浏览器刷新或主控重启后可重新初始化。
 
+## 用户管理
+
+总控管理员从总控进入「用户管理」，也可直接打开 `/users`。新建的是普通账号。用户名精确匹配，限 1 至 64 个字符，不含控制字符或首尾空白。创建或重置后请立即安全交付临时密码，确认保存后关闭提示。首次登录须改密。如果丢失响应，请先核对原请求，再按需要发起新的重置。
+
+账号列表显示稳定用户 ID、用户名、总控身份、启停及改密状态。重置、禁用、删除、授予或撤销总控权限都会撤销目标用户的全部会话。强制下线允许用户重新登录。启用不会恢复旧会话。删除永久撤销授权，同名新用户取得新 ID，历史保留原 ID。
+
+移交最后一个总控账号前，请先授予另一位用户总控权限，核实其已启用并完成改密。主控在提交时检查，若禁用、删除、降级或在线重置会令总控无人可用，返回 `409 last_administrator`。全部管理员无法登录时，请使用本机重置流程。
+
+### 脚本管理账号
+
+以下接口均要求已改密的总控会话，路径仍以 `/api/v1` 开头。每次写操作发送独立的 `Idempotency-Key` 请求头，建议用随机 UUID。浏览器的 DELETE 也需同源和防跨站校验。
+
+| 请求 | 请求体与结果 |
+| --- | --- |
+| `GET /users` | 查询 `users`。从中取得目标的 `userId`。普通用户返回 403 |
+| `POST /users` | 发送 `{"username":"lee"}`，成功返回 201 |
+| `POST /users/{userId}/{action}` | 发送 `{}`。操作为 `reset-password`、`disable`、`enable`、`grant-administrator`、`revoke-administrator` 或 `force-logout`，成功返回 200 |
+| `DELETE /users/{userId}` | 无请求体，成功返回 200 |
+
+成功时返回 `requestId`、`userId`、`changed`、`replayed` 和 `deduplicateUntil`。仅创建或重置的首次成功响应含 `temporaryPassword`。结果不明时使用相同身份、原键和原参数核对。管理台可点击「核对原请求」。重送必须仍有权限，重用键更改操作、对象或内容返回 409。去重至少 24 小时，到期不代表之前的操作未执行。核对当前状态请重新读取账号列表。
+
+如禁用、撤销总控权限或强制下线返回 `503 restriction_pending`，当前访问已阻断，永久撤权尚未确认。保留 `control/restriction-<requestId>.json`，恢复审计写入并重启主控，再核对账号状态和补录凭据。审计和独立记录均无法写入时，请先隔离管理入口，重启后核查并落实撤权再重新开放。
+
 ## 受限恢复
 
 主控在状态目录中核对 `identity.json`、独立的 `emergency.json` 以及 `control/` 中的数据库 `server.db`、主密钥 `master.key`、初始化记录 `initialization.json` 和运行记录 `run.json`。CLI 的 Fork 和 CM 配置与密钥另行保管。请分开保管主控数据库和配套主密钥，勿将整个目录当作备份。
@@ -70,6 +93,14 @@ FROM startup_audit ORDER BY recorded_at;
 ```sql
 SELECT recorded_at, generation, source, action, subject, reason, outcome, id, related
 FROM session_audit ORDER BY recorded_at;
+```
+
+从 `user_audit` 核对有请求键的账号变更。操作人和目标分别按 `actor_id` 和 `subject` 识别。重送的 `related` 指向原请求，`last_administrator` 说明拒绝原因。`force_logout` 与本人 `logout` 分别留痕。紧急阻断恢复后的 `recover_restriction` 在 `startup_audit` 中关联原请求。各环境的授权影响在 `environment_audit` 中按 `environment_id` 独立记录，`related` 指向全局请求。
+
+```sql
+SELECT recorded_at, generation, source, actor_id, actor_name, action, subject, subject_name,
+       reason, outcome, id, related
+FROM user_audit ORDER BY recorded_at;
 ```
 
 ## 页面与开发模式

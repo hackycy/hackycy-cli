@@ -120,6 +120,9 @@ func (s *State) resumeLogout(p pendingLogout) error {
 }
 
 func (s *State) blocked(user Session) bool {
+	if _, pending := s.restrictions.Load(user.UserID); pending {
+		return true
+	}
 	blocked := false
 	s.blocks.Range(func(_, value any) bool {
 		p := value.(pendingLogout)

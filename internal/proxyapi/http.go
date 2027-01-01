@@ -50,11 +50,18 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 }
 func problem(w http.ResponseWriter, id string, status int, code, message, next string) {
 	w.Header().Set("Content-Type", "application/json")
+	details := map[string]string{}
+	switch code {
+	case "invalid_username", "username_taken":
+		details["field"] = "username"
+	case "idempotency_conflict":
+		details["field"] = "Idempotency-Key"
+	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"requestId": id,
 		"error": map[string]any{
-			"code": code, "message": message, "retryable": false, "nextAction": next, "details": map[string]any{},
+			"code": code, "message": message, "retryable": false, "nextAction": next, "details": details,
 		},
 	})
 }
@@ -69,7 +76,8 @@ func origin(r *http.Request) string {
 func reject(next http.Handler, w http.ResponseWriter, r *http.Request, status int, code, message string) {
 	id := rand.Text()
 	if h, ok := next.(*sessionHandler); ok {
-		action := routes[r.URL.Path].action
+		route, _ := routeFor(r)
+		action := route.action
 		if action == "" {
 			action = "user_api"
 		}
