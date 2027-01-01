@@ -26,6 +26,17 @@ import (
 func TestCaddyManagementEndpointIsolation(t *testing.T) {
 	binary := caddyBinary(t)
 	logCaddyBuild(t, binary, t.TempDir())
+	for _, addressMode := range []string{"direct", "dns"} {
+		t.Run(addressMode+"/native-unsupported", func(t *testing.T) {
+			runIsolationCase(t, binary, addressMode, false)
+		})
+		t.Run(addressMode+"/isolated", func(t *testing.T) {
+			runIsolationCase(t, binary, addressMode, true)
+		})
+	}
+}
+
+func isolationEndpoints(t *testing.T) []*isolationEndpoint {
 	endpoints := []*isolationEndpoint{
 		newIsolationEndpoint(t, "business", "127.0.0.1", false),
 		newIsolationEndpoint(t, "caddy-admin", "127.0.0.1", true),
@@ -42,14 +53,7 @@ func TestCaddyManagementEndpointIsolation(t *testing.T) {
 		t.Log("UNVERIFIED: set YCY_CADDY_PRIVATE_IP to a local RFC 1918 address for the private business control")
 	}
 
-	for _, address := range []string{"direct", "dns"} {
-		t.Run(address+"/native-unsupported", func(t *testing.T) {
-			runIsolationCase(t, binary, endpoints, address, false)
-		})
-		t.Run(address+"/isolated", func(t *testing.T) {
-			runIsolationCase(t, binary, endpoints, address, true)
-		})
-	}
+	return endpoints
 }
 
 type isolationEndpoint struct {
@@ -102,32 +106,43 @@ func newIsolationEndpoint(t *testing.T, name, ip string, protected bool) *isolat
 	return endpoint
 }
 
-func runIsolationCase(t *testing.T, binary string, endpoints []*isolationEndpoint, address string, isolated bool) {
-	dir := t.TempDir()
-	t.Chdir(dir)
-	frontend := caddyFrontend(t)
+func isolationConfig(frontend, resolver string, endpoints []*isolationEndpoint, active bool) string {
 	var transport string
-	if address == "dns" {
-		resolver := startIsolationDNS(t, endpoints)
-		transport = fmt.Sprintf(`"transport":{"protocol":"http","resolver":{"addresses":[%q]}},`, resolver)
+	if resolver != "" {
+		transport = fmt.Sprintf(`,"transport":{"protocol":"http","resolver":{"addresses":[%q]}}`, resolver)
 	}
 	var routes []string
 	for _, e := range endpoints {
 		dial := e.address
-		if address == "dns" {
+		if resolver != "" {
 			dial = net.JoinHostPort(e.name+".isolation.test", portOf(e.address))
 		}
+		var checks string
+		if active {
+			checks = fmt.Sprintf(`,"health_checks":{"active":{"uri":"/health/%s","interval":"1s","timeout":"5s","fails":3,"passes":2}}`, e.name)
+		}
 		routes = append(routes, fmt.Sprintf(`{"match":[{"path":["/%s"]}],"handle":[{
-			"handler":"reverse_proxy","upstreams":[{"dial":%q}],%s
-			"health_checks":{"active":{"uri":"/health/%s","interval":"1s","timeout":"5s","fails":3,"passes":2}}
-		}]}`, e.name, dial, transport, e.name))
+			"handler":"reverse_proxy","upstreams":[{"dial":%q}]%s%s
+		}]}`, e.name, dial, transport, checks))
 	}
-	config := fmt.Sprintf(`{
+	return fmt.Sprintf(`{
 		"admin":{"listen":"unix/admin.sock","config":{"persist":false}},
 		"apps":{"http":{"servers":{"isolation":{
 			"listen":[%q],"routes":[%s]
 		}}}}
 	}`, frontend, strings.Join(routes, ","))
+}
+
+func runIsolationCase(t *testing.T, binary, addressMode string, isolated bool) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	endpoints := isolationEndpoints(t)
+	frontend := caddyFrontend(t)
+	var resolver string
+	if addressMode == "dns" {
+		resolver = startIsolationDNS(t, endpoints)
+	}
+	config := isolationConfig(frontend, resolver, endpoints, false)
 	writeRecoveryFile(t, "current.json", []byte(config))
 	cmd := caddyCommand(t.Context(), binary, dir, "run", "--config", "current.json")
 	if isolated {
@@ -148,7 +163,8 @@ func runIsolationCase(t *testing.T, binary string, endpoints []*isolationEndpoin
 	}
 	var logs bytes.Buffer
 	stop := startManagedCaddy(t, cmd, frontend, &logs)
-	readCaddyRoot(t, caddyClient("admin.sock"), "isolation", config)
+	admin := caddyClient("admin.sock")
+	tag := readCaddyRoot(t, admin, "isolation", config)
 	for _, e := range endpoints {
 		resp, err := caddyClient("").Get("http://" + frontend + "/" + e.name)
 		if err != nil {
@@ -166,6 +182,11 @@ func runIsolationCase(t *testing.T, binary string, endpoints []*isolationEndpoin
 		}
 		e.probeWebSocket(t, frontend, e.protected && isolated)
 	}
+	// A third failed check removes the upstream and yields 503 without
+	// dialing. Enable checks only after both client probes have dialed.
+	active := isolationConfig(frontend, resolver, endpoints, true)
+	postCaddyRoot(t, admin, "active", tag, active, http.StatusOK)
+	readCaddyRoot(t, admin, "active", active)
 	// Wait for periodic activity as well as the initial check. Verify the
 	// actual blocked dials separately after the process and stderr have drained.
 	deadline := time.Now().Add(5 * time.Second)
@@ -179,15 +200,15 @@ func runIsolationCase(t *testing.T, binary string, endpoints []*isolationEndpoin
 	}
 	stop()
 	for _, e := range endpoints {
-		if address == "dns" {
-			answers := e.answers.Swap(0)
+		if addressMode == "dns" {
+			answers := e.answers.Load()
 			t.Logf("%s.isolation.test -> %s A answers=%d", e.name, e.address, answers)
 			if answers == 0 {
 				t.Errorf("missing DNS evidence for %s", e.name)
 			}
 		}
-		tcp, requests, upgrades := e.tcp.Swap(0), e.requests.Swap(0), e.upgrades.Swap(0)
-		health := e.health.Swap(0)
+		tcp, requests, upgrades := e.tcp.Load(), e.requests.Load(), e.upgrades.Load()
+		health := e.health.Load()
 		t.Logf("%s %s TCP=%d HTTP=%d WebSocket=%d health=%d", e.name, e.address, tcp, requests, upgrades, health)
 		if isolated && e.protected {
 			if tcp != 0 || requests != 0 || upgrades != 0 || health != 0 {
