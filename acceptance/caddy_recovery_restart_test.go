@@ -345,6 +345,28 @@ type recoveryRevision struct {
 
 func prepareRevision(t *testing.T, name, frontend string) recoveryRevision {
 	t.Helper()
+	cert := caddyTestCertificate(t, name, []string{recoveryHost}, nil)
+	backend := caddyBackend(t, name)
+
+	config := fmt.Sprintf(`{
+		"admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+		"apps":{
+			"tls":{"certificates":{"load_files":[{"certificate":"%[1]s/cert.pem","key":"%[1]s/key.pem"}]}},
+			"http":{"servers":{"%[1]s":{
+				"listen":[%[2]q],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+				"routes":[{"match":[{"host":[%[3]q]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":%[4]q}]}]}]
+			}}}
+		}
+	}`, name, frontend, recoveryHost, backend)
+	writeRecoveryFile(t, name+"/config.json", []byte(config))
+	record := fmt.Appendf(nil, "instance=A revision=%s config=%x leaf=%x", name, sha256.Sum256([]byte(config)), sha256.Sum256(cert.Raw))
+	writeRecoveryFile(t, name+"/manifest", record)
+	t.Logf("%s backend=%s %s", name, backend, record)
+	return recoveryRevision{name, config, frontend, cert, record}
+}
+
+func caddyTestCertificate(t *testing.T, name string, names []string, ips []net.IP) *x509.Certificate {
+	t.Helper()
 	if err := os.Mkdir(name, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +379,8 @@ func prepareRevision(t *testing.T, name, frontend string) recoveryRevision {
 		t.Fatal(err)
 	}
 	template := &x509.Certificate{
-		DNSNames:    []string{recoveryHost},
+		DNSNames:    names,
+		IPAddresses: ips,
 		NotBefore:   time.Now().Add(-time.Minute),
 		NotAfter:    time.Now().Add(time.Hour),
 		KeyUsage:    x509.KeyUsageDigitalSignature,
@@ -373,23 +396,7 @@ func prepareRevision(t *testing.T, name, frontend string) recoveryRevision {
 	}
 	writeRecoveryFile(t, name+"/cert.pem", pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 	writeRecoveryFile(t, name+"/key.pem", pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}))
-	backend := caddyBackend(t, name)
-
-	config := fmt.Sprintf(`{
-		"admin":{"listen":"unix/admin.sock","config":{"persist":false}},
-		"apps":{
-			"tls":{"certificates":{"load_files":[{"certificate":"%[1]s/cert.pem","key":"%[1]s/key.pem"}]}},
-			"http":{"servers":{"%[1]s":{
-				"listen":[%[2]q],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
-				"routes":[{"match":[{"host":[%[3]q]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":%[4]q}]}]}]
-			}}}
-		}
-	}`, name, frontend, recoveryHost, backend)
-	writeRecoveryFile(t, name+"/config.json", []byte(config))
-	record := fmt.Appendf(nil, "instance=A revision=%s config=%x leaf=%x", name, sha256.Sum256([]byte(config)), sha256.Sum256(der))
-	writeRecoveryFile(t, name+"/manifest", record)
-	t.Logf("%s backend=%s %s", name, backend, record)
-	return recoveryRevision{name, config, frontend, cert, record}
+	return cert
 }
 
 func writeRecoveryFile(t *testing.T, path string, body []byte) {

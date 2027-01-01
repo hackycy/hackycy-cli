@@ -1,0 +1,426 @@
+=== RUN   TestCaddyCertificateSelection
+    caddy_certificate_selection_test.go:35: 2027-01-01T05:05:52Z darwin/arm64 go1.27.5 binary sha256=151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd
+    caddy_certificate_selection_test.go:35: caddy version: v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
+    caddy_certificate_selection_test.go:35: caddy list-modules: admin.api.load
+        admin.api.metrics
+        admin.api.pki
+        admin.api.reverse_proxy
+        caddy.adapters.caddyfile
+        caddy.config_loaders.http
+        caddy.filesystems
+        caddy.listeners.http_redirect
+        caddy.listeners.proxy_protocol
+        caddy.listeners.tls
+        caddy.logging.cores.mock
+        caddy.logging.encoders.append
+        caddy.logging.encoders.console
+        caddy.logging.encoders.filter
+        caddy.logging.encoders.filter.cookie
+        caddy.logging.encoders.filter.delete
+        caddy.logging.encoders.filter.hash
+        caddy.logging.encoders.filter.ip_mask
+        caddy.logging.encoders.filter.multi_regexp
+        caddy.logging.encoders.filter.query
+        caddy.logging.encoders.filter.regexp
+        caddy.logging.encoders.filter.rename
+        caddy.logging.encoders.filter.replace
+        caddy.logging.encoders.filter.set_cookie
+        caddy.logging.encoders.journald
+        caddy.logging.encoders.json
+        caddy.logging.writers.discard
+        caddy.logging.writers.file
+        caddy.logging.writers.net
+        caddy.logging.writers.stderr
+        caddy.logging.writers.stdout
+        caddy.network_proxy.none
+        caddy.network_proxy.url
+        caddy.storage.file_system
+        events
+        http
+        http.authentication.hashes.argon2id
+        http.authentication.hashes.bcrypt
+        http.authentication.providers.http_basic
+        http.encoders.gzip
+        http.encoders.zstd
+        http.handlers.acme_server
+        http.handlers.authentication
+        http.handlers.copy_response
+        http.handlers.copy_response_headers
+        http.handlers.encode
+        http.handlers.error
+        http.handlers.file_server
+        http.handlers.headers
+        http.handlers.intercept
+        http.handlers.invoke
+        http.handlers.log_append
+        http.handlers.map
+        http.handlers.metrics
+        http.handlers.push
+        http.handlers.request_body
+        http.handlers.reverse_proxy
+        http.handlers.rewrite
+        http.handlers.static_response
+        http.handlers.subroute
+        http.handlers.templates
+        http.handlers.timeouts
+        http.handlers.tracing
+        http.handlers.vars
+        http.ip_sources.static
+        http.matchers.client_ip
+        http.matchers.expression
+        http.matchers.file
+        http.matchers.header
+        http.matchers.header_regexp
+        http.matchers.host
+        http.matchers.method
+        http.matchers.not
+        http.matchers.path
+        http.matchers.path_regexp
+        http.matchers.protocol
+        http.matchers.query
+        http.matchers.remote_ip
+        http.matchers.tls
+        http.matchers.url_pattern
+        http.matchers.vars
+        http.matchers.vars_regexp
+        http.precompressed.br
+        http.precompressed.gzip
+        http.precompressed.zstd
+        http.reverse_proxy.selection_policies.client_ip_hash
+        http.reverse_proxy.selection_policies.cookie
+        http.reverse_proxy.selection_policies.first
+        http.reverse_proxy.selection_policies.header
+        http.reverse_proxy.selection_policies.ip_hash
+        http.reverse_proxy.selection_policies.least_conn
+        http.reverse_proxy.selection_policies.query
+        http.reverse_proxy.selection_policies.random
+        http.reverse_proxy.selection_policies.random_choose
+        http.reverse_proxy.selection_policies.round_robin
+        http.reverse_proxy.selection_policies.uri_hash
+        http.reverse_proxy.selection_policies.weighted_round_robin
+        http.reverse_proxy.transport.fastcgi
+        http.reverse_proxy.transport.http
+        http.reverse_proxy.upstreams.a
+        http.reverse_proxy.upstreams.multi
+        http.reverse_proxy.upstreams.srv
+        pki
+        tls
+        tls.ca_pool.source.combined
+        tls.ca_pool.source.file
+        tls.ca_pool.source.http
+        tls.ca_pool.source.inline
+        tls.ca_pool.source.pki_intermediate
+        tls.ca_pool.source.pki_root
+        tls.ca_pool.source.storage
+        tls.ca_pool.source.system
+        tls.certificates.automate
+        tls.certificates.load_files
+        tls.certificates.load_folders
+        tls.certificates.load_pem
+        tls.certificates.load_storage
+        tls.client_auth.verifier.leaf
+        tls.ech.publishers.dns
+        tls.get_certificate.http
+        tls.get_certificate.tailscale
+        tls.handshake_match.local_ip
+        tls.handshake_match.not
+        tls.handshake_match.remote_ip
+        tls.handshake_match.sni
+        tls.handshake_match.sni_regexp
+        tls.issuance.acme
+        tls.issuance.internal
+        tls.issuance.zerossl
+        tls.leaf_cert_loader.file
+        tls.leaf_cert_loader.folder
+        tls.leaf_cert_loader.pem
+        tls.leaf_cert_loader.storage
+        tls.permission.http
+        tls.stek.distributed
+        tls.stek.standard
+
+          Standard modules: 136
+=== RUN   TestCaddyCertificateSelection/http-only
+    caddy_certificate_selection_test.go:37: pid=7707 cwd=/tmp/TestCaddyCertificateSelectionhttp-only1016750084/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_certificate_selection_test.go:37: wildcard GET /config/ -> 200 ETag="/config/ d73dbbe57783b5cb" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57353"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57355"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57354{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57354"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57356"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{}]}}},"tls":{"automation":{"renew_interval":"1s"},"certificates":{"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:38: local 127.0.0.1:57354 SNI=other.selection.test leaf=5ff99f5ce537ec40228baf8516a4556dc69c66394a46deb5554b1bc911bede92 SAN=[*.selection.test] key=ECDSA issuer="" validity=2027-01-01 05:04:52 +0000 UTC to 2027-01-01 06:05:52 +0000 UTC
+    caddy_certificate_selection_test.go:38: 2027-01-01 05:05:52.606544 +0000 UTC entry https://other.selection.test:57354/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57354 Host=other.selection.test:57354 backend delta exact=0 wildcard=1
+    caddy_certificate_selection_test.go:38: entry SNI=other.selection.test leaf=5ff99f5ce537ec40228baf8516a4556dc69c66394a46deb5554b1bc911bede92 verified=true resumed=false
+    caddy_certificate_selection_test.go:38: response=200 Location=[] redirect-owner="" body="wildcard GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:39: 2027-01-01 05:05:52.607087 +0000 UTC entry http://plain.selection.test:57353/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57353 Host=plain.selection.test:57353 backend delta exact=1 wildcard=0
+    caddy_certificate_selection_test.go:39: response=200 Location=[] redirect-owner="" body="exact GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:40: local 127.0.0.1:57354 SNI=plain.selection.test error=remote error: tls: internal error
+    caddy_certificate_selection_test.go:40: 2027-01-01 05:05:52.607697 +0000 UTC entry https://plain.selection.test:57354/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57354 Host=plain.selection.test:57354 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:40: entry TLS: Get "https://plain.selection.test:57354/Docs/a%2Fb?x=2&x=1": remote error: tls: internal error
+    caddy_conditional_write_test.go:159: Caddy pid=7707 stopped: signal: killed
+=== RUN   TestCaddyCertificateSelection/port
+    caddy_certificate_selection_test.go:43: pid=7708 cwd=/tmp/TestCaddyCertificateSelectionport269113452/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_certificate_selection_test.go:43: wildcard GET /config/ -> 200 ETag="/config/ 084daf85d77841df" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57366"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57368"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57367{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57367"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57369"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{}]}}},"tls":{"automation":{"renew_interval":"1s"},"certificates":{"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:45: 2027-01-01 05:05:52.633968 +0000 UTC entry http://plain.selection.test:57366/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57366 Host=plain.selection.test:8443 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:45: response=421 Location=[] redirect-owner="" body=""
+    caddy_certificate_selection_test.go:46: local 127.0.0.1:57367 SNI=other.selection.test leaf=dcf64d3b3f186e89219cc79873067fbb2d02e6677c95259556d0168327a7f61c SAN=[*.selection.test] key=ECDSA issuer="" validity=2027-01-01 05:04:52 +0000 UTC to 2027-01-01 06:05:52 +0000 UTC
+    caddy_certificate_selection_test.go:46: 2027-01-01 05:05:52.6356 +0000 UTC entry https://other.selection.test:57367/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57367 Host=other.selection.test:8443 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:46: entry SNI=other.selection.test leaf=dcf64d3b3f186e89219cc79873067fbb2d02e6677c95259556d0168327a7f61c verified=true resumed=false
+    caddy_certificate_selection_test.go:46: response=421 Location=[] redirect-owner="" body=""
+    caddy_certificate_selection_test.go:47: 2027-01-01 05:05:52.63587 +0000 UTC entry http://other.selection.test:57366/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57366 Host=other.selection.test:57366 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:47: response=308 Location=["https://other.selection.test:57367/Docs/a%2Fb?x=2&x=1"] redirect-owner="" body=""
+    caddy_certificate_selection_test.go:48: 2027-01-01 05:05:52.636095 +0000 UTC entry http://other.selection.test:57366/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57366 Host=other.selection.test:8443 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:48: response=421 Location=[] redirect-owner="" body=""
+    caddy_certificate_selection_test.go:49: local 127.0.0.1:57367 SNI=other.selection.test leaf=dcf64d3b3f186e89219cc79873067fbb2d02e6677c95259556d0168327a7f61c SAN=[*.selection.test] key=ECDSA issuer="" validity=2027-01-01 05:04:52 +0000 UTC to 2027-01-01 06:05:52 +0000 UTC
+    caddy_certificate_selection_test.go:49: 2027-01-01 05:05:52.637348 +0000 UTC entry https://other.selection.test:57367/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57367 Host=plain.selection.test:57367 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:49: entry SNI=other.selection.test leaf=dcf64d3b3f186e89219cc79873067fbb2d02e6677c95259556d0168327a7f61c verified=true resumed=false
+    caddy_certificate_selection_test.go:49: response=421 Location=[] redirect-owner="" body=""
+    caddy_conditional_write_test.go:159: Caddy pid=7708 stopped: signal: killed
+=== RUN   TestCaddyCertificateSelection/protocol
+    caddy_certificate_selection_test.go:52: pid=7710 cwd=/tmp/TestCaddyCertificateSelectionprotocol4016586116/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_certificate_selection_test.go:52: wildcard GET /config/ -> 200 ETag="/config/ 7c45493f0967b620" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57379"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57381"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57380{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57380"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57382"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{}]}}},"tls":{"automation":{"renew_interval":"1s"},"certificates":{"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:54: 2027-01-01 05:05:52.667741 +0000 UTC entry http://other.selection.test:57380/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57380 Host=other.selection.test:57380 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:54: response=400 Location=[] redirect-owner="" body="Client sent an HTTP request to an HTTPS server.\n"
+    caddy_certificate_selection_test.go:55: local 127.0.0.1:57379 SNI=other.selection.test error=tls: first record does not look like a TLS handshake
+    caddy_certificate_selection_test.go:55: 2027-01-01 05:05:52.668528 +0000 UTC entry https://other.selection.test:57379/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57379 Host=other.selection.test:57379 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:55: entry TLS: Get "https://other.selection.test:57379/Docs/a%2Fb?x=2&x=1": http: server gave HTTP response to HTTPS client
+    caddy_certificate_selection_test.go:56: GET https://other.selection.test:57379/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57379 status=421 Location=[] exact=0 wildcard=0
+    caddy_certificate_selection_test.go:57: local 127.0.0.1:57380 SNI=other.selection.test leaf=771e8107203114fa8314f7af7f59f3ff591dec7990ddc02b9c979454328f439e
+    caddy_certificate_selection_test.go:57: entry SNI=other.selection.test verified leaf=771e8107203114fa8314f7af7f59f3ff591dec7990ddc02b9c979454328f439e
+    caddy_certificate_selection_test.go:57: GET http://other.selection.test:57380/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57380 status=421 Location=[] exact=0 wildcard=0
+    caddy_conditional_write_test.go:159: Caddy pid=7710 stopped: signal: killed
+=== RUN   TestCaddyCertificateSelection/default-borrows-wildcard
+    caddy_certificate_selection_test.go:63: pid=7711 cwd=/tmp/TestCaddyCertificateSelectiondefault-borrows-wildcard2461437487/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_certificate_selection_test.go:63: wildcard GET /config/ -> 200 ETag="/config/ 3b977516f16de4bc" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57391"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57393"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57392{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57392"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57394"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{}]}}},"tls":{"automation":{"renew_interval":"1s"},"certificates":{"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:64: Pebble DNS=127.0.0.1:57399 HTTP-01 relay=http://127.0.0.1:57398 -> 127.0.0.1:57391 config={"pebble":{
+                "listenAddress":"127.0.0.1:57400","managementListenAddress":"127.0.0.1:57397","certificate":"pebble/cert.pem","privateKey":"pebble/key.pem",
+                "httpPort":57398,"keyAlgorithm":"ecdsa","profiles":{"default":{"description":"T03","validityPeriod":30}}
+            }}
+    caddy_certificate_selection_test.go:393: github.com/letsencrypt/pebble/v2/cmd/pebble-challtestsrv v2.10.3 h1:Zg/Rq9T8FvNMvfLvi3k+dXmrwgDnG9neRpeaJY2hwVM= pid=7712
+    caddy_certificate_selection_test.go:393: github.com/letsencrypt/pebble/v2/cmd/pebble v2.10.3 h1:Zg/Rq9T8FvNMvfLvi3k+dXmrwgDnG9neRpeaJY2hwVM= pid=7713
+    caddy_certificate_selection_test.go:65: default POST /config/ If-Match="/config/ 3b977516f16de4bc" {
+                "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                "apps":{
+                    "tls":{"automation":{"renew_interval":"1s","policies":[{"renewal_window_ratio":0.75,"key_type":"rsa2048","issuers":[{
+                    "module":"acme","ca":"https://127.0.0.1:57400/dir","test_ca":"https://127.0.0.1:57400/dir","trusted_roots_pem_files":["pebble/cert.pem"],
+                    "challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57391},"tls-alpn":{"disabled":true}}
+                }]}]},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}},
+                    "http":{"servers":{
+                        "clear":{"listen":["127.0.0.1:57391"],"automatic_https":{"disable":true},"routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
+                    "headers":{"Location":["https://app.selection.test:57392{http.request.uri}"],"X-T03-Owner":["exact"]}}]},
+                            {"match":[{"host":["plain.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57393"}]}]},
+                            {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
+                                "headers":{"Location":["https://{http.request.host}:57392{http.request.uri}"]}}]}
+                        ]},
+                        "secure":{"listen":["127.0.0.1:57392"],"automatic_https":{"disable":true},"protocols":["h1"],
+                            "strict_sni_host":true,"tls_connection_policies":[{"match":{"sni":["plain.selection.test"]},"drop":true},{}],
+                            "routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57393"}]}]},
+                                {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57394"}]}]}
+                            ]}
+                    }}
+                }
+            }
+    caddy_certificate_selection_test.go:65: default POST -> 200
+    caddy_certificate_selection_test.go:65: default GET /config/ -> 200 ETag="/config/ 02ee7a85668a7f67" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57391"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://app.selection.test:57392{http.request.uri}"],"X-T03-Owner":["exact"]},"status_code":308}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57393"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57392{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57392"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57393"}]}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57394"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{}]}}},"tls":{"automation":{"policies":[{"issuers":[{"ca":"https://127.0.0.1:57400/dir","challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57391},"tls-alpn":{"disabled":true}},"module":"acme","test_ca":"https://127.0.0.1:57400/dir","trusted_roots_pem_files":["pebble/cert.pem"]}],"key_type":"rsa2048","renewal_window_ratio":0.75}],"renew_interval":"1s"},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:66: 2027-01-01 05:05:52.843755 +0000 UTC HTTP-01 pending for app.selection.test path sha256=533796f2601fb1c07f6da47b7095246822c96b7586ef9b00d9fb8fede4461311
+    caddy_certificate_selection_test.go:67: 2027-01-01 05:05:52.844027 +0000 UTC entry http://app.selection.test:57391/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57391 Host=app.selection.test:57391 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:67: response=308 Location=["https://app.selection.test:57392/Docs/a%2Fb?x=2&x=1"] redirect-owner="exact" body=""
+    caddy_certificate_selection_test.go:68: local 127.0.0.1:57392 SNI=app.selection.test leaf=a75c6af286f1838e940b2a7d45b7341e13e3790d07471b512580d58f3c34995c SAN=[*.selection.test] key=ECDSA issuer="" validity=2027-01-01 05:04:52 +0000 UTC to 2027-01-01 06:05:52 +0000 UTC
+    caddy_certificate_selection_test.go:68: 2027-01-01 05:05:52.845853 +0000 UTC entry https://app.selection.test:57392/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57392 Host=app.selection.test:57392 backend delta exact=1 wildcard=0
+    caddy_certificate_selection_test.go:68: entry SNI=app.selection.test leaf=a75c6af286f1838e940b2a7d45b7341e13e3790d07471b512580d58f3c34995c verified=true resumed=false
+    caddy_certificate_selection_test.go:68: response=200 Location=[] redirect-owner="" body="exact GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:69: UNSUPPORTED: pending exact SNI used wildcard certificate
+    caddy_certificate_selection_test.go:431: 2027-01-01 05:05:52.845891 +0000 UTC releasing HTTP-01 for app.selection.test
+    caddy_certificate_selection_test.go:71: 2027-01-01 05:05:53.468113 +0000 UTC Pebble serial=3ad7f9b5bce1e267 status=Valid leaf=e841e67e9c7613d653553d558704be4646782c1b59adca51474a21cbbe1b9045
+    caddy_certificate_selection_test.go:72: local 127.0.0.1:57392 SNI=app.selection.test leaf=e841e67e9c7613d653553d558704be4646782c1b59adca51474a21cbbe1b9045 SAN=[app.selection.test] key=RSA issuer="CN=Pebble Intermediate CA 088f6f" validity=2027-01-01 05:05:53 +0000 UTC to 2027-01-01 05:06:22 +0000 UTC
+    caddy_certificate_selection_test.go:72: 2027-01-01 05:05:53.477044 +0000 UTC entry https://app.selection.test:57392/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57392 Host=app.selection.test:57392 backend delta exact=1 wildcard=0
+    caddy_certificate_selection_test.go:72: entry SNI=app.selection.test leaf=e841e67e9c7613d653553d558704be4646782c1b59adca51474a21cbbe1b9045 verified=true resumed=false
+    caddy_certificate_selection_test.go:72: response=200 Location=[] redirect-owner="" body="exact GET /Docs/a%2Fb?x=2&x=1"
+    caddy_conditional_write_test.go:159: Caddy pid=7711 stopped: signal: killed
+=== RUN   TestCaddyCertificateSelection/same-algorithm-borrows-wildcard
+    caddy_certificate_selection_test.go:63: pid=7714 cwd=/tmp/TestCaddyCertificateSelectionsame-algorithm-borrows-wildcard4019737970/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_certificate_selection_test.go:63: wildcard GET /config/ -> 200 ETag="/config/ 11140734e4a067a3" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57439"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57441"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57440{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57440"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57442"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{}]}}},"tls":{"automation":{"renew_interval":"1s"},"certificates":{"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:64: Pebble DNS=127.0.0.1:57448 HTTP-01 relay=http://127.0.0.1:57447 -> 127.0.0.1:57439 config={"pebble":{
+                "listenAddress":"127.0.0.1:57449","managementListenAddress":"127.0.0.1:57446","certificate":"pebble/cert.pem","privateKey":"pebble/key.pem",
+                "httpPort":57447,"keyAlgorithm":"ecdsa","profiles":{"default":{"description":"T03","validityPeriod":30}}
+            }}
+    caddy_certificate_selection_test.go:393: github.com/letsencrypt/pebble/v2/cmd/pebble-challtestsrv v2.10.3 h1:Zg/Rq9T8FvNMvfLvi3k+dXmrwgDnG9neRpeaJY2hwVM= pid=7715
+    caddy_certificate_selection_test.go:393: github.com/letsencrypt/pebble/v2/cmd/pebble v2.10.3 h1:Zg/Rq9T8FvNMvfLvi3k+dXmrwgDnG9neRpeaJY2hwVM= pid=7716
+    caddy_certificate_selection_test.go:65: same-algorithm POST /config/ If-Match="/config/ 11140734e4a067a3" {
+                "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                "apps":{
+                    "tls":{"automation":{"renew_interval":"1s","policies":[{"renewal_window_ratio":0.75,"key_type":"p256","issuers":[{
+                    "module":"acme","ca":"https://127.0.0.1:57449/dir","test_ca":"https://127.0.0.1:57449/dir","trusted_roots_pem_files":["pebble/cert.pem"],
+                    "challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57439},"tls-alpn":{"disabled":true}}
+                }]}]},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}},
+                    "http":{"servers":{
+                        "clear":{"listen":["127.0.0.1:57439"],"automatic_https":{"disable":true},"routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
+                    "headers":{"Location":["https://app.selection.test:57440{http.request.uri}"],"X-T03-Owner":["exact"]}}]},
+                            {"match":[{"host":["plain.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57441"}]}]},
+                            {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
+                                "headers":{"Location":["https://{http.request.host}:57440{http.request.uri}"]}}]}
+                        ]},
+                        "secure":{"listen":["127.0.0.1:57440"],"automatic_https":{"disable":true},"protocols":["h1"],
+                            "strict_sni_host":true,"tls_connection_policies":[{"match":{"sni":["plain.selection.test"]},"drop":true},{"match":{"sni":["app.selection.test"]},"certificate_selection":{"public_key_algorithm":"ecdsa"}},{}],
+                            "routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57441"}]}]},
+                                {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57442"}]}]}
+                            ]}
+                    }}
+                }
+            }
+    caddy_certificate_selection_test.go:65: same-algorithm POST -> 200
+    caddy_certificate_selection_test.go:65: same-algorithm GET /config/ -> 200 ETag="/config/ 597fbb6fb75d9332" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57439"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://app.selection.test:57440{http.request.uri}"],"X-T03-Owner":["exact"]},"status_code":308}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57441"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57440{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57440"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57441"}]}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57442"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{"certificate_selection":{"public_key_algorithm":"ecdsa"},"match":{"sni":["app.selection.test"]}},{}]}}},"tls":{"automation":{"policies":[{"issuers":[{"ca":"https://127.0.0.1:57449/dir","challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57439},"tls-alpn":{"disabled":true}},"module":"acme","test_ca":"https://127.0.0.1:57449/dir","trusted_roots_pem_files":["pebble/cert.pem"]}],"key_type":"p256","renewal_window_ratio":0.75}],"renew_interval":"1s"},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:66: 2027-01-01 05:05:53.601552 +0000 UTC HTTP-01 pending for app.selection.test path sha256=f64e561b5ffb59a1cb3fccedd8b992b9a9975655fa37cb5a824b66ce038737c4
+    caddy_certificate_selection_test.go:67: 2027-01-01 05:05:53.602035 +0000 UTC entry http://app.selection.test:57439/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57439 Host=app.selection.test:57439 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:67: response=308 Location=["https://app.selection.test:57440/Docs/a%2Fb?x=2&x=1"] redirect-owner="exact" body=""
+    caddy_certificate_selection_test.go:68: local 127.0.0.1:57440 SNI=app.selection.test leaf=4c3fff9554987a0bf86dfbce2e2997b92cec414c98216ff66743067f35c271d1 SAN=[*.selection.test] key=ECDSA issuer="" validity=2027-01-01 05:04:53 +0000 UTC to 2027-01-01 06:05:53 +0000 UTC
+    caddy_certificate_selection_test.go:68: 2027-01-01 05:05:53.604432 +0000 UTC entry https://app.selection.test:57440/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57440 Host=app.selection.test:57440 backend delta exact=1 wildcard=0
+    caddy_certificate_selection_test.go:68: entry SNI=app.selection.test leaf=4c3fff9554987a0bf86dfbce2e2997b92cec414c98216ff66743067f35c271d1 verified=true resumed=false
+    caddy_certificate_selection_test.go:68: response=200 Location=[] redirect-owner="" body="exact GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:69: UNSUPPORTED: pending exact SNI used wildcard certificate
+    caddy_certificate_selection_test.go:431: 2027-01-01 05:05:53.604493 +0000 UTC releasing HTTP-01 for app.selection.test
+    caddy_certificate_selection_test.go:71: 2027-01-01 05:05:54.223481 +0000 UTC Pebble serial=3b6b1c6445fb65e2 status=Valid leaf=be7dab464bfa324db6882f95dab0d4e2d8649945c5b85e98beafaabd142dd379
+    caddy_certificate_selection_test.go:72: local 127.0.0.1:57440 SNI=app.selection.test leaf=be7dab464bfa324db6882f95dab0d4e2d8649945c5b85e98beafaabd142dd379 SAN=[app.selection.test] key=ECDSA issuer="CN=Pebble Intermediate CA 7f76e0" validity=2027-01-01 05:05:53 +0000 UTC to 2027-01-01 05:06:22 +0000 UTC
+    caddy_certificate_selection_test.go:72: 2027-01-01 05:05:54.228239 +0000 UTC entry https://app.selection.test:57440/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57440 Host=app.selection.test:57440 backend delta exact=1 wildcard=0
+    caddy_certificate_selection_test.go:72: entry SNI=app.selection.test leaf=be7dab464bfa324db6882f95dab0d4e2d8649945c5b85e98beafaabd142dd379 verified=true resumed=false
+    caddy_certificate_selection_test.go:72: response=200 Location=[] redirect-owner="" body="exact GET /Docs/a%2Fb?x=2&x=1"
+    caddy_conditional_write_test.go:159: Caddy pid=7714 stopped: signal: killed
+=== RUN   TestCaddyCertificateSelection/automatic
+    caddy_certificate_selection_test.go:79: pid=7718 cwd=/tmp/TestCaddyCertificateSelectionautomatic2928909524/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_certificate_selection_test.go:79: wildcard GET /config/ -> 200 ETag="/config/ c8b7d1a56d73636a" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57485"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57486{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57486"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57488"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{}]}}},"tls":{"automation":{"renew_interval":"1s"},"certificates":{"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:80: local 127.0.0.1:57486 SNI=app.selection.test leaf=662ecd94d4e99e1c343759e7bc4c51f25291ad96b7e93679790846076f6a63fe SAN=[*.selection.test] key=ECDSA issuer="" validity=2027-01-01 05:04:54 +0000 UTC to 2027-01-01 06:05:54 +0000 UTC
+    caddy_certificate_selection_test.go:80: 2027-01-01 05:05:54.286415 +0000 UTC entry https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=app.selection.test:57486 backend delta exact=0 wildcard=1
+    caddy_certificate_selection_test.go:80: entry SNI=app.selection.test leaf=662ecd94d4e99e1c343759e7bc4c51f25291ad96b7e93679790846076f6a63fe verified=true resumed=false
+    caddy_certificate_selection_test.go:80: response=200 Location=[] redirect-owner="" body="wildcard GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:81: Pebble DNS=127.0.0.1:57499 HTTP-01 relay=http://127.0.0.1:57498 -> 127.0.0.1:57485 config={"pebble":{
+                "listenAddress":"127.0.0.1:57500","managementListenAddress":"127.0.0.1:57497","certificate":"pebble/cert.pem","privateKey":"pebble/key.pem",
+                "httpPort":57498,"keyAlgorithm":"ecdsa","profiles":{"default":{"description":"T03","validityPeriod":30}}
+            }}
+    caddy_certificate_selection_test.go:393: github.com/letsencrypt/pebble/v2/cmd/pebble-challtestsrv v2.10.3 h1:Zg/Rq9T8FvNMvfLvi3k+dXmrwgDnG9neRpeaJY2hwVM= pid=7721
+    caddy_certificate_selection_test.go:393: github.com/letsencrypt/pebble/v2/cmd/pebble v2.10.3 h1:Zg/Rq9T8FvNMvfLvi3k+dXmrwgDnG9neRpeaJY2hwVM= pid=7722
+    caddy_certificate_selection_test.go:82: forced POST /config/ If-Match="/config/ c8b7d1a56d73636a" {
+                "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                "apps":{
+                    "tls":{"automation":{"renew_interval":"1s","policies":[{"renewal_window_ratio":0.75,"key_type":"rsa2048","issuers":[{
+                    "module":"acme","ca":"https://127.0.0.1:57500/dir","test_ca":"https://127.0.0.1:57500/dir","trusted_roots_pem_files":["pebble/cert.pem"],
+                    "challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57485},"tls-alpn":{"disabled":true}}
+                }]}]},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}},
+                    "http":{"servers":{
+                        "clear":{"listen":["127.0.0.1:57485"],"automatic_https":{"disable":true},"routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
+                    "headers":{"Location":["https://app.selection.test:57486{http.request.uri}"],"X-T03-Owner":["exact"]}}]},
+                            {"match":[{"host":["plain.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}]},
+                            {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
+                                "headers":{"Location":["https://{http.request.host}:57486{http.request.uri}"]}}]}
+                        ]},
+                        "secure":{"listen":["127.0.0.1:57486"],"automatic_https":{"disable":true},"protocols":["h1"],
+                            "strict_sni_host":true,"tls_connection_policies":[{"match":{"sni":["plain.selection.test"]},"drop":true},{"match":{"sni":["app.selection.test"]},"certificate_selection":{"public_key_algorithm":"rsa"}},{}],
+                            "routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}]},
+                                {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57488"}]}]}
+                            ]}
+                    }}
+                }
+            }
+    caddy_certificate_selection_test.go:82: forced POST -> 200
+    caddy_certificate_selection_test.go:82: forced GET /config/ -> 200 ETag="/config/ 996729b749f535bd" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57485"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://app.selection.test:57486{http.request.uri}"],"X-T03-Owner":["exact"]},"status_code":308}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57486{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57486"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57488"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{"certificate_selection":{"public_key_algorithm":"rsa"},"match":{"sni":["app.selection.test"]}},{}]}}},"tls":{"automation":{"policies":[{"issuers":[{"ca":"https://127.0.0.1:57500/dir","challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57485},"tls-alpn":{"disabled":true}},"module":"acme","test_ca":"https://127.0.0.1:57500/dir","trusted_roots_pem_files":["pebble/cert.pem"]}],"key_type":"rsa2048","renewal_window_ratio":0.75}],"renew_interval":"1s"},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:83: 2027-01-01 05:05:54.374017 +0000 UTC HTTP-01 pending for app.selection.test path sha256=f614c09018188a361f3cdceeaf89f8fa2e58429c1b9ea412d7f4750aeabdba76
+    caddy_certificate_selection_test.go:84: 2027-01-01 05:05:54.374446 +0000 UTC entry http://app.selection.test:57485/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57485 Host=app.selection.test:57485 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:84: response=308 Location=["https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1"] redirect-owner="exact" body=""
+    caddy_certificate_selection_test.go:85: local 127.0.0.1:57486 SNI=other.selection.test leaf=662ecd94d4e99e1c343759e7bc4c51f25291ad96b7e93679790846076f6a63fe SAN=[*.selection.test] key=ECDSA issuer="" validity=2027-01-01 05:04:54 +0000 UTC to 2027-01-01 06:05:54 +0000 UTC
+    caddy_certificate_selection_test.go:85: 2027-01-01 05:05:54.376926 +0000 UTC entry https://other.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=other.selection.test:57486 backend delta exact=0 wildcard=1
+    caddy_certificate_selection_test.go:85: entry SNI=other.selection.test leaf=662ecd94d4e99e1c343759e7bc4c51f25291ad96b7e93679790846076f6a63fe verified=true resumed=false
+    caddy_certificate_selection_test.go:85: response=200 Location=[] redirect-owner="" body="wildcard GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:86: local 127.0.0.1:57486 SNI=app.selection.test error=remote error: tls: internal error
+    caddy_certificate_selection_test.go:86: 2027-01-01 05:05:54.37786 +0000 UTC entry https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=app.selection.test:57486 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:86: entry TLS: Get "https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1": remote error: tls: internal error
+    caddy_certificate_selection_test.go:431: 2027-01-01 05:05:54.377886 +0000 UTC releasing HTTP-01 for app.selection.test
+    caddy_certificate_selection_test.go:88: 2027-01-01 05:05:54.99145 +0000 UTC Pebble serial=73ca322e301596ed status=Valid leaf=800baaa52848387e55ccc7c5e772c263dce15f4ff5c8c7b5854f0f1b9ba68f18
+    caddy_certificate_selection_test.go:92: local 127.0.0.1:57486 SNI=app.selection.test leaf=800baaa52848387e55ccc7c5e772c263dce15f4ff5c8c7b5854f0f1b9ba68f18 SAN=[app.selection.test] key=RSA issuer="CN=Pebble Intermediate CA 1223e5" validity=2027-01-01 05:05:54 +0000 UTC to 2027-01-01 05:06:23 +0000 UTC
+    caddy_certificate_selection_test.go:92: 2027-01-01 05:05:54.995541 +0000 UTC entry https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=app.selection.test:57486 backend delta exact=1 wildcard=0
+    caddy_certificate_selection_test.go:92: entry SNI=app.selection.test leaf=800baaa52848387e55ccc7c5e772c263dce15f4ff5c8c7b5854f0f1b9ba68f18 verified=true resumed=false
+    caddy_certificate_selection_test.go:92: response=200 Location=[] redirect-owner="" body="exact GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:93: 2027-01-01 05:05:54.99585 +0000 UTC entry http://app.selection.test:57485/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57485 Host=app.selection.test:57485 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:93: response=308 Location=["https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1"] redirect-owner="exact" body=""
+    caddy_certificate_selection_test.go:94: dual POST /config/ If-Match="/config/ 996729b749f535bd" {
+                "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                "apps":{
+                    "tls":{"automation":{"renew_interval":"1s","policies":[{"renewal_window_ratio":0.75,"key_type":"rsa2048","issuers":[{
+                    "module":"acme","ca":"https://127.0.0.1:57500/dir","test_ca":"https://127.0.0.1:57500/dir","trusted_roots_pem_files":["pebble/cert.pem"],
+                    "challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57485},"tls-alpn":{"disabled":true}}
+                }]}]},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}},
+                    "http":{"servers":{
+                        "clear":{"listen":["127.0.0.1:57485"],"automatic_https":{"disable":true},"routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}]},
+                            {"match":[{"host":["plain.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}]},
+                            {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
+                                "headers":{"Location":["https://{http.request.host}:57486{http.request.uri}"]}}]}
+                        ]},
+                        "secure":{"listen":["127.0.0.1:57486"],"automatic_https":{"disable":true},"protocols":["h1"],
+                            "strict_sni_host":true,"tls_connection_policies":[{"match":{"sni":["plain.selection.test"]},"drop":true},{"match":{"sni":["app.selection.test"]},"certificate_selection":{"public_key_algorithm":"rsa"}},{}],
+                            "routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}]},
+                                {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57488"}]}]}
+                            ]}
+                    }}
+                }
+            }
+    caddy_certificate_selection_test.go:94: dual POST -> 200
+    caddy_certificate_selection_test.go:94: dual GET /config/ -> 200 ETag="/config/ 2da2707ac9977c65" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57485"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57486{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57486"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57488"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{"certificate_selection":{"public_key_algorithm":"rsa"},"match":{"sni":["app.selection.test"]}},{}]}}},"tls":{"automation":{"policies":[{"issuers":[{"ca":"https://127.0.0.1:57500/dir","challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57485},"tls-alpn":{"disabled":true}},"module":"acme","test_ca":"https://127.0.0.1:57500/dir","trusted_roots_pem_files":["pebble/cert.pem"]}],"key_type":"rsa2048","renewal_window_ratio":0.75}],"renew_interval":"1s"},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:95: 2027-01-01 05:05:54.999439 +0000 UTC entry http://app.selection.test:57485/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57485 Host=app.selection.test:57485 backend delta exact=1 wildcard=0
+    caddy_certificate_selection_test.go:95: response=200 Location=[] redirect-owner="" body="exact GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:96: local 127.0.0.1:57486 SNI=app.selection.test leaf=800baaa52848387e55ccc7c5e772c263dce15f4ff5c8c7b5854f0f1b9ba68f18 SAN=[app.selection.test] key=RSA issuer="CN=Pebble Intermediate CA 1223e5" validity=2027-01-01 05:05:54 +0000 UTC to 2027-01-01 05:06:23 +0000 UTC
+    caddy_certificate_selection_test.go:96: 2027-01-01 05:05:55.004976 +0000 UTC entry https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=app.selection.test:57486 backend delta exact=1 wildcard=0
+    caddy_certificate_selection_test.go:96: entry SNI=app.selection.test leaf=800baaa52848387e55ccc7c5e772c263dce15f4ff5c8c7b5854f0f1b9ba68f18 verified=true resumed=false
+    caddy_certificate_selection_test.go:96: response=200 Location=[] redirect-owner="" body="exact GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:97: local 127.0.0.1:57486 SNI=other.selection.test leaf=662ecd94d4e99e1c343759e7bc4c51f25291ad96b7e93679790846076f6a63fe SAN=[*.selection.test] key=ECDSA issuer="" validity=2027-01-01 05:04:54 +0000 UTC to 2027-01-01 06:05:54 +0000 UTC
+    caddy_certificate_selection_test.go:97: 2027-01-01 05:05:55.008033 +0000 UTC entry https://other.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=other.selection.test:57486 backend delta exact=0 wildcard=1
+    caddy_certificate_selection_test.go:97: entry SNI=other.selection.test leaf=662ecd94d4e99e1c343759e7bc4c51f25291ad96b7e93679790846076f6a63fe verified=true resumed=false
+    caddy_certificate_selection_test.go:97: response=200 Location=[] redirect-owner="" body="wildcard GET /Docs/a%2Fb?x=2&x=1"
+    caddy_certificate_selection_test.go:98: disabled POST /config/ If-Match="/config/ 2da2707ac9977c65" {
+                "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                "apps":{
+                    "tls":{"automation":{"renew_interval":"1s","policies":[{"renewal_window_ratio":0.75,"key_type":"rsa2048","issuers":[{
+                    "module":"acme","ca":"https://127.0.0.1:57500/dir","test_ca":"https://127.0.0.1:57500/dir","trusted_roots_pem_files":["pebble/cert.pem"],
+                    "challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57485},"tls-alpn":{"disabled":true}}
+                }]}]},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}},
+                    "http":{"servers":{
+                        "clear":{"listen":["127.0.0.1:57485"],"automatic_https":{"disable":true},"routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"static_response","status_code":404}]},
+                            {"match":[{"host":["plain.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}]},
+                            {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
+                                "headers":{"Location":["https://{http.request.host}:57486{http.request.uri}"]}}]}
+                        ]},
+                        "secure":{"listen":["127.0.0.1:57486"],"automatic_https":{"disable":true},"protocols":["h1"],
+                            "strict_sni_host":true,"tls_connection_policies":[{"match":{"sni":["plain.selection.test"]},"drop":true},{"match":{"sni":["app.selection.test"]},"certificate_selection":{"public_key_algorithm":"rsa"}},{}],
+                            "routes":[{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]},{"match":[{"host":["app.selection.test"]}],"handle":[{"handler":"static_response","status_code":404}]},
+                                {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57488"}]}]}
+                            ]}
+                    }}
+                }
+            }
+    caddy_certificate_selection_test.go:98: disabled POST -> 200
+    caddy_certificate_selection_test.go:98: disabled GET /config/ -> 200 ETag="/config/ 863e7b5563f812f7" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"clear":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57485"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^https://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"static_response","status_code":404}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57487"}]}],"match":[{"host":["plain.selection.test"]}]},{"handle":[{"handler":"static_response","headers":{"Location":["https://{http.request.host}:57486{http.request.uri}"]},"status_code":308}],"match":[{"host":["*.selection.test"]}]}]},"secure":{"automatic_https":{"disable":true},"listen":["127.0.0.1:57486"],"protocols":["h1"],"routes":[{"handle":[{"handler":"static_response","status_code":421}],"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^http://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}]},{"handle":[{"handler":"static_response","status_code":404}],"match":[{"host":["app.selection.test"]}]},{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:57488"}]}],"match":[{"host":["*.selection.test"]}]}],"strict_sni_host":true,"tls_connection_policies":[{"drop":true,"match":{"sni":["plain.selection.test"]}},{"certificate_selection":{"public_key_algorithm":"rsa"},"match":{"sni":["app.selection.test"]}},{}]}}},"tls":{"automation":{"policies":[{"issuers":[{"ca":"https://127.0.0.1:57500/dir","challenges":{"bind_host":"127.0.0.1","http":{"alternate_port":57485},"tls-alpn":{"disabled":true}},"module":"acme","test_ca":"https://127.0.0.1:57500/dir","trusted_roots_pem_files":["pebble/cert.pem"]}],"key_type":"rsa2048","renewal_window_ratio":0.75}],"renew_interval":"1s"},"certificates":{"automate":["app.selection.test"],"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}}}}
+    caddy_certificate_selection_test.go:100: 2027-01-01 05:05:55.010663 +0000 UTC disabled
+    caddy_certificate_selection_test.go:102: 2027-01-01 05:05:55.010984 +0000 UTC entry http://app.selection.test:57485/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57485 Host=app.selection.test:57485 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:102: response=404 Location=[] redirect-owner="" body=""
+    caddy_certificate_selection_test.go:103: local 127.0.0.1:57486 SNI=app.selection.test leaf=800baaa52848387e55ccc7c5e772c263dce15f4ff5c8c7b5854f0f1b9ba68f18 SAN=[app.selection.test] key=RSA issuer="CN=Pebble Intermediate CA 1223e5" validity=2027-01-01 05:05:54 +0000 UTC to 2027-01-01 05:06:23 +0000 UTC
+    caddy_certificate_selection_test.go:103: 2027-01-01 05:05:55.015988 +0000 UTC entry https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=app.selection.test:57486 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:103: entry SNI=app.selection.test leaf=800baaa52848387e55ccc7c5e772c263dce15f4ff5c8c7b5854f0f1b9ba68f18 verified=true resumed=false
+    caddy_certificate_selection_test.go:103: response=404 Location=[] redirect-owner="" body=""
+    caddy_certificate_selection_test.go:104: 2027-01-01 05:06:02.412719 +0000 UTC HTTP-01 pending for app.selection.test path sha256=e59b8414f72f5b28d123d0aa8671ed757d8d48cb51c3bbbed90a1919d25fe043
+    caddy_certificate_selection_test.go:105: local 127.0.0.1:57486 SNI=app.selection.test leaf=800baaa52848387e55ccc7c5e772c263dce15f4ff5c8c7b5854f0f1b9ba68f18 SAN=[app.selection.test] key=RSA issuer="CN=Pebble Intermediate CA 1223e5" validity=2027-01-01 05:05:54 +0000 UTC to 2027-01-01 05:06:23 +0000 UTC
+    caddy_certificate_selection_test.go:105: 2027-01-01 05:06:02.416013 +0000 UTC entry https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=app.selection.test:57486 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:105: entry SNI=app.selection.test leaf=800baaa52848387e55ccc7c5e772c263dce15f4ff5c8c7b5854f0f1b9ba68f18 verified=true resumed=false
+    caddy_certificate_selection_test.go:105: response=404 Location=[] redirect-owner="" body=""
+    caddy_certificate_selection_test.go:431: 2027-01-01 05:06:02.416035 +0000 UTC releasing HTTP-01 for app.selection.test
+    caddy_certificate_selection_test.go:107: 2027-01-01 05:06:02.943106 +0000 UTC Pebble serial=7d91f7b4544bf697 status=Valid leaf=67c8b9ced8531e0d84146089d3e5437bd927e17bda943d2f61f057f2749448f9
+    caddy_certificate_selection_test.go:111: 2027-01-01 05:06:02.943728 +0000 UTC entry http://app.selection.test:57485/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57485 Host=app.selection.test:57485 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:111: response=404 Location=[] redirect-owner="" body=""
+    caddy_certificate_selection_test.go:112: local 127.0.0.1:57486 SNI=app.selection.test leaf=67c8b9ced8531e0d84146089d3e5437bd927e17bda943d2f61f057f2749448f9 SAN=[app.selection.test] key=RSA issuer="CN=Pebble Intermediate CA 1223e5" validity=2027-01-01 05:06:02 +0000 UTC to 2027-01-01 05:06:31 +0000 UTC
+    caddy_certificate_selection_test.go:112: 2027-01-01 05:06:02.952169 +0000 UTC entry https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=app.selection.test:57486 backend delta exact=0 wildcard=0
+    caddy_certificate_selection_test.go:112: entry SNI=app.selection.test leaf=67c8b9ced8531e0d84146089d3e5437bd927e17bda943d2f61f057f2749448f9 verified=true resumed=false
+    caddy_certificate_selection_test.go:112: response=404 Location=[] redirect-owner="" body=""
+    caddy_certificate_selection_test.go:116: local 127.0.0.1:57486 SNI=other.selection.test leaf=662ecd94d4e99e1c343759e7bc4c51f25291ad96b7e93679790846076f6a63fe SAN=[*.selection.test] key=ECDSA issuer="" validity=2027-01-01 05:04:54 +0000 UTC to 2027-01-01 06:05:54 +0000 UTC
+    caddy_certificate_selection_test.go:116: 2027-01-01 05:06:02.956558 +0000 UTC entry https://other.selection.test:57486/Docs/a%2Fb?x=2&x=1 -> 127.0.0.1:57486 Host=other.selection.test:57486 backend delta exact=0 wildcard=1
+    caddy_certificate_selection_test.go:116: entry SNI=other.selection.test leaf=662ecd94d4e99e1c343759e7bc4c51f25291ad96b7e93679790846076f6a63fe verified=true resumed=false
+    caddy_certificate_selection_test.go:116: response=200 Location=[] redirect-owner="" body="wildcard GET /Docs/a%2Fb?x=2&x=1"
+    caddy_conditional_write_test.go:159: Caddy pid=7718 stopped: signal: killed
+--- PASS: TestCaddyCertificateSelection (10.51s)
+    --- PASS: TestCaddyCertificateSelection/http-only (0.04s)
+    --- PASS: TestCaddyCertificateSelection/port (0.03s)
+    --- PASS: TestCaddyCertificateSelection/protocol (0.03s)
+    --- PASS: TestCaddyCertificateSelection/default-borrows-wildcard (0.81s)
+    --- PASS: TestCaddyCertificateSelection/same-algorithm-borrows-wildcard (0.75s)
+    --- PASS: TestCaddyCertificateSelection/automatic (8.73s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance	10.970s
