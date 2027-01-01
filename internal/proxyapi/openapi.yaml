@@ -328,13 +328,14 @@ paths:
         '503': *unavailable
     post:
       operationId: createEnvironment
-      summary: 总控管理员创建未绑定环境，不接管实例，不增加显式角色
+      summary: 总控管理员创建未绑定环境，可同时指定已有用户为环境管理员
+      description: 创建者凭总控身份管理新环境，不会产生一份显式环境角色。指定的 administrators 按准确用户名解析，创建与角色授予及审计共同提交。
       parameters: [*key]
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/EnvironmentChange'}
+            schema: {$ref: '#/components/schemas/EnvironmentCreate'}
       responses:
         '201': &environmentChanged
           description: 返回稳定环境 ID。重送返回原请求结果，不重复应用。去重至少 24 小时。
@@ -349,7 +350,7 @@ paths:
           description: 环境名称已占用或请求键冲突
           content: *problem
         '422': &invalidEnvironment
-          description: 名称去除首尾空白后为空或含控制字符
+          description: 名称为空、含控制字符，或指定的初始管理员用户名不存在或重复
           content: *problem
         '503': *unavailable
   /environments/{envId}:
@@ -403,12 +404,103 @@ paths:
         '409': *environmentConflict
         '422': *invalidEnvironment
         '503': *unavailable
+  /environments/{envId}/members:
+    get:
+      operationId: listEnvironmentMembers
+      summary: 环境管理员列出本环境显式成员及角色
+      description: 只列出本环境的显式角色，不包含其他环境成员，也不把未显式授权的总控管理员列为成员。
+      parameters: [*envId]
+      security:
+        - bearer: []
+        - browser: []
+      responses:
+        '200':
+          description: 本环境显式成员，按用户名排序
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [requestId, environmentId, members]
+                properties:
+                  requestId: {type: string, minLength: 1}
+                  environmentId: {type: string, minLength: 1}
+                  members:
+                    type: array
+                    items: {$ref: '#/components/schemas/Member'}
+        '401': *unauthorized
+        '403': *forbidden
+        '404': *environmentMissing
+        '405': *method
+        '503': *unavailable
+    put:
+      operationId: setEnvironmentMemberRole
+      summary: 环境管理员按准确用户名授予或变更本环境角色
+      description: 同一用户在每个环境最多一个显式角色。角色变更立即生效，不撤销其他环境的会话，也不改变总控身份。
+      parameters: [*envId, *key]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MemberChange'}
+      responses:
+        '200':
+          description: 角色已授予、变更或无变化。重送返回原结果
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MemberResult'}
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '404': *environmentMissing
+        '405': *method
+        '409': *conflict
+        '422': &invalidMember
+          description: 准确用户名不存在或角色不合法
+          content: *problem
+        '503': *unavailable
+    delete:
+      operationId: revokeEnvironmentMemberRole
+      summary: 环境管理员按准确用户名撤销本环境角色
+      description: 允许撤销最后一位显式环境管理员，响应 notice 提示由总控管理员负责管理。
+      parameters: [*envId, *key]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MemberRevoke'}
+      responses:
+        '200':
+          description: 角色已撤销或无变化。重送返回原结果
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MemberResult'}
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '404': *environmentMissing
+        '405': *method
+        '409': *conflict
+        '422': *invalidMember
+        '503': *unavailable
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: opaque}
     browser: {type: apiKey, in: cookie, name: ycy_proxy_session}
     csrf: {type: apiKey, in: header, name: X-CSRF-Token}
   schemas:
+    EnvironmentCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, description: 名称跨本地和远端统一查重，忽略首尾空白及大小写}
+        description: {type: string, default: ''}
+        administrators:
+          type: array
+          uniqueItems: true
+          description: 已有用户的准确用户名，创建时授予本环境管理员角色。创建者本身不因此获得显式角色。
+          items: {type: string, minLength: 1}
     EnvironmentChange:
       type: object
       additionalProperties: false
@@ -416,6 +508,48 @@ components:
       properties:
         name: {type: string, minLength: 1, description: 名称跨本地和远端统一查重，忽略首尾空白及大小写}
         description: {type: string, default: ''}
+    Member:
+      type: object
+      additionalProperties: false
+      required: [userId, username, role]
+      properties:
+        userId: {type: string, minLength: 1}
+        username: {type: string, minLength: 1}
+        role: {type: string, enum: [viewer, editor, administrator]}
+    MemberChange:
+      type: object
+      additionalProperties: false
+      required: [username, role]
+      properties:
+        username: {type: string, minLength: 1, description: 已有用户的准确用户名}
+        role: {type: string, enum: [viewer, editor, administrator]}
+    MemberRevoke:
+      type: object
+      additionalProperties: false
+      required: [username]
+      properties:
+        username: {type: string, minLength: 1, description: 已有用户的准确用户名}
+    MemberResult:
+      type: object
+      additionalProperties: false
+      required: [requestId, environmentId, userId, username, role, changed, replayed, deduplicateUntil]
+      properties:
+        requestId: {type: string, minLength: 1}
+        environmentId: {type: string, minLength: 1}
+        userId: {type: string, minLength: 1}
+        username: {type: string, minLength: 1}
+        role:
+          anyOf:
+            - {type: string, enum: [viewer, editor, administrator]}
+            - {type: 'null'}
+          description: 变更后的显式角色；撤销后为 null
+        changed: {type: boolean}
+        replayed: {type: boolean}
+        deduplicateUntil: {type: string, format: date-time}
+        notice:
+          type: string
+          enum: [last_environment_administrator]
+          description: 撤销或降级最后一位显式环境管理员后的提示；总控管理员仍负责管理本环境
     EnvironmentResult:
       type: object
       additionalProperties: false
@@ -517,7 +651,7 @@ components:
           properties:
             code:
               type: string
-              enum: [environment_forbidden, environment_not_found, invalid_environment_name, environment_name_taken, self_logout_required, restriction_pending, last_administrator, user_not_found, invalid_username, username_taken, idempotency_conflict, administrator_required, invalid_request, invalid_credentials, unauthorized, wrong_password, invalid_password, password_change_required, origin_forbidden, csrf_required, method_not_allowed, session_unavailable, logout_pending]
+              enum: [environment_forbidden, environment_not_found, invalid_environment_name, environment_name_taken, duplicate_administrator, invalid_role, self_logout_required, restriction_pending, last_administrator, user_not_found, invalid_username, username_taken, idempotency_conflict, administrator_required, invalid_request, invalid_credentials, unauthorized, wrong_password, invalid_password, password_change_required, origin_forbidden, csrf_required, method_not_allowed, session_unavailable, logout_pending]
             message: {type: string}
             retryable: {type: boolean}
             nextAction:
@@ -527,4 +661,4 @@ components:
               type: object
               additionalProperties: false
               properties:
-                field: {type: string, enum: [name, username, Idempotency-Key]}
+                field: {type: string, enum: [name, username, role, administrators, Idempotency-Key]}

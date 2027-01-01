@@ -8,7 +8,7 @@ ycy proxy server -a ::1 -p 0
 ycy proxy server --state-dir ./server --instance-dir ./instances
 ```
 
-打开启动输出中的 `Console` 地址即可访问内嵌管理台。运行时无需 Node.js。登录后可修改密码、查看本人会话及退出。总控列出获权环境及当前角色。总控管理员还可创建环境、管理用户并看到全局审计入口。
+打开启动输出中的 `Console` 地址即可访问内嵌管理台。运行时无需 Node.js。登录后可修改密码、查看本人会话及退出。总控列出获权环境及当前角色。总控管理员还可创建环境、管理用户并看到全局审计入口。环境管理员可在环境工作区维护本环境成员及三种环境角色。
 
 ## 首次启动与本机重置
 
@@ -50,9 +50,9 @@ ycy proxy server --state-dir ./server --reset-admin admin
 
 ## 环境与 Hosts 工作区
 
-首次登录并改密后，总控管理员可选「本机接入」或「添加远端」。本机由主控直接管理，远端需要 Agent 主动连接主控。两种引导都只创建逻辑环境。环境可长期未绑定，创建和重启不会自动连接或接管 Caddy。当前已开放 Hosts 工作区导航和环境设置，Host 配置、实例接入、成员管理和完整审计查询由后续功能提供。
+首次登录并改密后，总控管理员可选「本机接入」或「添加远端」。本机由主控直接管理，远端需要 Agent 主动连接主控。两种引导都只创建逻辑环境。环境可长期未绑定，创建和重启不会自动连接或接管 Caddy。当前已开放 Hosts 工作区导航、环境设置和环境成员管理，Host 配置、实例接入和完整审计查询由后续功能提供。
 
-选择名称进入 Hosts。环境页头显示名称和当前位置，通过「返回总控」重新选择。每个标签页独立使用地址中的环境 ID。刷新或打开深链时，主控重新核对权限。环境不可见或已不存在时，请从「环境管理」选择获权环境。总控管理员可进入「环境设置」修改名称和描述。离开有输入的表单时，选择留在原页或放弃修改。浏览器刷新、关闭页面时由浏览器提示。
+选择名称进入 Hosts。环境页头显示名称和当前位置，通过「返回总控」重新选择。每个标签页独立使用地址中的环境 ID。刷新或打开深链时，主控重新核对权限。环境不可见或已不存在时，请从「环境管理」选择获权环境。总控管理员可进入「环境设置」修改名称和描述。环境管理员可从侧栏进入「环境成员」，管理本环境显式成员。离开有输入的表单时，选择留在原页或放弃修改。浏览器刷新、关闭页面时由浏览器提示。
 
 保存后如果未收到结果，请保留当前标签页。临时断线时表单会暂停编辑。恢复连接并重新核权后，选择「核对原请求」可按原内容和原请求键查证结果。关闭或刷新页面会丢失本页草稿和待核对的请求键。
 
@@ -63,11 +63,29 @@ ycy proxy server --state-dir ./server --reset-admin admin
 | 请求 | 请求体与结果 |
 | --- | --- |
 | `GET /environments` | 返回 `environments` 数组，只有当前可见的环境。每项有 `environmentId`、`name`、`description`、`role` 和 `bound`。角色为 `viewer`、`editor` 或 `administrator` |
-| `POST /environments` | 总控管理员发送 `{"name":"华东","description":"测试集群"}`。返回 201 和稳定的环境 ID。名称去除首尾空白后不能为空或含控制字符，本机和远端忽略大小写统一查重 |
+| `POST /environments` | 总控管理员发送 `{"name":"华东","description":"测试集群","administrators":["lee"]}`。`administrators` 选填，为已有用户的准确用户名，创建时授予本环境管理员角色；创建者不另增加显式角色。返回 201 和稳定的环境 ID。名称去除首尾空白后不能为空或含控制字符，本机和远端忽略大小写统一查重；初始管理员不存在或重复返回 422 |
 | `GET /environments/{envId}` | 返回 `environment` 及有效角色。只能使用 ID。环境不可见或不存在均返回 404 |
 | `PUT /environments/{envId}` | 总控管理员发送与创建相同的字段替换展示信息。省略描述会清空它，显式传入 `null` 返回 400 并保留原值。成功返回 200，ID 和授权保持不变。对可见环境无写权限时返回 403 |
 
 每次写入带独立的 `Idempotency-Key`，格式见下文。成功回执含 `requestId`、`environmentId`、`changed`、`replayed` 和 `deduplicateUntil`。响应丢失或审计中断时，先恢复连接和审计，再用原键、原路径和原内容核对原结果。随后按 ID 查询最新状态。去重至少 24 小时，过期后仍应核实。名称或请求键冲突返回 409，修正被拒的内容后使用新键。
+
+### 环境成员与角色
+
+总控管理员自动管理全部现有和新建环境，这份权限不是显式角色，不会出现在成员列表。其他用户按环境获得一个显式角色：只读者 `viewer`、配置编辑者 `editor` 或环境管理员 `administrator`；同一用户在同一环境最多一个显式角色，未获授权的环境不可见。总控降级并重新登录后只保留显式角色。
+
+环境管理员（或总控管理员）可在环境工作区打开「环境成员」，只列出本环境的显式成员。按已有用户的准确用户名授予、变更或撤销角色，不能授予或修改总控身份。成员变更立即生效，不撤销会话，也不影响其他环境；撤掉最后一位显式环境管理员仍会成功，响应与页面提示由总控管理员负责管理。删除账号同时撤销其显式角色，同名新用户取得新 ID，不继承原角色或历史。非管理员打开成员深链时，主控返回 403 且页面不显示成员；环境不可见或不存在时返回 404。
+
+创建环境时可在「初始环境管理员（选填）」或请求的 `administrators` 中指定已有用户的准确用户名，多个用逗号分隔。初始角色与环境创建及审计共同提交；用户名不存在或重复时整个创建被拒绝，不留下环境或部分角色。
+
+成员写入与审计在同一事务提交：审计不可写时返回 `503`，角色不变。请求键与同一环境的名称更新共用去重范围；同一键改换动作、对象或内容返回 `409`。操作人、目标用户的当时用户名与稳定用户 ID、变更前后角色和结果写入本环境审计；无效用户名或角色等输入不回显、不落库。每个请求都重新核对当前角色和可见性，拒绝先于字段校验。
+
+| 请求 | 请求体与结果 |
+| --- | --- |
+| `GET /environments/{envId}/members` | 环境管理员查询本环境显式成员，按用户名排序。返回 `environmentId` 和 `members`（`userId`、`username`、`role`）。未登录 401，可见但非环境管理员 403，不可见或不存在 404 |
+| `PUT /environments/{envId}/members` | 环境管理员按准确用户名授予或变更角色。发送 `{"username":"lee","role":"editor"}`，`role` 为 `viewer`、`editor` 或 `administrator`。返回 200，`role` 为生效角色 |
+| `DELETE /environments/{envId}/members` | 环境管理员撤销角色。发送 `{"username":"lee"}`，返回 200，`role` 为 `null` |
+
+每次成员写入都带独立的 `Idempotency-Key`。成功回执含 `requestId`、`environmentId`、`userId`、`username`、`role`、`changed`、`replayed`、`deduplicateUntil`；撤销或降级最后一位显式环境管理员时另有 `notice: "last_environment_administrator"`。无变化返回 `changed: false`。重送沿用原请求结果与提示。角色不存在或用户名无效返回 422，并以 `details.field` 指向 `role`、`username` 或 `administrators`。
 
 ## 用户管理
 
@@ -124,13 +142,15 @@ SELECT recorded_at, generation, source, actor_id, actor_name, action, subject, s
 FROM user_audit ORDER BY recorded_at;
 ```
 
-核对环境创建时，用回执中的 `requestId` 查找 `global_audit.id`。成功记录的 `subject` 为环境 ID，环境内对应记录的 `related` 指向该全局请求。修改名称或描述时，直接按 `requestId` 核对 `environment_audit.id`。`changed_fields` 只列出变更的字段名称，拒绝或无变化时为空。
+核对环境创建时，用回执中的 `requestId` 查找 `global_audit.id`。成功记录的 `subject` 为环境 ID，环境内对应记录的 `related` 指向该全局请求；初始管理员的 `set_environment_role` 记录同样以 `related` 指向该创建请求，`reason` 为 `initial_administrator`。修改名称或描述时，直接按 `requestId` 核对 `environment_audit.id`。成员授予、变更、撤销和重送分别记录为 `set_environment_role`、`revoke_environment_role` 和 `replay_member_request`；`subject` 与 `subject_name` 是目标的稳定用户 ID 和当时用户名，`before_role` 与 `after_role` 保留前后角色，`changed_fields` 仅在提交变更时为 `role`。拒绝记录 `reason` 为安全错误码，不写入无效用户名或角色原文；环境可见但权限不足的拒绝记入该环境，不可见环境与不存在的目标只记全局审计。`changed_fields` 只列出变更的字段名称，拒绝或无变化时为空。
 
 ```sql
-SELECT recorded_at, generation, environment_id, source, actor_id, action,
-       changed_fields, reason, outcome, id, related
+SELECT recorded_at, generation, environment_id, source, action, actor_id, actor_name,
+       subject, subject_name, before_role, after_role, changed_fields, reason,
+       outcome, id, related
 FROM environment_audit
-WHERE action IN ('create_environment', 'update_environment', 'replay_environment_request')
+WHERE action IN ('create_environment', 'update_environment', 'replay_environment_request',
+                 'set_environment_role', 'revoke_environment_role', 'replay_member_request')
 ORDER BY recorded_at;
 ```
 
@@ -139,7 +159,7 @@ ORDER BY recorded_at;
 管理台只在以下路径响应 GET 和 HEAD。刷新深链会保留地址，页面加载本身不授予访问权限。
 
 - 总控入口 `/`、`/environments`、`/users`、`/audit`
-- 环境 Hosts 列表 `/environments/{envId}/hosts` 和详情 `/environments/{envId}/hosts/{hostId}`。ID 使用字母、数字、下划线和连字符
+- 环境 Hosts 列表 `/environments/{envId}/hosts`、详情 `/environments/{envId}/hosts/{hostId}` 和成员 `/environments/{envId}/members`。ID 使用字母、数字、下划线和连字符
 
 先运行 `./build/ycy proxy server`，再运行 `pnpm --dir web dev:proxy`，打开 Vite 输出的地址。默认开发端口为 5175，后端为 `http://127.0.0.1:1206`。使用其他回环端口时设置 `YCY_WEB_BACKEND`。
 

@@ -6,6 +6,7 @@ import { Button } from '../shared/components/ui/button'
 import { Input } from '../shared/components/ui/input'
 import * as api from './api'
 import LeavePrompt from './leave'
+import Members from './members'
 
 const roles = { viewer: '只读者', editor: '配置编辑者', administrator: '环境管理员' }
 const issues: Record<string, string> = {
@@ -13,6 +14,8 @@ const issues: Record<string, string> = {
   environment_name_taken: '环境名称已被使用。请更换名称，本机与远端不能重名。',
   invalid_request: '请检查名称和描述，请求内容不能超过 8192 字节。',
   idempotency_conflict: '请求标识已用于其他操作，请先核对原请求。',
+  user_not_found: '初始管理员用户名不存在，请核对已有用户的准确用户名。',
+  duplicate_administrator: '初始管理员用户名不能重复。',
 }
 
 interface Props {
@@ -30,6 +33,9 @@ const link = 'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium h
 export default function Environments({ user, csrf, refresh, paused, children }: Props) {
   const path = window.location.pathname
   const [, id, host] = path.match(/^\/environments\/([\w-]+)\/hosts(?:\/([\w-]+))?$/) ?? []
+  const [, membersId] = path.match(/^\/environments\/([\w-]+)\/members$/) ?? []
+  const environmentId = id ?? membersId
+  const members = !!membersId
   const directory = path === '/' || path === '/environments'
   const [environment, setEnvironment] = useState<Environment>()
   const [missing, setMissing] = useState(false)
@@ -44,7 +50,7 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
   async function load() {
     const version = ++sequence.current
     try {
-      const result = id ? await api.getEnvironment(id) : await api.listEnvironments()
+      const result = environmentId ? await api.getEnvironment(environmentId) : await api.listEnvironments()
       if (sequence.current === version) {
         if ('environment' in result)
           setEnvironment(result.environment)
@@ -76,12 +82,12 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
   useEffect(() => {
     if (paused)
       setOffline(true)
-    else if (directory || id)
+    else if (directory || environmentId)
       void load()
     return () => {
       ++sequence.current
     }
-  }, [user, directory, id, paused])
+  }, [user, directory, environmentId, paused])
 
   function start(kind: 'local' | 'remote') {
     setMode(kind)
@@ -102,7 +108,7 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
     </section>
   )
 
-  if (id && !environment && !missing) {
+  if (environmentId && !environment && !missing) {
     return (
       <main className="mx-auto grid max-w-md gap-4 p-6">
         {unavailable || <p role="status">正在核对环境权限…</p>}
@@ -120,7 +126,7 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
             <Layers className="shrink-0 text-teal-600" size={20} aria-hidden />
             <strong className="truncate" title={environment.name}>{environment.name}</strong>
             <span className="text-zinc-400">/</span>
-            <span className="shrink-0 text-sm">{editing ? '环境设置' : 'Hosts'}</span>
+            <span className="shrink-0 text-sm">{editing ? '环境设置' : members ? '环境成员' : 'Hosts'}</span>
           </div>
         </header>
         <div className="mx-auto grid max-w-6xl gap-5 px-4 py-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
@@ -129,10 +135,16 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
               <ArrowLeft size={16} />
               返回总控
             </a>
-            <a className={link} href={hosts} data-destination={`${environment.name} · Hosts`} aria-current={editing ? undefined : 'page'}>
+            <a className={link} href={hosts} data-destination={`${environment.name} · Hosts`} aria-current={!editing && !members ? 'page' : undefined}>
               <Server size={16} />
               Hosts
             </a>
+            {environment.role === 'administrator' && (
+              <a className={link} href={`/environments/${environment.environmentId}/members`} data-destination={`${environment.name} · 环境成员`} aria-current={members && !editing ? 'page' : undefined}>
+                <Users size={16} />
+                环境成员
+              </a>
+            )}
             {user.administrator && (
               <button id="editEnvironment" disabled={blocked} className={link} type="button" aria-current={editing ? 'page' : undefined} onClick={() => setEditing(true)}>
                 <Pencil size={16} />
@@ -144,32 +156,34 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
             {unavailable}
             {editing
               ? <EnvironmentForm mode="edit" environment={environment} csrf={csrf} disabled={blocked} onSave={saved} cancel={() => setEditing(false)} refresh={refresh} />
-              : (
-                  <>
-                    <h1 className="text-2xl font-semibold">Hosts</h1>
-                    {receipt && <Saved receipt={receipt} label={receipt.changed ? '已更新环境' : '环境信息未变化'} />}
-                    <section className={`${panel} grid gap-3 p-5 wrap-anywhere`}>
-                      <h2 className="font-semibold">{environment.name}</h2>
-                      <Summary environment={environment} />
-                    </section>
-                    <section className={`${panel} grid justify-items-center gap-3 px-4 py-14 text-center`}>
-                      <Server aria-hidden className="text-teal-600" size={28} />
-                      {host
-                        ? (
-                            <>
-                              <h2>Host 不存在或无权访问。</h2>
-                              <a href={hosts} className={link}>返回 Hosts</a>
-                            </>
-                          )
-                        : (
-                            <>
-                              <h2>暂无 Host</h2>
-                              <p className={muted}>此环境尚未配置转发规则。</p>
-                            </>
-                          )}
-                    </section>
-                  </>
-                )}
+              : members
+                ? <Members environment={environment} user={user} csrf={csrf} disabled={blocked} refresh={refresh} onChanged={load} />
+                : (
+                    <>
+                      <h1 className="text-2xl font-semibold">Hosts</h1>
+                      {receipt && <Saved receipt={receipt} label={receipt.changed ? '已更新环境' : '环境信息未变化'} />}
+                      <section className={`${panel} grid gap-3 p-5 wrap-anywhere`}>
+                        <h2 className="font-semibold">{environment.name}</h2>
+                        <Summary environment={environment} />
+                      </section>
+                      <section className={`${panel} grid justify-items-center gap-3 px-4 py-14 text-center`}>
+                        <Server aria-hidden className="text-teal-600" size={28} />
+                        {host
+                          ? (
+                              <>
+                                <h2>Host 不存在或无权访问。</h2>
+                                <a href={hosts} className={link}>返回 Hosts</a>
+                              </>
+                            )
+                          : (
+                              <>
+                                <h2>暂无 Host</h2>
+                                <p className={muted}>此环境尚未配置转发规则。</p>
+                              </>
+                            )}
+                      </section>
+                    </>
+                  )}
           </div>
         </div>
       </main>
@@ -352,13 +366,18 @@ function EnvironmentForm({ mode, environment, csrf, disabled, onSave, cancel, re
 
   function track(event: FormEvent<HTMLFormElement>) {
     const fields = new FormData(event.currentTarget)
-    setDirty(fields.get('name') !== (environment?.name ?? '') || fields.get('description') !== (environment?.description ?? ''))
+    setDirty(fields.get('name') !== (environment?.name ?? '') || fields.get('description') !== (environment?.description ?? '')
+      || (!environment && fields.get('administrators') !== ''))
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    void send(pending ?? { environmentId: environment?.environmentId, name: String(fields.get('name')), description: String(fields.get('description')), key: crypto.randomUUID() })
+    const change: EnvironmentEdit = { environmentId: environment?.environmentId, name: String(fields.get('name')), description: String(fields.get('description')), key: crypto.randomUUID() }
+    if (!environment) {
+      change.administrators = String(fields.get('administrators') ?? '').split(',').map(name => name.trim()).filter(Boolean)
+    }
+    void send(pending ?? change)
   }
 
   return (
@@ -378,6 +397,13 @@ function EnvironmentForm({ mode, environment, csrf, disabled, onSave, cancel, re
         描述（选填）
         <textarea defaultValue={environment?.description} name="description" id="description" rows={2} readOnly={disabled || busy || !!pending} className="rounded-md border border-zinc-300 p-3 dark:border-zinc-600" />
       </label>
+      {!environment && (
+        <label className="grid min-w-0 gap-2 text-sm font-medium">
+          初始环境管理员（选填）
+          <Input name="administrators" id="administrators" autoComplete="off" readOnly={disabled || busy || !!pending} placeholder="已有用户名，多个用逗号分隔" className="h-10 border-zinc-300 dark:border-zinc-600" />
+          <span className="text-xs font-normal leading-5 text-zinc-500 dark:text-zinc-400">创建者凭总控身份管理新环境，不另增加显式角色。此处按准确用户名授予已有用户本环境管理员角色。</span>
+        </label>
+      )}
       {error && <p role="alert" className="text-sm wrap-anywhere text-red-700 dark:text-red-300">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button variant="default" type="submit" id="saveEnvironment" disabled={busy || disabled}>{pending ? '核对原请求' : environment ? '保存修改' : '创建环境'}</Button>

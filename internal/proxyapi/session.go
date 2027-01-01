@@ -42,8 +42,18 @@ var routes = map[string][]endpoint{
 }
 
 func routesFor(path string) ([]endpoint, string) {
-	if id, ok := strings.CutPrefix(path, "/api/v1/environments/"); ok && id != "" && !strings.Contains(id, "/") {
-		return []endpoint{{"GET", "get_environment", nil}, {"PUT", "update_environment", (*sessionHandler).changeEnvironment}}, id
+	if rest, ok := strings.CutPrefix(path, "/api/v1/environments/"); ok {
+		id, op, found := strings.Cut(rest, "/")
+		if id != "" && !found {
+			return []endpoint{{"GET", "get_environment", nil}, {"PUT", "update_environment", (*sessionHandler).changeEnvironment}}, id
+		}
+		if id != "" && op == "members" {
+			return []endpoint{
+				{"GET", "list_environment_members", nil},
+				{"PUT", "set_environment_role", (*sessionHandler).changeMember},
+				{"DELETE", "revoke_environment_role", (*sessionHandler).changeMember},
+			}, id
+		}
 	}
 	if rest, ok := strings.CutPrefix(path, "/api/v1/users/"); ok {
 		id, op, found := strings.Cut(rest, "/")
@@ -105,6 +115,9 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		result["environment"], err = h.state.Environment(req, target)
 	case "list_environments":
 		result["environments"], err = h.state.Environments(req)
+	case "list_environment_members":
+		result["environmentId"] = target
+		result["members"], err = h.state.Members(req, target)
 	case "list_users":
 		result["users"], err = h.state.Users(req)
 	case "initialize_session":
@@ -178,6 +191,8 @@ func sessionError(w http.ResponseWriter, id string, err error) {
 	switch {
 	case errors.Is(err, proxystate.EnvironmentMissing):
 		problem(w, id, 404, err.Error(), "Environment not found", "check_request")
+	case errors.Is(err, proxystate.EnvironmentForbidden):
+		problem(w, id, 403, "environment_forbidden", "Environment administrator required", "check_session")
 	case errors.Is(err, proxystate.ErrAdministrator):
 		problem(w, id, 403, "administrator_required", "Control plane administrator required", "check_session")
 	case errors.Is(err, proxystate.ErrRestrictionPending):

@@ -140,7 +140,7 @@ func TestProxyRouteMatrix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/", "/users", "/audit", "/environments", "/environments/env_A/hosts", "/environments/env_A/hosts/h-42?tab=details"} {
+	for _, path := range []string{"/", "/users", "/audit", "/environments", "/environments/env_A/hosts", "/environments/env_A/hosts/h-42?tab=details", "/environments/env_A/members"} {
 		t.Run(path, func(t *testing.T) {
 			assertShell(t, routeResponse(handler, http.MethodGet, path), "HACKYCY CLI · 代理管理台", policy)
 			assertHeadShell(t, routeResponse(handler, http.MethodHead, path), policy)

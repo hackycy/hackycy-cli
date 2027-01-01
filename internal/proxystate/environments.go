@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"time"
 
 	"golang.org/x/text/cases"
 )
@@ -35,12 +36,24 @@ func (s *State) prepareEnvironments() error {
 			return errDatabase
 		}
 	}
-	if tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('environment_audit') WHERE name='changed_fields')").Scan(&ready) != nil {
-		return errDatabase
-	}
-	if !ready {
-		if _, err := tx.Exec("ALTER TABLE environment_audit ADD COLUMN changed_fields TEXT NOT NULL DEFAULT ''"); err != nil {
+	for _, column := range []struct{ table, name, definition string }{
+		{"environment_audit", "changed_fields", "TEXT NOT NULL DEFAULT ''"},
+		{"environment_audit", "actor_name", "TEXT NOT NULL DEFAULT ''"},
+		{"environment_audit", "subject_name", "TEXT NOT NULL DEFAULT ''"},
+		{"environment_audit", "before_role", "TEXT NOT NULL DEFAULT ''"},
+		{"environment_audit", "after_role", "TEXT NOT NULL DEFAULT ''"},
+		{"environment_requests", "target_id", "TEXT NOT NULL DEFAULT ''"},
+		{"environment_requests", "target_name", "TEXT NOT NULL DEFAULT ''"},
+		{"environment_requests", "role", "TEXT NOT NULL DEFAULT ''"},
+		{"environment_requests", "notice", "TEXT NOT NULL DEFAULT ''"},
+	} {
+		if tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('"+column.table+"') WHERE name=?)", column.name).Scan(&ready) != nil {
 			return errDatabase
+		}
+		if !ready {
+			if _, err := tx.Exec("ALTER TABLE " + column.table + " ADD COLUMN " + column.name + " " + column.definition); err != nil {
+				return errDatabase
+			}
 		}
 	}
 	rows, err := tx.Query("SELECT id,name FROM environments WHERE name_key IS NULL")
@@ -122,6 +135,50 @@ func (s *State) Environment(req Request, id string) (Environment, error) {
 }
 
 const EnvironmentMissing EnvironmentFailure = "environment_not_found"
+
+const (
+	RoleViewer        = "viewer"
+	RoleEditor        = "editor"
+	RoleAdministrator = "administrator"
+)
+
+func roleAtLeast(have, required string) bool {
+	rank := map[string]int{RoleViewer: 1, RoleEditor: 2, RoleAdministrator: 3}
+	return rank[have] >= rank[required] && rank[have] > 0
+}
+
+// authorizeEnvironment rechecks the session, visibility and effective role
+// for every request. Refusals on visible environments stay in that
+// environment's audit; invisible targets remain global-only.
+func (s *State) authorizeEnvironment(tx *sql.Tx, req Request, action, id, required string) (Session, Environment, error) {
+	actor, err := s.authorize(tx, req, action)
+	if err != nil {
+		return Session{}, Environment{}, err
+	}
+	environment, err := s.visibleEnvironment(tx, req, actor, id, action)
+	if err != nil {
+		return Session{}, Environment{}, err
+	}
+	if !roleAtLeast(environment.Role, required) {
+		if err = s.refuseEnvironmentAccess(tx, req, action, actor, id, "environment_forbidden"); err != nil {
+			return Session{}, Environment{}, err
+		}
+		return Session{}, Environment{}, EnvironmentForbidden
+	}
+	return actor, environment, nil
+}
+
+func (s *State) refuseEnvironmentAccess(tx *sql.Tx, req Request, action string, actor Session, environmentID, reason string) error {
+	_, err := tx.Exec(`INSERT INTO environment_audit(id,recorded_at,generation,environment_id,source,action,subject,actor_id,actor_name,related,reason,outcome) VALUES(?,?,?,?,?,?,?,?,?,?,?,'refused')`,
+		req.ID, s.now().UTC().Format(time.RFC3339Nano), s.id.Generation, environmentID, req.Source, action, environmentID, actor.UserID, actor.Username, actor.loginID, reason)
+	if err != nil {
+		return errAudit
+	}
+	if tx.Commit() != nil {
+		return errAudit
+	}
+	return nil
+}
 
 func (s *State) visibleEnvironment(tx *sql.Tx, req Request, actor Session, id, action string) (Environment, error) {
 	var e Environment

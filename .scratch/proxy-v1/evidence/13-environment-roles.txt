@@ -1,0 +1,79 @@
+Fri Jan  1 17:46:33 UTC 2027
+go version go1.27.5 darwin/arm64
+ProductName:		macOS
+ProductVersion:		26.5.1
+BuildVersion:		25F80
+Google Chrome 159.0.8154.113
+node v26.15.1 / pnpm 12.31.0
+caddy: not installed (not required for T13)
+make check-web
+  eslint --max-warnings=0 .
+  tsc --noEmit
+  Test Files  8 passed (8)
+       Tests  54 passed (54)
+  verified 3 Vite shells and 426 reachable generated assets
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go vet ./...
+  exit 0
+GOMAXPROCS=2 GOFLAGS=-p=1 GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -count=1 ./... (selected results)
+ok  	github.com/hackycy/hackycy-cli/internal/architecture	1.304s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	28.597s
+?   	github.com/hackycy/hackycy-cli/pkg/cmd/proxy	[no test files]
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	1.597s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/rm	14.010s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/root	0.729s
+ok  	github.com/hackycy/hackycy-cli/web	0.548s
+EXIT=0
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -count=1 -v -run '^Test(Member|EnvironmentCreationWithAdministrators|EnvironmentCreationAdministratorAudit|EditorRoleCannotManageMembers|InterruptedMemberResponseReplays)' ./internal/proxyapi
+=== RUN   TestEnvironmentCreationWithAdministrators
+--- PASS: TestEnvironmentCreationWithAdministrators (1.00s)
+=== RUN   TestMemberRoleMatrixAndIsolation
+--- PASS: TestMemberRoleMatrixAndIsolation (0.97s)
+=== RUN   TestMemberLifecycleIdempotencyAndNotice
+--- PASS: TestMemberLifecycleIdempotencyAndNotice (1.22s)
+=== RUN   TestMemberAuditOutageAtomicity
+--- PASS: TestMemberAuditOutageAtomicity (0.70s)
+=== RUN   TestMemberSameNameAndGlobalDemotion
+--- PASS: TestMemberSameNameAndGlobalDemotion (1.06s)
+=== RUN   TestEditorRoleCannotManageMembers
+--- PASS: TestEditorRoleCannotManageMembers (0.71s)
+=== RUN   TestEnvironmentCreationAdministratorAudit
+--- PASS: TestEnvironmentCreationAdministratorAudit (0.70s)
+=== RUN   TestMemberSchemaUpgrade
+--- PASS: TestMemberSchemaUpgrade (0.72s)
+=== RUN   TestInterruptedMemberResponseReplays
+--- PASS: TestInterruptedMemberResponseReplays (0.70s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	7.979s
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -count=1 -v -run '^TestConcurrentChangesPreserveLastAdministrator$' ./internal/proxyapi
+=== RUN   TestConcurrentChangesPreserveLastAdministrator
+=== RUN   TestConcurrentChangesPreserveLastAdministrator/disable
+=== RUN   TestConcurrentChangesPreserveLastAdministrator/delete
+=== RUN   TestConcurrentChangesPreserveLastAdministrator/revoke-administrator
+=== RUN   TestConcurrentChangesPreserveLastAdministrator/reset-password
+--- PASS: TestConcurrentChangesPreserveLastAdministrator (3.00s)
+    --- PASS: TestConcurrentChangesPreserveLastAdministrator/disable (0.75s)
+    --- PASS: TestConcurrentChangesPreserveLastAdministrator/delete (0.72s)
+    --- PASS: TestConcurrentChangesPreserveLastAdministrator/revoke-administrator (0.72s)
+    --- PASS: TestConcurrentChangesPreserveLastAdministrator/reset-password (0.80s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	3.209s
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestProxyMember' ./acceptance
+=== RUN   TestProxyMemberRolesAndIsolation
+--- PASS: TestProxyMemberRolesAndIsolation (3.04s)
+=== RUN   TestProxyMemberAuditInterruptionAndRestart
+    proxy_members_test.go:251: generation=U2N3WUTXQVGSWBDKI4V3PTGAJG alpha=HPVYPGHEAYTZG3TMY3KRJ4M6A2 beta=OH4QGYOMBL7BO74J354DCM3QRC member=UYIUGFTNFRUK2EJ6HVGDXZBDJO change=JIWQ5O3VBNTNIWGU7PKSBMJ2DB outage=JZJKP4MPBUIGECLMSP65AAFY2J
+    proxy_members_test.go:252: verified restart replay, audit outage rollback, safe refusal audit, global demotion, same-name recreation and redaction
+--- PASS: TestProxyMemberAuditInterruptionAndRestart (2.27s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance	6.040s
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestBrowserProxyMembers$' ./acceptance/web
+=== RUN   TestBrowserProxyMembers
+    proxy_members_test.go:268: generation=K5KW55PBCP4SLCLNO4R5DM5K5C alpha=DG3OCJCGICQIVEZRJUA6UDOSD2 beta=2O6KBP4S672FHWXYR7AMR7LJSC gamma=VRXAUJCBQ3F37THYKBZFI6V2KU browserMemberRequest=SCXBGOBEZRYJATRNTQC2TMDFXR
+    proxy_members_test.go:269: verified browser creation with initial administrator, role grant/change/removal, last explicit administrator notice, viewer and invisible deep links, narrow layout and script parity
+--- PASS: TestBrowserProxyMembers (7.02s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	7.453s
+GOTOOLCHAIN=go1.27.5 GOWORK=off go test -race -count=1 -run '^Test(Member|EnvironmentCreationWithAdministrators|EnvironmentCreationAdministratorAudit|EditorRoleCannotManageMembers|InterruptedMemberResponseReplays)$' ./internal/proxyapi
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	32.057s
+ALL FINAL CHECKS PASSED
+EXIT=0

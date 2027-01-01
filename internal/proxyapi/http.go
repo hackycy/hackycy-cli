@@ -49,14 +49,24 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	problem(w, rand.Text(), status, code, message, "check_request")
 }
 func problem(w http.ResponseWriter, id string, status int, code, message, next string) {
+	problemField(w, id, status, code, message, next, "")
+}
+
+func problemField(w http.ResponseWriter, id string, status int, code, message, next, field string) {
 	w.Header().Set("Content-Type", "application/json")
 	details := map[string]string{}
-	switch code {
-	case "invalid_environment_name", "environment_name_taken":
+	switch {
+	case field != "":
+		details["field"] = field
+	case code == "invalid_environment_name" || code == "environment_name_taken":
 		details["field"] = "name"
-	case "invalid_username", "username_taken":
+	case code == "invalid_username" || code == "username_taken":
 		details["field"] = "username"
-	case "idempotency_conflict":
+	case code == "invalid_role":
+		details["field"] = "role"
+	case code == "duplicate_administrator":
+		details["field"] = "administrators"
+	case code == "idempotency_conflict":
 		details["field"] = "Idempotency-Key"
 	}
 	w.WriteHeader(status)

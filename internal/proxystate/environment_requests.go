@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -16,12 +17,15 @@ CREATE TABLE IF NOT EXISTS environment_requests (
  actor_name TEXT NOT NULL, login_id TEXT NOT NULL, scope TEXT NOT NULL,
  key_hash BLOB NOT NULL, intent_hash BLOB NOT NULL, deadline TEXT NOT NULL,
  environment_id TEXT NOT NULL, outcome TEXT NOT NULL, reason TEXT NOT NULL,
+ target_id TEXT NOT NULL DEFAULT '', target_name TEXT NOT NULL DEFAULT '',
+ role TEXT NOT NULL DEFAULT '', notice TEXT NOT NULL DEFAULT '',
  UNIQUE(actor_id,scope,key_hash)
 ) STRICT;`
 
 type EnvironmentChange struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	Name           string   `json:"name"`
+	Description    string   `json:"description"`
+	Administrators []string `json:"administrators,omitempty"`
 }
 
 type EnvironmentResult struct {
@@ -37,11 +41,17 @@ type EnvironmentFailure string
 func (e EnvironmentFailure) Error() string { return string(e) }
 
 const (
-	InvalidEnvironmentName EnvironmentFailure = "invalid_environment_name"
-	EnvironmentNameTaken   EnvironmentFailure = "environment_name_taken"
+	InvalidEnvironmentName            EnvironmentFailure = "invalid_environment_name"
+	EnvironmentNameTaken              EnvironmentFailure = "environment_name_taken"
+	UnknownEnvironmentAdministrator   EnvironmentFailure = "user_not_found"
+	DuplicateEnvironmentAdministrator EnvironmentFailure = "duplicate_administrator"
 )
 
 const EnvironmentForbidden EnvironmentFailure = "environment_forbidden"
+
+type environmentAdministrator struct {
+	userID, username string
+}
 
 type environmentWrite struct {
 	req                 Request
@@ -50,6 +60,7 @@ type environmentWrite struct {
 	changedFields       string
 	action              string
 	keyHash, intentHash []byte
+	administrators      []environmentAdministrator
 }
 
 func (s *State) ChangeEnvironment(req Request, id, key string, change EnvironmentChange) (EnvironmentResult, error) {
@@ -78,6 +89,13 @@ func (s *State) ChangeEnvironment(req Request, id, key string, change Environmen
 		return EnvironmentResult{}, s.refuseEnvironment(tx, w, ErrInvalidRequest)
 	}
 	change.Name = strings.TrimSpace(change.Name)
+	if id != "" {
+		change.Administrators = nil
+	} else if len(change.Administrators) > 1 {
+		sorted := append([]string(nil), change.Administrators...)
+		sort.Strings(sorted)
+		change.Administrators = sorted
+	}
 	content, _ := json.Marshal(change)
 	w.keyHash, w.intentHash = digest(key), digest(string(content))
 	if result, err := s.replayEnvironment(tx, w); err != nil || result.Replayed {
@@ -88,6 +106,14 @@ func (s *State) ChangeEnvironment(req Request, id, key string, change Environmen
 	}
 	if id != "" && change.Name == w.current.Name && change.Description == w.current.Description {
 		return s.finishEnvironment(tx, w, id, "unchanged", "")
+	}
+	if id == "" {
+		if failure := s.validateAdministrators(tx, &w, change.Administrators); failure != nil {
+			if refusal, ok := failure.(EnvironmentFailure); ok {
+				return s.finishEnvironment(tx, w, "", "refused", refusal)
+			}
+			return EnvironmentResult{}, failure
+		}
 	}
 	nameKey := environmentNameKey(change.Name)
 	var written sql.Result
@@ -106,6 +132,11 @@ func (s *State) ChangeEnvironment(req Request, id, key string, change Environmen
 	} else if n == 0 {
 		return s.finishEnvironment(tx, w, w.current.EnvironmentID, "refused", EnvironmentNameTaken)
 	}
+	for _, admin := range w.administrators {
+		if _, err := tx.Exec("INSERT INTO environment_roles(environment_id,user_id,role) VALUES(?,?,?)", id, admin.userID, RoleAdministrator); err != nil {
+			return EnvironmentResult{}, errDatabase
+		}
+	}
 	var fields []string
 	if w.current.Name != change.Name {
 		fields = append(fields, "name")
@@ -115,6 +146,26 @@ func (s *State) ChangeEnvironment(req Request, id, key string, change Environmen
 	}
 	w.changedFields = strings.Join(fields, ",")
 	return s.finishEnvironment(tx, w, id, "committed", "")
+}
+
+func (s *State) validateAdministrators(tx *sql.Tx, w *environmentWrite, usernames []string) error {
+	for i := 1; i < len(usernames); i++ {
+		if usernames[i] == usernames[i-1] {
+			return DuplicateEnvironmentAdministrator
+		}
+	}
+	for _, username := range usernames {
+		var id string
+		err := tx.QueryRow("SELECT id FROM users WHERE username=?", username).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return UnknownEnvironmentAdministrator
+		}
+		if err != nil {
+			return errDatabase
+		}
+		w.administrators = append(w.administrators, environmentAdministrator{id, username})
+	}
+	return nil
 }
 
 func (s *State) replayEnvironment(tx *sql.Tx, w environmentWrite) (EnvironmentResult, error) {
@@ -157,7 +208,7 @@ func (s *State) finishEnvironment(tx *sql.Tx, w environmentWrite, id, outcome st
 	if failure != "" {
 		event.reason = string(failure)
 	}
-	_, err := tx.Exec(`INSERT INTO environment_requests VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, w.req.ID, s.id.Generation, w.actor.UserID, w.actor.Username, w.actor.loginID, w.current.EnvironmentID, w.keyHash, w.intentHash, result.DeduplicateUntil.Format(time.RFC3339Nano), id, outcome, event.reason)
+	_, err := tx.Exec(`INSERT INTO environment_requests(request_id,generation,actor_id,actor_name,login_id,scope,key_hash,intent_hash,deadline,environment_id,outcome,reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, w.req.ID, s.id.Generation, w.actor.UserID, w.actor.Username, w.actor.loginID, w.current.EnvironmentID, w.keyHash, w.intentHash, result.DeduplicateUntil.Format(time.RFC3339Nano), id, outcome, event.reason)
 	if err != nil {
 		return EnvironmentResult{}, errDatabase
 	}
@@ -190,9 +241,19 @@ func (s *State) recordEnvironment(tx *sql.Tx, w environmentWrite, event audit) e
 		if global {
 			id, related = rand.Text(), w.req.ID
 		}
-		_, err := tx.Exec("INSERT INTO environment_audit VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, s.now().UTC().Format(time.RFC3339Nano), s.id.Generation, event.subject, w.req.Source, event.action, event.subject, w.actor.UserID, related, event.reason, event.outcome, w.changedFields)
+		_, err := tx.Exec(`INSERT INTO environment_audit(id,recorded_at,generation,environment_id,source,action,subject,actor_id,actor_name,related,reason,outcome,changed_fields) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			id, s.now().UTC().Format(time.RFC3339Nano), s.id.Generation, event.subject, w.req.Source, event.action, event.subject, w.actor.UserID, w.actor.Username, related, event.reason, event.outcome, w.changedFields)
 		if err != nil {
 			return errAudit
+		}
+		if global && event.action == "create_environment" && event.outcome == "committed" {
+			for _, admin := range w.administrators {
+				_, err := tx.Exec(`INSERT INTO environment_audit(id,recorded_at,generation,environment_id,source,action,subject,subject_name,actor_id,actor_name,related,reason,outcome,changed_fields,after_role) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+					rand.Text(), s.now().UTC().Format(time.RFC3339Nano), s.id.Generation, event.subject, w.req.Source, "set_environment_role", admin.userID, admin.username, w.actor.UserID, w.actor.Username, w.req.ID, "initial_administrator", "committed", "role", RoleAdministrator)
+				if err != nil {
+					return errAudit
+				}
+			}
 		}
 	}
 	if global {

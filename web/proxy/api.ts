@@ -83,11 +83,13 @@ export function changeUser(csrf: string, { action, userId, username, key }: User
   return request<Receipt>(`users/${userId}/${action}`, csrf, {}, key)
 }
 
+export type EnvironmentRole = 'viewer' | 'editor' | 'administrator'
+
 export interface Environment {
   environmentId: string
   name: string
   description: string
-  role: 'viewer' | 'editor' | 'administrator'
+  role: EnvironmentRole
   bound: boolean
 }
 
@@ -96,6 +98,7 @@ export interface EnvironmentEdit {
   description: string
   key: string
   environmentId?: string
+  administrators?: string[]
 }
 
 export interface EnvironmentReceipt {
@@ -108,9 +111,43 @@ export interface EnvironmentReceipt {
 
 export const listEnvironments = () => request<{ environments: Environment[] }>('environments')
 
-export function saveEnvironment(csrf: string, { name, description, key, environmentId }: EnvironmentEdit) {
+export function saveEnvironment(csrf: string, { name, description, administrators, key, environmentId }: EnvironmentEdit) {
   const path = environmentId ? `environments/${environmentId}` : 'environments'
-  return request<EnvironmentReceipt>(path, csrf, { name, description }, key, environmentId ? 'PUT' : 'POST')
+  const body = environmentId ? { name, description } : { name, description, administrators: administrators ?? [] }
+  return request<EnvironmentReceipt>(path, csrf, body, key, environmentId ? 'PUT' : 'POST')
 }
 
 export const getEnvironment = (id: string) => request<{ environment: Environment }>(`environments/${id}`)
+
+export interface Member {
+  userId: string
+  username: string
+  role: EnvironmentRole
+}
+
+export interface MemberReceipt {
+  requestId: string
+  environmentId: string
+  userId: string
+  username: string
+  role: EnvironmentRole | null
+  changed: boolean
+  replayed: boolean
+  deduplicateUntil: string
+  notice?: 'last_environment_administrator'
+}
+
+export interface MemberChange {
+  action: 'set' | 'revoke'
+  username: string
+  role?: EnvironmentRole
+  key: string
+}
+
+export const listMembers = (environmentId: string) => request<{ environmentId: string, members: Member[] }>(`environments/${environmentId}/members`)
+
+export function saveMember(csrf: string, environmentId: string, { action, username, role, key }: MemberChange) {
+  if (action === 'revoke')
+    return request<MemberReceipt>(`environments/${environmentId}/members`, csrf, { username }, key, 'DELETE')
+  return request<MemberReceipt>(`environments/${environmentId}/members`, csrf, { username, role }, key, 'PUT')
+}

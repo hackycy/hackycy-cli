@@ -1,6 +1,7 @@
 package proxyapi_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http/httptest"
 	"os"
@@ -69,7 +70,7 @@ func (doc contract) validate(t *testing.T, method, path string, body []byte, w *
 			t.Fatalf("%s %s %s violates OpenAPI contract", method, path, label)
 		}
 	}
-	if (method == "POST" || method == "PUT") && w.Code < 400 {
+	if w.Code < 400 && (method == "POST" || method == "PUT" || method == "DELETE" && len(bytes.TrimSpace(body)) > 0 && len(op.RequestBody.Content) > 0) {
 		check("request", op.RequestBody, body)
 	}
 	status := strconv.Itoa(w.Code)
