@@ -8,7 +8,7 @@ import * as api from './api'
 import Environments from './environments'
 import UserDirectory from './users'
 
-type View = Session & { user?: User }
+type View = Session & { user?: User, paused?: boolean }
 
 async function readSession(session?: Session): Promise<View> {
   const current = session ?? await api.initialize()
@@ -65,25 +65,33 @@ export default function Console() {
           setChange(false)
       }
     }
-    catch {
-      if (id === sequence.current)
-        setView(undefined)
+    catch (error) {
+      if (id !== sequence.current)
+        return
+      const transient = !(error instanceof api.SessionError) || error.message === 'session_unavailable'
+      setView(previous => transient && previous?.user && window.location.pathname !== '/users' ? { ...previous, paused: true } : undefined)
     }
   }
 
   useEffect(() => {
+    function offline() {
+      ++sequence.current
+      setView(previous => previous?.user && window.location.pathname !== '/users' ? { ...previous, paused: true } : previous)
+    }
     void refresh()
+    window.addEventListener('offline', offline)
     window.addEventListener('focus', refresh)
     window.addEventListener('online', refresh)
     return () => {
       sequence.current++
+      window.removeEventListener('offline', offline)
       window.removeEventListener('focus', refresh)
       window.removeEventListener('online', refresh)
     }
   }, [])
 
   useEffect(() => {
-    if (!user || !view)
+    if (!user || !view || view.paused)
       return
     const token = view.csrfToken
     async function interact(event: Event) {
@@ -186,7 +194,7 @@ export default function Console() {
 
   if (view && user && !editing) {
     return (
-      <Environments key={view.csrfToken} user={user} csrf={view.csrfToken} refresh={refresh}>
+      <Environments key={view.csrfToken} user={user} csrf={view.csrfToken} refresh={refresh} paused={view.paused}>
         <section className="min-w-0 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="grid gap-4">
             <h2 className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">

@@ -7,10 +7,17 @@ import (
 	"github.com/hackycy/hackycy-cli/internal/proxystate"
 )
 
-func (h *sessionHandler) changeEnvironment(w http.ResponseWriter, r *http.Request, req proxystate.Request, target string) {
+func (h *sessionHandler) changeEnvironment(w http.ResponseWriter, r *http.Request, req proxystate.Request, _, target string) {
+	// Omitted descriptions default to empty. An explicit JSON null is
+	// malformed and must not silently clear a saved description.
+	body := struct {
+		Name        *string `json:"name"`
+		Description *string `json:"description"`
+	}{Description: new(string)}
 	var change proxystate.EnvironmentChange
 	var key string
-	if decode(w, r, &change) && len(r.Header.Values("Idempotency-Key")) == 1 {
+	if decode(w, r, &body) && body.Name != nil && body.Description != nil && len(r.Header.Values("Idempotency-Key")) == 1 {
+		change = proxystate.EnvironmentChange{Name: *body.Name, Description: *body.Description}
 		key = r.Header.Get("Idempotency-Key")
 	}
 	result, err := h.state.ChangeEnvironment(req, target, key, change)

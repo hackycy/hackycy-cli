@@ -120,6 +120,13 @@ func TestEnvironmentUpgradePreservesMembership(t *testing.T) {
 	c.environments(admin, "POST", "", "taken", `{"name":"alpha"}`, 409)
 }
 
+func (c *console) grantViewer(id, uid string) {
+	c.t.Helper()
+	if _, err := c.environmentFixture().Exec("INSERT INTO environment_roles VALUES(?,?,'viewer')", id, uid); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
 func TestEnvironmentDeepLinkRequiresCurrentAccess(t *testing.T) {
 	c := newConsole(t)
 	admin := c.authenticated()
@@ -133,10 +140,7 @@ func TestEnvironmentDeepLinkRequiresCurrentAccess(t *testing.T) {
 		}
 	}
 	c.environments(admin, "GET", "anotherID", "", "", 404)
-	db := c.environmentFixture()
-	if _, err := db.Exec("INSERT INTO environment_roles VALUES(?,?,'viewer')", id, uid); err != nil {
-		t.Fatal(err)
-	}
+	c.grantViewer(id, uid)
 	if e := c.environments(lee, "GET", id, "", "", 200).Environment; e.Role != "viewer" || e.EnvironmentID != id || e.Name != "anotherID" {
 		t.Fatal("wrong workspace")
 	}
@@ -160,10 +164,7 @@ func TestEnvironmentRenameAndDescription(t *testing.T) {
 	a := c.environments(admin, "POST", "", "add-a", `{"name":"Local","description":"old"}`, 201).EnvironmentID
 	b := c.environments(admin, "POST", "", "add-b", `{"name":"Remote"}`, 201).EnvironmentID
 	uid, lee := c.newLee(admin)
-	db := c.environmentFixture()
-	if _, err := db.Exec("INSERT INTO environment_roles VALUES(?,?,'viewer')", a, uid); err != nil {
-		t.Fatal(err)
-	}
+	c.grantViewer(a, uid)
 	c.environments("", "PUT", a, "", "{}", 401)
 	c.environments(lee, "PUT", a, "", "{}", 403)
 	c.environments(lee, "PUT", b, "", "{}", 404)
@@ -274,5 +275,43 @@ func TestEnvironmentConcurrentNames(t *testing.T) {
 	}
 	if a.Code != 201 || b.Code != 409 || len(c.environments(admin, "GET", "", "", "", 200).Environments) != 1 {
 		t.Fatalf("expected one creation and one conflict, got %d %d", a.Code, b.Code)
+	}
+}
+
+func TestEnvironmentRejectsMalformedReplacement(t *testing.T) {
+	c := newConsole(t)
+	admin := c.authenticated()
+	id := c.environments(admin, "POST", "", "new", `{"name":"A","description":"preserve"}`, 201).EnvironmentID
+	c.environments(admin, "PUT", id, "null", `{"name":"A","description":null}`, 400)
+	c.environments(admin, "PUT", id, "missing", `{"description":"not a replacement"}`, 400)
+	c.environments(admin, "PUT", id, "unknown", `{"name":"B","environmentId":"other"}`, 400)
+	if got := c.environments(admin, "GET", id, "", "", 200).Environment; got.Description != "preserve" {
+		t.Fatal("malformed update removed description")
+	}
+}
+
+func TestEnvironmentAuditFieldChangesAndDeadline(t *testing.T) {
+	c := newConsole(t)
+	admin := c.authenticated()
+	const create = `{"name":"Before"}`
+	first := c.environments(admin, "POST", "", "add", create, 201)
+	id := first.EnvironmentID
+	rename := c.environments(admin, "PUT", id, "rename", `{"name":"After"}`, 200)
+	describe := c.environments(admin, "PUT", id, "describe", `{"name":"After","description":"private"}`, 200)
+	db := c.environmentFixture()
+	for req, expected := range map[string]string{rename.RequestID: "name", describe.RequestID: "description"} {
+		var fields string
+		if err := db.QueryRow("SELECT changed_fields FROM environment_audit WHERE id=?", req).Scan(&fields); err != nil || fields != expected {
+			t.Fatalf("expected %s change, got %s (%v)", expected, fields, err)
+		}
+	}
+	c.now = first.DeduplicateUntil.Add(-time.Nanosecond)
+	token := c.login(replacement).Token
+	for _, offset := range []time.Duration{-1, 0, 1} {
+		c.now = first.DeduplicateUntil.Add(offset)
+		r := c.environments(token, "POST", "", "add", create, 201)
+		if !r.Replayed || r.RequestID != first.RequestID || r.EnvironmentID != id {
+			t.Fatal("lost original result around deadline")
+		}
 	}
 }

@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 	"unicode"
-
-	"golang.org/x/text/cases"
 )
 
 const environmentSchema = `
@@ -49,6 +47,7 @@ type environmentWrite struct {
 	req                 Request
 	actor               Session
 	current             Environment
+	changedFields       string
 	action              string
 	keyHash, intentHash []byte
 }
@@ -90,7 +89,7 @@ func (s *State) ChangeEnvironment(req Request, id, key string, change Environmen
 	if id != "" && change.Name == w.current.Name && change.Description == w.current.Description {
 		return s.finishEnvironment(tx, w, id, "unchanged", "")
 	}
-	nameKey := cases.Fold().String(change.Name)
+	nameKey := environmentNameKey(change.Name)
 	var written sql.Result
 	if id == "" {
 		id = rand.Text()
@@ -107,6 +106,14 @@ func (s *State) ChangeEnvironment(req Request, id, key string, change Environmen
 	} else if n == 0 {
 		return s.finishEnvironment(tx, w, w.current.EnvironmentID, "refused", EnvironmentNameTaken)
 	}
+	var fields []string
+	if w.current.Name != change.Name {
+		fields = append(fields, "name")
+	}
+	if w.current.Description != change.Description {
+		fields = append(fields, "description")
+	}
+	w.changedFields = strings.Join(fields, ",")
 	return s.finishEnvironment(tx, w, id, "committed", "")
 }
 
@@ -119,7 +126,7 @@ func (s *State) replayEnvironment(tx *sql.Tx, w environmentWrite) (EnvironmentRe
 		Scan(&result.RequestID, &result.EnvironmentID, &result.DeduplicateUntil, &outcome, &reason, &matches)
 	if errors.Is(err, sql.ErrNoRows) {
 		if w.current.EnvironmentID == "" {
-			_, err := s.checkGlobalKey(tx, w.actor.UserID, w.keyHash, "environment")
+			_, err := s.checkGlobalKey(tx, w.actor.UserID, w.keyHash, environmentCreation)
 			if err == KeyConflict {
 				return EnvironmentResult{}, s.refuseEnvironment(tx, w, KeyConflict)
 			}
@@ -183,7 +190,7 @@ func (s *State) recordEnvironment(tx *sql.Tx, w environmentWrite, event audit) e
 		if global {
 			id, related = rand.Text(), w.req.ID
 		}
-		_, err := tx.Exec("INSERT INTO environment_audit VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, s.now().UTC().Format(time.RFC3339Nano), s.id.Generation, event.subject, w.req.Source, event.action, event.subject, w.actor.UserID, related, event.reason, event.outcome)
+		_, err := tx.Exec("INSERT INTO environment_audit VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", id, s.now().UTC().Format(time.RFC3339Nano), s.id.Generation, event.subject, w.req.Source, event.action, event.subject, w.actor.UserID, related, event.reason, event.outcome, w.changedFields)
 		if err != nil {
 			return errAudit
 		}

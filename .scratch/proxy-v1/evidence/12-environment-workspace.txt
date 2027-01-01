@@ -1,4 +1,4 @@
-Fri Jan  1 13:59:20 UTC 2027
+Fri Jan  1 14:13:01 UTC 2027
 go version go1.27.5 darwin/arm64
 ProductName:		macOS
 ProductVersion:		26.5.1
@@ -6,43 +6,69 @@ BuildVersion:		25F80
 Google Chrome 159.0.8154.113
 CGO_ENABLED=0 go test -count=1 -v -run '^TestEnvironment' ./internal/proxyapi
 === RUN   TestEnvironmentDirectoryStartsEmpty
---- PASS: TestEnvironmentDirectoryStartsEmpty (0.55s)
+--- PASS: TestEnvironmentDirectoryStartsEmpty (0.61s)
 === RUN   TestEnvironmentCreationAndRestart
---- PASS: TestEnvironmentCreationAndRestart (0.51s)
+--- PASS: TestEnvironmentCreationAndRestart (0.57s)
 === RUN   TestEnvironmentUpgradePreservesMembership
---- PASS: TestEnvironmentUpgradePreservesMembership (0.73s)
+--- PASS: TestEnvironmentUpgradePreservesMembership (0.89s)
 === RUN   TestEnvironmentDeepLinkRequiresCurrentAccess
---- PASS: TestEnvironmentDeepLinkRequiresCurrentAccess (0.83s)
+--- PASS: TestEnvironmentDeepLinkRequiresCurrentAccess (0.90s)
 === RUN   TestEnvironmentRenameAndDescription
---- PASS: TestEnvironmentRenameAndDescription (0.77s)
+--- PASS: TestEnvironmentRenameAndDescription (0.85s)
 === RUN   TestEnvironmentAuditOutageAndLostReply
-    environments_test.go:241: generation=LGXAHWIN3T4TX4E7WGCBA2ZRVJ environment=VSEVBVMF2UIKO7EPRDBAYWB7QI creation=ED7TLGHJHFXQKDXAMYIINVEL7P localEffect=VKUV6FUYYDJPB7JVCEYBNJZNFH update=EJV2EA7OTA3R3MGPOIYYFQ4DT5 refusal=E4HZAWGQKHQJGINK7AKYAGNHTO
---- PASS: TestEnvironmentAuditOutageAndLostReply (0.51s)
+    environments_test.go:242: generation=IGCCFNRW2KHGS24B4LN2FHGZDO environment=G3XPLI4CYW4SGJBRSCRO375UKO creation=U33ZPQFYFVAQZRAOHK4EPFUQDC localEffect=BDEZMWSIXOT7WA2PLPJP2MV36Y update=NWZDHX3WYHMQ3G7XJN7QURYOLW refusal=DJYMD4KP36X66C5A6KW4B55CUP
+--- PASS: TestEnvironmentAuditOutageAndLostReply (0.62s)
 === RUN   TestEnvironmentGlobalKeyCannotChangeActions
---- PASS: TestEnvironmentGlobalKeyCannotChangeActions (0.54s)
+--- PASS: TestEnvironmentGlobalKeyCannotChangeActions (0.65s)
 === RUN   TestEnvironmentConcurrentNames
---- PASS: TestEnvironmentConcurrentNames (0.49s)
+--- PASS: TestEnvironmentConcurrentNames (0.62s)
+=== RUN   TestEnvironmentRejectsMalformedReplacement
+--- PASS: TestEnvironmentRejectsMalformedReplacement (0.52s)
+=== RUN   TestEnvironmentAuditFieldChangesAndDeadline
+--- PASS: TestEnvironmentAuditFieldChangesAndDeadline (0.60s)
 PASS
-ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	5.357s
-CGO_ENABLED=0 go test -count=1 -v -tags=acceptance -run '^TestProxyEnvironment' ./acceptance
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	7.087s
+CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestProxyEnvironment' ./acceptance
 === RUN   TestProxyEnvironmentRestart
-    proxy_environments_test.go:38: environment=AZ2WJV7MHI6K3PIZAFABWVCZDG creation=IL33T5NIZSU3GCVWF55BK344VK effect=CPUTGBQKC7YZYYCG6OQVFMWRWB refusal=JDOVVNGILYCLT7JPT5DCLO4GNT
---- PASS: TestProxyEnvironmentRestart (2.54s)
+    proxy_environments_test.go:38: environment=KHKWHZR7DIEFSBJJXTOXR57HEB creation=BSL2FXPTLH7LUJF4QJ4QQ7I3YQ effect=ADE6NHMH5LLFHXZP6BNXDV6LEF refusal=KXCHKEZUYFSS4ZUZCGMOW22XXC
+--- PASS: TestProxyEnvironmentRestart (2.04s)
 PASS
-ok  	github.com/hackycy/hackycy-cli/acceptance	3.056s
+ok  	github.com/hackycy/hackycy-cli/acceptance	3.252s
 CGO_ENABLED=0 go test -tags=acceptance -count=4 -v -run '^TestBrowserAcceptanceLoadsRealServices$/^proxy$' ./acceptance/web (selected results)
-    browser_test.go:66: two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=YD3NFHOS5JYQXDS2XUQWOWTJ2O south=AGJDBHNY4G2EMQAAZGPCI7FR6J
---- PASS: TestBrowserAcceptanceLoadsRealServices (10.70s)
-    browser_test.go:66: two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=SVO2IX5KHVPZG4DKYZDN4J3DMG south=TEPVXYDTFIQGMPBIAER5LEMJS5
---- PASS: TestBrowserAcceptanceLoadsRealServices (9.85s)
-    browser_test.go:66: two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=SUXI2FSSVTGF2IGD5LLDP7LWKM south=BKPIEEMH2QSUD3BXD22BDZ6UDQ
---- PASS: TestBrowserAcceptanceLoadsRealServices (9.91s)
-    browser_test.go:66: two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=2BLN4SVRLORNZB2IF76GZH3A4S south=6AJQDFTYRZFD57U4HDSNH5AATZ
---- PASS: TestBrowserAcceptanceLoadsRealServices (9.86s)
-ok  	github.com/hackycy/hackycy-cli/acceptance/web	40.748s
+    proxy_environments_test.go:165: generation=IDV5LKNRD2LJAC4GP2MX756YIA browserCreation=LFTFX64U6Y4324Q2MXKXKEFIO3 effect=IPKACATLBPF5DVCGWFFKRIXKI7 browserUpdate=LRST45Q34XCRT22RR6AWQQO5LT scriptEnvironment=FESDYIUQ44HKQDFMWVJSXFISNI
+    proxy_environments_test.go:200: two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=FESDYIUQ44HKQDFMWVJSXFISNI south=L72MYUISVPSQI4JTGS2FI4UU5N
+--- PASS: TestBrowserAcceptanceLoadsRealServices (11.86s)
+    proxy_environments_test.go:165: generation=PVEJ2YLBIK3SLSSVABLLYRXNH2 browserCreation=WRNHA67AR4AGDKEI6DJ2IUMZRX effect=XYC26BDIBAE2JMU3JT2SVAG32J browserUpdate=Y42DS6CKHT3C7HENQK4PIC2DNC scriptEnvironment=4FMNT4FVBR3LCLOXX7TYS2Z4HE
+    proxy_environments_test.go:200: two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=4FMNT4FVBR3LCLOXX7TYS2Z4HE south=YCCW5P2CFSQFXJ575NW57RSSV6
+--- PASS: TestBrowserAcceptanceLoadsRealServices (11.44s)
+    proxy_environments_test.go:165: generation=S4VKWOGCUQ25AUOEA3MYZS4BE7 browserCreation=CR5EBHSOPBQLGM7JLME44ABA3C effect=42QPKYT2XV23W2UAJZ7YWCEU6E browserUpdate=DSBO3QINSRVNWK37HEECWT25L4 scriptEnvironment=2MUJGJEZOPVNFH4NJDATM26UF6
+    proxy_environments_test.go:200: two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=2MUJGJEZOPVNFH4NJDATM26UF6 south=J5Y2ZK6ZBFKOR6RP5LM6LLM4VU
+--- PASS: TestBrowserAcceptanceLoadsRealServices (11.74s)
+    proxy_environments_test.go:165: generation=F5T737QS777BCYMUKGMXXHDSHU browserCreation=E3KHACF7POYA6KC35FJYTOK5NQ effect=WG6B4DSOLDYISKDQSSEQSVS4K5 browserUpdate=KQ6XY5O47SKSZVQRSKOWIPUGY4 scriptEnvironment=OWAPT2P32NR7CPHBJKWD6XZYWP
+    proxy_environments_test.go:200: two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=OWAPT2P32NR7CPHBJKWD6XZYWP south=SJXXF6KQ3XNLLDGJY23V7XJEWC
+--- PASS: TestBrowserAcceptanceLoadsRealServices (12.22s)
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	47.703s
 go test -race -count=1 ./internal/proxyapi ./pkg/cmd/proxy/...
-ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	188.313s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	255.414s
 ?   	github.com/hackycy/hackycy-cli/pkg/cmd/proxy	[no test files]
-ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	11.342s
-go test -race -count=1 -run '^TestEnvironment|^TestConcurrentCreation' ./internal/proxyapi
-ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	55.732s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	11.556s
+make build cross-build command-surface acceptance-web (selected results)
+      Tests  54 passed (54)
+verified 3 Vite shells and 426 reachable generated assets
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/root	0.844s
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	22.117s
+make acceptance-web (after isolating post-reset read failure)
+      Tests  54 passed (54)
+verified 3 Vite shells and 426 reachable generated assets
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	21.024s
+YCY_CADDY_BIN=<Caddy v2.11.9> make acceptance
+ok  	github.com/hackycy/hackycy-cli/acceptance	132.230s
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	21.592s
+GOMAXPROCS=2 GOFLAGS=-p=1 make check (selected results)
+      Tests  54 passed (54)
+verified 3 Vite shells and 426 reachable generated assets
+ok  	github.com/hackycy/hackycy-cli/internal/architecture	1.387s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	22.382s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	1.610s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/zip	6.035s
+ok  	github.com/hackycy/hackycy-cli/web	0.559s

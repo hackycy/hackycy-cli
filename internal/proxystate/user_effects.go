@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS environment_audit (
  id TEXT PRIMARY KEY, recorded_at TEXT NOT NULL, generation TEXT NOT NULL,
  environment_id TEXT NOT NULL, source TEXT NOT NULL, action TEXT NOT NULL,
  subject TEXT NOT NULL, actor_id TEXT NOT NULL, related TEXT NOT NULL,
- reason TEXT NOT NULL DEFAULT 'global_action', outcome TEXT NOT NULL DEFAULT 'committed'
+ reason TEXT NOT NULL DEFAULT 'global_action', outcome TEXT NOT NULL DEFAULT 'committed',
+ changed_fields TEXT NOT NULL DEFAULT ''
 ) STRICT;`
 
 func (s *State) userEffects(tx *sql.Tx, req Request, actor Session, user Account, action string) error {

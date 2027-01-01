@@ -54,6 +54,8 @@ ycy proxy server --state-dir ./server --reset-admin admin
 
 选择名称进入 Hosts。环境页头显示名称和当前位置，通过「返回总控」重新选择。每个标签页独立使用地址中的环境 ID。刷新或打开深链时，主控重新核对权限。环境不可见或已不存在时，请从「环境管理」选择获权环境。总控管理员可进入「环境设置」修改名称和描述。离开有输入的表单时，选择留在原页或放弃修改。浏览器刷新、关闭页面时由浏览器提示。
 
+保存后如果未收到结果，请保留当前标签页。临时断线时表单会暂停编辑。恢复连接并重新核权后，选择「核对原请求」可按原内容和原请求键查证结果。关闭或刷新页面会丢失本页草稿和待核对的请求键。
+
 ### 脚本选择和维护环境
 
 以下路径以 `/api/v1` 开头。脚本和浏览器受相同的访问限制。总控管理员自动拥有全部环境的管理权限。创建不会附加显式角色。
@@ -63,7 +65,7 @@ ycy proxy server --state-dir ./server --reset-admin admin
 | `GET /environments` | 返回 `environments` 数组，只有当前可见的环境。每项有 `environmentId`、`name`、`description`、`role` 和 `bound`。角色为 `viewer`、`editor` 或 `administrator` |
 | `POST /environments` | 总控管理员发送 `{"name":"华东","description":"测试集群"}`。返回 201 和稳定的环境 ID。名称去除首尾空白后不能为空或含控制字符，本机和远端忽略大小写统一查重 |
 | `GET /environments/{envId}` | 返回 `environment` 及有效角色。只能使用 ID。环境不可见或不存在均返回 404 |
-| `PUT /environments/{envId}` | 总控管理员发送与创建相同的字段替换展示信息。省略描述会清空它。返回 200，ID 和授权保持不变。对可见环境无写权限时返回 403 |
+| `PUT /environments/{envId}` | 总控管理员发送与创建相同的字段替换展示信息。省略描述会清空它，显式传入 `null` 返回 400 并保留原值。成功返回 200，ID 和授权保持不变。对可见环境无写权限时返回 403 |
 
 每次写入带独立的 `Idempotency-Key`，格式见下文。成功回执含 `requestId`、`environmentId`、`changed`、`replayed` 和 `deduplicateUntil`。响应丢失或审计中断时，先恢复连接和审计，再用原键、原路径和原内容核对原结果。随后按 ID 查询最新状态。去重至少 24 小时，过期后仍应核实。名称或请求键冲突返回 409，修正被拒的内容后使用新键。
 
@@ -120,6 +122,16 @@ FROM session_audit ORDER BY recorded_at;
 SELECT recorded_at, generation, source, actor_id, actor_name, action, subject, subject_name,
        reason, outcome, id, related
 FROM user_audit ORDER BY recorded_at;
+```
+
+核对环境创建时，用回执中的 `requestId` 查找 `global_audit.id`。成功记录的 `subject` 为环境 ID，环境内对应记录的 `related` 指向该全局请求。修改名称或描述时，直接按 `requestId` 核对 `environment_audit.id`。`changed_fields` 只列出变更的字段名称，拒绝或无变化时为空。
+
+```sql
+SELECT recorded_at, generation, environment_id, source, actor_id, action,
+       changed_fields, reason, outcome, id, related
+FROM environment_audit
+WHERE action IN ('create_environment', 'update_environment', 'replay_environment_request')
+ORDER BY recorded_at;
 ```
 
 ## 页面与开发模式

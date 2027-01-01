@@ -78,7 +78,7 @@ func origin(r *http.Request) string {
 func reject(next http.Handler, w http.ResponseWriter, r *http.Request, status int, code, message string) {
 	id := rand.Text()
 	if h, ok := next.(*sessionHandler); ok {
-		route, _ := routeFor(r)
+		route, _, _ := routeFor(r)
 		action := route.action
 		if action == "" {
 			action = "user_api"

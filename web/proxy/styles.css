@@ -2,3 +2,9 @@
 @source "./";
 @source "../shared/components/ui/button.tsx";
 @source "../shared/components/ui/input.tsx";
+@source "../shared/components/ui/scroll-area.tsx";
+
+@theme inline {
+  --color-border: light-dark(var(--color-zinc-300), var(--color-zinc-600));
+  --color-muted-foreground: light-dark(var(--color-zinc-600), var(--color-zinc-400));
+}

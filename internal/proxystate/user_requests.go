@@ -53,9 +53,16 @@ func (change UserChange) fingerprint() []byte {
 	return digest(change.Action + "\x00" + change.Target + "\x00" + change.Username)
 }
 
+type globalAction string
+
+const (
+	accountManagement   globalAction = "user"
+	environmentCreation globalAction = "environment"
+)
+
 // Global keys cannot move between account management and environment
 // creation. An uncommitted emergency restriction also reserves its key.
-func (s *State) checkGlobalKey(tx *sql.Tx, actorID string, keyHash []byte, kind string) (restriction, error) {
+func (s *State) checkGlobalKey(tx *sql.Tx, actorID string, keyHash []byte, kind globalAction) (restriction, error) {
 	var conflict bool
 	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM user_requests WHERE actor_id=?1 AND key_hash=?2 AND ?3<>'user')
  OR EXISTS(SELECT 1 FROM environment_requests WHERE actor_id=?1 AND key_hash=?2 AND scope='' AND ?3<>'environment')`, actorID, keyHash, kind).Scan(&conflict); err != nil {
@@ -73,7 +80,7 @@ func (s *State) checkGlobalKey(tx *sql.Tx, actorID string, keyHash []byte, kind 
 		}
 		return true
 	})
-	if pending.RequestID != "" && kind != "user" {
+	if pending.RequestID != "" && kind != accountManagement {
 		return restriction{}, KeyConflict
 	}
 	return pending, nil
@@ -90,7 +97,7 @@ func (s *State) replayUser(tx *sql.Tx, req Request, actor Session, change UserCh
  WHERE actor_id=? AND key_hash=?`, s.id.Generation, change.fingerprint(), actor.UserID, change.keyHash).
 		Scan(&r.RequestID, &r.UserID, &reason, &outcome, &r.DeduplicateUntil, &matches)
 	if errors.Is(err, sql.ErrNoRows) {
-		pending, err := s.checkGlobalKey(tx, actor.UserID, change.keyHash, "user")
+		pending, err := s.checkGlobalKey(tx, actor.UserID, change.keyHash, accountManagement)
 		if err == KeyConflict {
 			return UserResult{}, s.deny(tx, req, change.Action, actor, string(KeyConflict), KeyConflict)
 		}

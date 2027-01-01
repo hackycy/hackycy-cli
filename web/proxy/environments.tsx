@@ -19,6 +19,7 @@ interface Props {
   user: User
   csrf: string
   refresh: () => Promise<void>
+  paused?: boolean
   children: ReactNode
 }
 
@@ -26,7 +27,7 @@ const panel = 'min-w-0 rounded-xl border border-zinc-200 bg-white shadow-sm dark
 const muted = 'text-sm leading-6 text-zinc-600 dark:text-zinc-400'
 const link = 'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 aria-current:bg-teal-50 aria-current:text-teal-800 dark:aria-current:bg-teal-950 dark:aria-current:text-teal-300'
 
-export default function Environments({ user, csrf, refresh, children }: Props) {
+export default function Environments({ user, csrf, refresh, paused, children }: Props) {
   const path = window.location.pathname
   const [, id, host] = path.match(/^\/environments\/([\w-]+)\/hosts(?:\/([\w-]+))?$/) ?? []
   const directory = path === '/' || path === '/environments'
@@ -38,6 +39,7 @@ export default function Environments({ user, csrf, refresh, children }: Props) {
   const [mode, setMode] = useState<'local' | 'remote'>()
   const [receipt, setReceipt] = useState<EnvironmentReceipt>()
   const sequence = useRef(0)
+  const blocked = offline || !!paused
 
   async function load() {
     const version = ++sequence.current
@@ -55,27 +57,31 @@ export default function Environments({ user, csrf, refresh, children }: Props) {
     catch (error) {
       if (sequence.current !== version)
         return
+      setOffline(true)
       setList(undefined)
+      if (!(error instanceof api.SessionError) || error.message === 'session_unavailable')
+        return
       setEnvironment(undefined)
       setEditing(false)
       setReceipt(undefined)
-      if (error instanceof api.SessionError && error.message === 'environment_not_found') {
+      if (error.message === 'environment_not_found') {
         setMissing(true)
+        setOffline(false)
         return
       }
-      setOffline(true)
-      if (error instanceof api.SessionError && error.message !== 'session_unavailable')
-        void refresh()
+      void refresh()
     }
   }
 
   useEffect(() => {
-    if (directory || id)
+    if (paused)
+      setOffline(true)
+    else if (directory || id)
       void load()
     return () => {
       ++sequence.current
     }
-  }, [user, directory, id])
+  }, [user, directory, id, paused])
 
   function start(kind: 'local' | 'remote') {
     setMode(kind)
@@ -89,11 +95,17 @@ export default function Environments({ user, csrf, refresh, children }: Props) {
     void load()
   }
 
+  const unavailable = blocked && (
+    <section role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+      无法核实环境权限，已暂停编辑。请检查连接。
+      <Button onClick={refresh}>重新检查</Button>
+    </section>
+  )
+
   if (id && !environment && !missing) {
     return (
       <main className="mx-auto grid max-w-md gap-4 p-6">
-        <p role="status">{offline ? '无法核实环境权限，请检查连接。' : '正在核对环境权限…'}</p>
-        {offline && <Button onClick={load}>重新检查</Button>}
+        {unavailable || <p role="status">正在核对环境权限…</p>}
         <a href="/environments" data-destination="总控 · 环境管理">返回总控</a>
       </main>
     )
@@ -122,38 +134,23 @@ export default function Environments({ user, csrf, refresh, children }: Props) {
               Hosts
             </a>
             {user.administrator && (
-              <button id="editEnvironment" className={link} type="button" aria-current={editing ? 'page' : undefined} onClick={() => setEditing(true)}>
+              <button id="editEnvironment" disabled={blocked} className={link} type="button" aria-current={editing ? 'page' : undefined} onClick={() => setEditing(true)}>
                 <Pencil size={16} />
                 环境设置
               </button>
             )}
           </nav>
           <div className="grid min-w-0 content-start gap-5">
+            {unavailable}
             {editing
-              ? <EnvironmentForm mode="edit" environment={environment} csrf={csrf} disabled={false} onSave={saved} cancel={() => setEditing(false)} refresh={refresh} />
+              ? <EnvironmentForm mode="edit" environment={environment} csrf={csrf} disabled={blocked} onSave={saved} cancel={() => setEditing(false)} refresh={refresh} />
               : (
                   <>
                     <h1 className="text-2xl font-semibold">Hosts</h1>
-                    {receipt && (
-                      <p role="status" className="text-sm wrap-anywhere text-teal-800 dark:text-teal-300">
-                        {receipt.changed ? '已更新环境' : '环境信息未变化'}
-                        {receipt.replayed && '（原请求结果）'}
-                        {' '}
-                        · 请求 ID
-                        <code>{receipt.requestId}</code>
-                      </p>
-                    )}
+                    {receipt && <Saved receipt={receipt} label={receipt.changed ? '已更新环境' : '环境信息未变化'} />}
                     <section className={`${panel} grid gap-3 p-5 wrap-anywhere`}>
                       <h2 className="font-semibold">{environment.name}</h2>
-                      <p className={muted}>
-                        {roles[environment.role]}
-                        {' '}
-                        ·
-                        {' '}
-                        {environment.bound ? '已绑定' : '未绑定'}
-                      </p>
-                      {environment.description && <p className="text-sm whitespace-pre-wrap">{environment.description}</p>}
-                      <code className="text-xs text-zinc-500 dark:text-zinc-400">{environment.environmentId}</code>
+                      <Summary environment={environment} />
                     </section>
                     <section className={`${panel} grid justify-items-center gap-3 px-4 py-14 text-center`}>
                       <Server aria-hidden className="text-teal-600" size={28} />
@@ -214,13 +211,13 @@ export default function Environments({ user, csrf, refresh, children }: Props) {
                 <>
                   <div className="flex items-center justify-between">
                     <h1 className="text-2xl font-semibold">环境管理</h1>
-                    <Button variant="ghost" onClick={load}>
+                    <Button variant="ghost" disabled={paused} onClick={load}>
                       <RefreshCw size={15} />
                       刷新列表
                     </Button>
                   </div>
-                  {offline && <p role="alert">无法核实环境权限，请检查连接后刷新列表。</p>}
-                  {user.administrator && list && !mode && (
+                  {unavailable}
+                  {user.administrator && list && !mode && !blocked && (
                     <section className={`${panel} grid gap-3 p-5`}>
                       <h2 className="font-semibold">{list.length ? '创建环境' : '创建第一个环境'}</h2>
                       <p className={muted}>创建后可以长期保持未绑定。主控不会自动连接或接管 Caddy。</p>
@@ -236,19 +233,10 @@ export default function Environments({ user, csrf, refresh, children }: Props) {
                       </div>
                     </section>
                   )}
-                  {mode && (
-                    <EnvironmentForm mode={mode} csrf={csrf} disabled={!list} onSave={saved} cancel={() => setMode(undefined)} refresh={refresh} />
+                  {user.administrator && mode && (
+                    <EnvironmentForm mode={mode} csrf={csrf} disabled={!list || blocked} onSave={saved} cancel={() => setMode(undefined)} refresh={refresh} />
                   )}
-                  {receipt && (
-                    <p role="status" className="text-sm wrap-anywhere text-teal-800 dark:text-teal-300">
-                      已创建环境
-                      {receipt.replayed && '（原请求结果）'}
-                      {' '}
-                      · 请求 ID
-                      {' '}
-                      <code>{receipt.requestId}</code>
-                    </p>
-                  )}
+                  {receipt && <Saved receipt={receipt} label="已创建环境" />}
                   {list && !list.length && !user.administrator && <p>暂无获权环境，请联系管理员。</p>}
                   {!!list?.length && (
                     <ul className={`${panel} divide-y divide-zinc-200 dark:divide-zinc-800`}>
@@ -258,15 +246,7 @@ export default function Environments({ user, csrf, refresh, children }: Props) {
                             {e.name}
                             <ArrowRight className="shrink-0" size={16} />
                           </a>
-                          <p className={muted}>
-                            {roles[e.role]}
-                            {' '}
-                            ·
-                            {' '}
-                            {e.bound ? '已绑定' : '未绑定'}
-                          </p>
-                          {e.description && <p className="text-sm whitespace-pre-wrap">{e.description}</p>}
-                          <code className="text-xs text-zinc-500 dark:text-zinc-400">{e.environmentId}</code>
+                          <Summary environment={e} />
                         </li>
                       ))}
                     </ul>
@@ -283,6 +263,35 @@ export default function Environments({ user, csrf, refresh, children }: Props) {
         </div>
       </div>
     </main>
+  )
+}
+
+function Summary({ environment }: { environment: Environment }) {
+  return (
+    <>
+      <p className={muted}>
+        {roles[environment.role]}
+        {' '}
+        ·
+        {' '}
+        {environment.bound ? '已绑定' : '未绑定'}
+      </p>
+      {environment.description && <p className="text-sm whitespace-pre-wrap">{environment.description}</p>}
+      <code className="text-xs text-zinc-500 dark:text-zinc-400">{environment.environmentId}</code>
+    </>
+  )
+}
+
+function Saved({ label, receipt }: { label: string, receipt: EnvironmentReceipt }) {
+  return (
+    <p role="status" className="text-sm wrap-anywhere text-teal-800 dark:text-teal-300">
+      {label}
+      {receipt.replayed && '（原请求结果）'}
+      {' '}
+      · 请求 ID
+      {' '}
+      <code>{receipt.requestId}</code>
+    </p>
   )
 }
 
@@ -363,11 +372,11 @@ function EnvironmentForm({ mode, environment, csrf, disabled, onSave, cancel, re
       )}
       <label className="grid min-w-0 gap-2 text-sm font-medium">
         环境名称
-        <Input defaultValue={environment?.name} name="name" id="environmentName" required autoComplete="off" readOnly={busy || !!pending} className="h-10 border-zinc-300 dark:border-zinc-600" />
+        <Input defaultValue={environment?.name} name="name" id="environmentName" required autoComplete="off" readOnly={disabled || busy || !!pending} className="h-10 border-zinc-300 dark:border-zinc-600" />
       </label>
       <label className="grid min-w-0 gap-2 text-sm font-medium">
         描述（选填）
-        <textarea defaultValue={environment?.description} name="description" id="description" rows={2} readOnly={busy || !!pending} className="rounded-md border border-zinc-300 p-3 dark:border-zinc-600" />
+        <textarea defaultValue={environment?.description} name="description" id="description" rows={2} readOnly={disabled || busy || !!pending} className="rounded-md border border-zinc-300 p-3 dark:border-zinc-600" />
       </label>
       {error && <p role="alert" className="text-sm wrap-anywhere text-red-700 dark:text-red-300">{error}</p>}
       <div className="flex flex-wrap gap-2">

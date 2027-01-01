@@ -25,59 +25,64 @@ func decode(w http.ResponseWriter, r *http.Request, body any) bool {
 		strictjson.Unmarshal(data, body, strictjson.RejectUnknownMembers(true)) == nil
 }
 
-type endpoint struct{ method, action string }
-
-var routes = map[string]endpoint{
-	"/api/v1/environments": {"GET", "list_environments"},
-	"/api/v1/users":        {"GET", "list_users"},
-	"/api/v1/session":      {"GET", "initialize_session"},
-	"/api/v1/login":        {"POST", "login"},
-	"/api/v1/me":           {"GET", "me"},
-	"/api/v1/password":     {"POST", "change_password"},
-	"/api/v1/activity":     {"POST", "activity"},
-	"/api/v1/logout":       {"POST", "logout"},
+type endpoint struct {
+	method, action string
+	change         func(*sessionHandler, http.ResponseWriter, *http.Request, proxystate.Request, string, string)
 }
 
-func routeFor(r *http.Request) (endpoint, string) {
-	if id, ok := strings.CutPrefix(r.URL.Path, "/api/v1/environments/"); ok && id != "" && !strings.Contains(id, "/") {
-		if r.Method == "PUT" {
-			return endpoint{"PUT", "update_environment"}, id
-		}
-		return endpoint{"GET", "get_environment"}, id
+var routes = map[string][]endpoint{
+	"/api/v1/environments": {{"GET", "list_environments", nil}, {"POST", "create_environment", (*sessionHandler).changeEnvironment}},
+	"/api/v1/users":        {{"GET", "list_users", nil}, {"POST", "create_user", (*sessionHandler).changeUser}},
+	"/api/v1/session":      {{"GET", "initialize_session", nil}},
+	"/api/v1/login":        {{"POST", "login", nil}},
+	"/api/v1/me":           {{"GET", "me", nil}},
+	"/api/v1/password":     {{"POST", "change_password", nil}},
+	"/api/v1/activity":     {{"POST", "activity", nil}},
+	"/api/v1/logout":       {{"POST", "logout", nil}},
+}
+
+func routesFor(path string) ([]endpoint, string) {
+	if id, ok := strings.CutPrefix(path, "/api/v1/environments/"); ok && id != "" && !strings.Contains(id, "/") {
+		return []endpoint{{"GET", "get_environment", nil}, {"PUT", "update_environment", (*sessionHandler).changeEnvironment}}, id
 	}
-	if r.URL.Path == "/api/v1/environments" && r.Method == "POST" {
-		return endpoint{"POST", "create_environment"}, ""
-	}
-	if r.URL.Path == "/api/v1/users" && r.Method == "POST" {
-		return endpoint{"POST", "create_user"}, ""
-	}
-	if rest, ok := strings.CutPrefix(r.URL.Path, "/api/v1/users/"); ok {
+	if rest, ok := strings.CutPrefix(path, "/api/v1/users/"); ok {
 		id, op, found := strings.Cut(rest, "/")
 		if id != "" && !found {
-			return endpoint{"DELETE", "delete_user"}, id
+			return []endpoint{{"DELETE", "delete_user", (*sessionHandler).changeUser}}, id
 		}
 		if id != "" && found && userActions[op] != "" {
-			return endpoint{"POST", userActions[op]}, id
+			return []endpoint{{"POST", userActions[op], (*sessionHandler).changeUser}}, id
 		}
 	}
-	return routes[r.URL.Path], ""
+	return routes[path], ""
+}
+
+func routeFor(r *http.Request) (endpoint, string, string) {
+	options, target := routesFor(r.URL.Path)
+	if len(options) == 0 {
+		return endpoint{}, "", ""
+	}
+	for _, route := range options {
+		if route.method == r.Method {
+			return route, target, ""
+		}
+	}
+	var allowed []string
+	for _, route := range options {
+		allowed = append(allowed, route.method)
+	}
+	return options[0], target, strings.Join(allowed, ", ")
 }
 
 func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	route, target := routeFor(r)
+	route, target, allow := routeFor(r)
 	if route.action == "" {
 		NotFound(w, r)
 		return
 	}
-	if r.Method != route.method {
-		if route.action == "list_users" || route.action == "list_environments" {
-			route.method = "GET, POST"
-		}
-		if route.action == "get_environment" {
-			route.method = "GET, PUT"
-		}
-		w.Header().Set("Allow", route.method)
-		reject(h, w, r, 405, "method_not_allowed", "Use "+route.method)
+	if allow != "" {
+		w.Header().Set("Allow", allow)
+		reject(h, w, r, 405, "method_not_allowed", "Use "+allow)
 		return
 	}
 	req := proxystate.Request{ID: rand.Text(), Source: "script"}
@@ -88,12 +93,8 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reject(h, w, r, 403, "invalid_credentials", "Check authentication method and CSRF token")
 		return
 	}
-	if route.action == "create_environment" || route.action == "update_environment" {
-		h.changeEnvironment(w, r, req, target)
-		return
-	}
-	if target != "" && route.action != "get_environment" || route.action == "create_user" {
-		h.changeUser(w, r, req, route.action, target)
+	if route.change != nil {
+		route.change(h, w, r, req, route.action, target)
 		return
 	}
 	invalid := func() { sessionError(w, req.ID, h.state.InvalidInput(req, route.action)) }

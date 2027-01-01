@@ -35,6 +35,14 @@ func (s *State) prepareEnvironments() error {
 			return errDatabase
 		}
 	}
+	if tx.QueryRow("SELECT EXISTS(SELECT 1 FROM pragma_table_info('environment_audit') WHERE name='changed_fields')").Scan(&ready) != nil {
+		return errDatabase
+	}
+	if !ready {
+		if _, err := tx.Exec("ALTER TABLE environment_audit ADD COLUMN changed_fields TEXT NOT NULL DEFAULT ''"); err != nil {
+			return errDatabase
+		}
+	}
 	rows, err := tx.Query("SELECT id,name FROM environments WHERE name_key IS NULL")
 	if err != nil {
 		return errDatabase
@@ -45,7 +53,7 @@ func (s *State) prepareEnvironments() error {
 		if rows.Scan(&id, &name) != nil {
 			return errDatabase
 		}
-		if _, err := tx.Exec("UPDATE environments SET name_key=? WHERE id=?", cases.Fold().String(strings.TrimSpace(name)), id); err != nil {
+		if _, err := tx.Exec("UPDATE environments SET name_key=? WHERE id=?", environmentNameKey(name), id); err != nil {
 			return errDatabase
 		}
 	}
@@ -56,6 +64,10 @@ func (s *State) prepareEnvironments() error {
 		return errDatabase
 	}
 	return nil
+}
+
+func environmentNameKey(name string) string {
+	return cases.Fold().String(strings.TrimSpace(name))
 }
 
 type Environment struct {

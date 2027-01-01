@@ -6,11 +6,16 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/input"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
+	"github.com/ncruces/go-sqlite3"
 )
 
 type workspace struct {
@@ -37,20 +42,11 @@ func scriptEnvironments(t *testing.T, ctx context.Context, url, token string) []
 	return result.Environments
 }
 
-func assertEnvironments(t *testing.T, ctx context.Context, url, token string) string {
-	t.Helper()
-	run := func(actions ...chromedp.Action) {
-		t.Helper()
-		if err := chromedp.Run(ctx, actions...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	ready := func(text string) {
-		t.Helper()
-		if _, err := waitForBrowserText(ctx, text); err != nil {
-			t.Fatalf("expected %s: %v", text, err)
-		}
-	}
+func assertEnvironments(t *testing.T, ctx context.Context, url, token, root string) string {
+	ctx, closeWorkspace := chromedp.NewContext(ctx)
+	defer closeWorkspace()
+	run, ready := proxySteps(t, ctx)
+	run(chromedp.EmulateViewport(390, 760), chromedp.Navigate(url))
 	ready("本机接入")
 	ready("添加远端")
 	ready("全局审计")
@@ -60,17 +56,20 @@ func assertEnvironments(t *testing.T, ctx context.Context, url, token string) st
 	run(chromedp.Click("#local"), chromedp.SendKeys("#environmentName", "North"), chromedp.SendKeys("#description", "Local team"), chromedp.Click("#saveEnvironment"))
 	ready("已创建环境")
 	ready("未绑定")
+	var created, updated string
+	run(chromedp.Text("[role=status] code", &created, chromedp.ByQuery))
 	list := scriptEnvironments(t, ctx, url, token)
 	if len(list) != 1 || list[0].Name != "North" || list[0].Description != "Local team" || list[0].Role != "administrator" || list[0].Bound {
 		t.Fatal("browser environment not matched by script")
 	}
 	run(chromedp.Click("#remote"), chromedp.SendKeys("#environmentName", " NORTH "), chromedp.Click("#saveEnvironment"))
 	ready("名称已被使用")
-	run(chromedp.Evaluate(`document.querySelector('#environmentName').select()`, nil), chromedp.SendKeys("#environmentName", "South"), chromedp.Click("#saveEnvironment"))
+	southName := "South" + strings.Repeat("远端", 500)
+	run(chromedp.Evaluate(`document.querySelector('#environmentName').select()`, nil), input.InsertText(southName), chromedp.Click("#saveEnvironment"))
 	ready("已创建环境")
 	ready("South")
 	list = scriptEnvironments(t, ctx, url, token)
-	if len(list) != 2 || list[1].Name != "South" || list[1].Bound {
+	if len(list) != 2 || list[1].Name != southName || list[1].Bound {
 		t.Fatal("remote choice should still be unbound")
 	}
 	north := "/environments/" + list[0].EnvironmentID + "/hosts"
@@ -99,7 +98,7 @@ func assertEnvironments(t *testing.T, ctx context.Context, url, token string) st
 		t.Fatal(err)
 	}
 	check(other, "South", south)
-	run(chromedp.Reload())
+	run(page.BringToFront(), chromedp.Reload())
 	check(ctx, "North", north)
 	check(other, "South", south)
 	// Hold a real pre-edit response at the HTTP boundary until the later
@@ -119,6 +118,7 @@ func assertEnvironments(t *testing.T, ctx context.Context, url, token string) st
 	run(chromedp.Click("#editEnvironment"), chromedp.SendKeys("#environmentName", kb.End+"-new"), chromedp.SendKeys("#description", kb.End+" updated"), chromedp.Click("#saveEnvironment"))
 	ready("已更新环境")
 	ready("North-new")
+	run(chromedp.Text("[role=status] code", &updated, chromedp.ByQuery))
 	run(chromedp.Evaluate("window.releaseOldRead()", nil), chromedp.Poll(`document.querySelector('header').textContent.includes("North-new")`, nil))
 	check(ctx, "North-new", north)
 	if got := scriptEnvironments(t, ctx, url, token); len(got) != 2 || got[0].EnvironmentID != list[0].EnvironmentID || got[0].Description != "Local team updated" {
@@ -143,6 +143,90 @@ func assertEnvironments(t *testing.T, ctx context.Context, url, token string) st
 	if got := scriptEnvironments(t, ctx, url, token); got[0].Description != "Local team updated" {
 		t.Fatal("discard saved a draft")
 	}
+	run(chromedp.Navigate(url + north + "/missing"))
+	ready("Host 不存在或无权访问")
+	check(ctx, "North-new", north+"/missing")
+	db, err := sqlite3.Open(filepath.Join(root, "state", "control", "server.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	audit, _, err := db.Prepare(`SELECT c.generation,e.id FROM global_audit c JOIN environment_audit e ON e.related=c.id AND e.environment_id=c.subject
+ JOIN environment_audit u ON u.environment_id=e.environment_id AND u.generation=c.generation
+ WHERE c.id=? AND u.id=? AND c.subject=? AND c.source='browser' AND u.source='browser'
+ AND c.action='create_environment' AND u.action='update_environment' AND c.outcome='committed' AND u.outcome='committed'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer audit.Close()
+	if audit.BindText(1, created) != nil || audit.BindText(2, updated) != nil || audit.BindText(3, list[0].EnvironmentID) != nil || !audit.Step() {
+		t.Fatal("browser receipts and script environment do not match audit")
+	}
+	t.Logf("generation=%s browserCreation=%s effect=%s browserUpdate=%s scriptEnvironment=%s", audit.ColumnText(0), created, audit.ColumnText(1), updated, list[0].EnvironmentID)
+	if audit.Step() || audit.Err() != nil {
+		t.Fatal("duplicate browser audit")
+	}
+	run(chromedp.Navigate(url + north))
+	check(ctx, "North-new", north)
+	run(chromedp.Click("#editEnvironment"), chromedp.SendKeys("#description", kb.End+" again"), chromedp.Evaluate(`{
+ const original=window.fetch;
+ window.fetch=async (...args)=>{
+ if(args[1]?.method==='PUT'){
+ await original(...args);
+ window.fetch=async (...read)=>{
+ if(String(read[0]).startsWith('/api/v1/environments/')){
+ window.fetch=original;
+ throw new TypeError("lost refresh")
+ }
+ return original(...read)
+ };
+ throw new TypeError("lost reply")
+ }
+ return original(...args)
+ }
+ }`, nil), chromedp.Click("#saveEnvironment"))
+	ready("无法确认保存结果")
+	run(chromedp.Evaluate("window.dispatchEvent(new Event('focus'))", nil))
+	ready("无法核实环境权限")
+	var paused bool
+	run(chromedp.Evaluate(`document.querySelector('#saveEnvironment')?.disabled===true&&document.querySelector('#description')?.value==='Local team updated again'`, &paused))
+	if !paused {
+		t.Fatal("failed read lost pending edit or left it writable")
+	}
+	run(chromedp.Evaluate("window.dispatchEvent(new Event('online'))", nil), chromedp.WaitEnabled("#saveEnvironment"), chromedp.Click("#saveEnvironment"))
+	ready("原请求结果")
+	ready("Local team updated again")
+	assertLongLeavePrompt(t, other)
 	t.Logf("two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=%s south=%s", list[0].EnvironmentID, list[1].EnvironmentID)
 	return list[0].EnvironmentID
+}
+
+func assertLongLeavePrompt(t *testing.T, ctx context.Context) {
+	run, ready := proxySteps(t, ctx)
+	run(page.BringToFront(), chromedp.EmulateViewport(390, 760), chromedp.Click("#editEnvironment"), chromedp.SendKeys("#description", "unsaved"), chromedp.Click(`a[href="/environments"]`, chromedp.ByQuery))
+	ready("留在原页")
+	check := func() {
+		t.Helper()
+		var visible bool
+		run(chromedp.Evaluate(`(() => {
+ const dialog = document.querySelector('dialog[open]');
+ const title = dialog.querySelector('h2');
+ const action = dialog.querySelector('#discard');
+ const body = Array.from(dialog.querySelectorAll('*')).find(e => e.scrollHeight > e.clientHeight && ['auto','scroll'].includes(getComputedStyle(e).overflowY));
+ if (!body) return false;
+ body.scrollTop = body.scrollHeight;
+ const message = dialog.querySelector('p').getBoundingClientRect();
+ return title.getBoundingClientRect().top >= 0 && title.getBoundingClientRect().bottom <= body.getBoundingClientRect().top
+ && message.bottom <= action.getBoundingClientRect().top && message.bottom > body.getBoundingClientRect().top
+ && action.getBoundingClientRect().bottom <= innerHeight && dialog.scrollWidth <= dialog.clientWidth;
+})()`, &visible))
+		if !visible {
+			t.Fatal("long environment name hides the leave prompt title, destination or actions")
+		}
+	}
+	check()
+	run(chromedp.EmulateViewport(1366, 900), emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: "dark"}}))
+	check()
+	run(chromedp.Click("#discard"))
+	ready("环境管理")
 }

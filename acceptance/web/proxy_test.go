@@ -31,8 +31,23 @@ func startProxyService(t *testing.T, binary string) (*runningService, string) {
 	return service, localURL(port)
 }
 
+func proxySteps(t *testing.T, ctx context.Context) (func(...chromedp.Action), func(string)) {
+	run := func(actions ...chromedp.Action) {
+		t.Helper()
+		if err := chromedp.Run(ctx, actions...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ready := func(text string) {
+		t.Helper()
+		if _, err := waitForBrowserText(ctx, text); err != nil {
+			t.Fatalf("expected %s: %v", text, err)
+		}
+	}
+	return run, ready
+}
+
 func assertProxyConsole(t *testing.T, pageURL, root string) {
-	t.Helper()
 	options := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
 	allocator, stop := chromedp.NewExecAllocator(t.Context(), append(options, chromedp.ExecPath(chromeExecutable(t)))...)
 	defer stop()
@@ -48,18 +63,7 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	}
 	password := strings.TrimSpace(string(initial))
 	next := rand.Text()
-	run := func(actions ...chromedp.Action) {
-		t.Helper()
-		if err := chromedp.Run(ctx, actions...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	ready := func(text string) {
-		t.Helper()
-		if _, err := waitForBrowserText(ctx, text); err != nil {
-			t.Fatalf("expected %s: %v", text, err)
-		}
-	}
+	run, ready := proxySteps(t, ctx)
 	login := func(value string) {
 		t.Helper()
 		ready("登录主控")
@@ -220,14 +224,17 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	}
 	manage := func(action, notice string) {
 		t.Helper()
-		run(chromedp.Click(`[data-user-id="`+id+`"] [data-action="`+action+`"]`, chromedp.ByQuery), chromedp.Click("#confirmAction"))
+		button := `[data-user-id="` + id + `"] [data-action="` + action + `"]`
+		run(chromedp.WaitEnabled(button, chromedp.ByQuery), chromedp.Click(button, chromedp.ByQuery), chromedp.Click("#confirmAction"))
 		ready(notice)
 	}
 	manage("grant-administrator", "已授予总控权限")
 	manage("revoke-administrator", "已撤销总控权限")
 	manage("grant-administrator", "已授予总控权限")
 	run(chromedp.Navigate(pageURL))
-	hidden := assertEnvironments(t, ctx, pageURL, token)
+	hidden := assertEnvironments(t, ctx, pageURL, token, root)
+	run(chromedp.Navigate(pageURL))
+	ready("North-new")
 	checkWidth()
 	run(chromedp.Click("#logout"))
 	loginLee := func() {
@@ -262,10 +269,24 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	run(chromedp.Click("#logout"))
 	login(next)
 	ready(id)
-	run(network.SetBlockedURLs().WithURLPatterns([]*network.BlockPattern{{URLPattern: pageURL + "/api/v1/users", Block: true}}))
+	// Trusted input can refresh the directory before confirmation. Only
+	// interrupt the list read following a successful reset.
+	run(chromedp.Evaluate(`{
+ const original = window.fetch;
+ let reset = false;
+ window.fetch = async (...args) => {
+   if (reset && args[0] === '/api/v1/users') {
+     window.fetch = original;
+     throw new TypeError('lost post-reset refresh');
+   }
+   const response = await original(...args);
+   if (String(args[0]).endsWith('/reset-password') && response.ok)
+     reset = true;
+   return response;
+ };
+ }`, nil))
 	manage("reset-password", "仅显示一次")
 	ready("无法核实账号列表")
-	run(network.SetBlockedURLs())
 	var reset string
 	run(chromedp.Text("#temporaryPassword", &reset))
 	if reset == temporary {
