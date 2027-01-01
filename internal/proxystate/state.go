@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/hackycy/hackycy-cli/internal/windowsacl"
-	"golang.org/x/crypto/bcrypt"
 )
 
 const PasswordFile = "initial-admin-password"
@@ -48,6 +47,15 @@ type emergencyRecord struct {
 	Blocked    bool   `json:"blocked"`
 }
 
+type phase string
+
+const (
+	registered      phase = "registered"
+	accountCreated  phase = "account"
+	deliveryClaimed phase = "delivered"
+	completed       phase = "complete"
+)
+
 type State struct {
 	dir      string
 	db       *sql.DB
@@ -55,7 +63,7 @@ type State struct {
 	id       identity
 	run      runMarker
 	started  bool
-	phase    string
+	phase    phase
 	complete bool
 }
 
@@ -82,7 +90,7 @@ func (s *State) register(root string) error {
 			if !entry.IsDir() {
 				return errFiles
 			}
-		case "control.new", "identity.json", "identity.json.next", "emergency.json", "emergency.json.next":
+		case "control.new", "restricted-recovery.json", "restricted-recovery.json.next", "identity.json", "identity.json.next", "emergency.json", "emergency.json.next":
 			if !resume {
 				return errFiles
 			}
@@ -106,7 +114,7 @@ func (s *State) register(root string) error {
 		}
 		pending.db = db
 		err = pending.load(true)
-		if db.Close() != nil || err != nil || pending.phase != "registered" {
+		if db.Close() != nil || err != nil || pending.phase != registered {
 			return errIdentity
 		}
 		s.id = pending.id
@@ -147,10 +155,9 @@ func (s *State) stage(stage string) error {
 	key := make([]byte, 32)
 	rand.Read(key)
 	s.id = identity{rand.Text(), rand.Text(), keyID(key), rand.Text()}
-	password := rand.Text()
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	password, hash, err := newPassword()
 	if err != nil {
-		return errAccount
+		return err
 	}
 	if create(filepath.Join(stage, "master.key"), key) != nil ||
 		create(filepath.Join(stage, PasswordFile), []byte(password+"\n")) != nil ||
@@ -165,11 +172,11 @@ func (s *State) stage(stage string) error {
 	}
 	s.db = db
 	defer db.Close()
-	err = s.commit("initialize", s.id.Server, "fresh_directory", "registered", func(tx *sql.Tx) error {
+	err = s.commit(audit{action: "initialize", subject: s.id.Server, reason: "fresh_directory", outcome: "registered"}, func(tx *sql.Tx) error {
 		if _, err := tx.Exec(schema); err != nil {
 			return err
 		}
-		_, err := tx.Exec("INSERT INTO server VALUES(1,?,?,?,?,'registered',?,?,NULL)",
+		_, err := tx.Exec("INSERT INTO server VALUES(1,?,?,?,?,'registered',?,?,NULL,0)",
 			s.id.Server, s.id.Generation, s.id.KeyID, s.id.Admin, hash, s.marker("", "ready").record())
 		return err
 	})
@@ -248,141 +255,29 @@ func (s *State) load(staged bool) error {
 	if err := s.checkRun(); err != nil {
 		return err
 	}
-	if s.phase != "complete" && s.run.Status != "ready" {
+	if s.phase != completed && s.run.Status != "ready" {
 		return errRun
 	}
-	switch s.phase {
-	case "registered", "account":
-		if mark.Complete {
-			return errIdentity
+	if s.phase != completed {
+		if err := s.checkProgress(); err != nil {
+			return err
 		}
-	case "delivered": // The completion marker can be on either side of its rename.
-	case "complete":
-		if !mark.Complete {
-			return errIdentity
-		}
-	default:
+	} else if !s.complete {
 		return errIdentity
 	}
-	if s.phase == "registered" {
+	if s.phase == registered {
 		var users int
 		if s.db.QueryRow("SELECT count(*) FROM users").Scan(&users) != nil || users != 0 {
 			return errAccount
 		}
-	} else if !absent(s.path(PasswordFile)) {
-		return errFiles
-	}
-	return nil
-}
-
-// File publication precedes account creation. Both paths are private, and
-// the pending verifier binds either location to this registration.
-func (s *State) createAdministrator(file string) error {
-	var hash []byte
-	if s.db.QueryRow("SELECT pending_hash FROM server").Scan(&hash) != nil {
-		return errDatabase
-	}
-	staged := s.path(PasswordFile)
-	if absent(file) {
-		if _, err := passwordFromFile(staged, hash); err != nil {
-			return errFiles
-		}
-		if move(staged, file) != nil || syncDir(s.dir) != nil || syncDir(filepath.Dir(file)) != nil {
-			return errFiles
-		}
-	} else if !absent(staged) {
-		return errFiles
-	}
-	checkpoint("file-published")
-	if _, err := passwordFromFile(file, hash); err != nil {
-		return errFiles
-	}
-	err := s.commit("create_admin", s.id.Admin, "initialization", "committed", func(tx *sql.Tx) error {
-		if _, err := tx.Exec("INSERT INTO users VALUES(?,'admin',?,1,1,1,1)", s.id.Admin, hash); err != nil {
-			return err
-		}
-		_, err := tx.Exec("UPDATE server SET phase='account',pending_hash=NULL")
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	s.phase = "account"
-	checkpoint("account-created")
-	return nil
-}
-
-// Claim before writing to the terminal. A failed or interrupted write must
-// never be retried. The verified private file remains available independently.
-func (s *State) initialize(deliver func(string) error) error {
-	file := filepath.Join(filepath.Dir(s.dir), PasswordFile)
-	if s.phase == "registered" {
-		if err := s.createAdministrator(file); err != nil {
-			return err
-		}
-	}
-	var hash []byte
-	var version int
-	err := s.db.QueryRow(`SELECT password_hash,credential_version FROM users
-		WHERE id=? AND username='admin' AND administrator=1 AND enabled=1 AND password_change_required=1`, s.id.Admin).Scan(&hash, &version)
-	if err != nil || version < 1 {
-		return errAccount
-	}
-	var password string
-	if version == 1 {
-		password, err = passwordFromFile(file, hash)
-		if err != nil {
-			return err
-		}
 	} else {
-		var resets int
-		err = s.db.QueryRow("SELECT count(*) FROM global_audit WHERE action='reset_admin' AND subject=? AND outcome='committed'", s.id.Admin).Scan(&resets)
-		if err != nil || resets != version-1 || s.phase == "account" {
+		if !absent(s.path(PasswordFile)) {
+			return errFiles
+		}
+		var original string
+		if s.db.QueryRow("SELECT id FROM users WHERE username='admin'").Scan(&original) != nil || original != s.id.Admin {
 			return errAccount
 		}
 	}
-	if s.phase == "complete" {
-		return nil
-	}
-	if s.phase == "account" {
-		err = s.commit("deliver_initial", s.id.Admin, "private_file", "committed", func(tx *sql.Tx) error {
-			_, err := tx.Exec("UPDATE server SET phase='delivered'")
-			return err
-		})
-		if err != nil {
-			return err
-		}
-		checkpoint("delivery-claimed")
-		if err := deliver(password); err != nil {
-			return &presentationFailure{err}
-		}
-		checkpoint("presented")
-	}
-	return s.finish()
-}
-
-// Only a committed delivery can bridge the marker/SQLite commit gap.
-func (s *State) finish() error {
-	if !s.complete {
-		if writeMarker(s.path("initialization.json"), initialization{s.id, true}) != nil {
-			return errFiles
-		}
-		checkpoint("marked")
-	}
-	err := s.commit("complete", s.id.Server, "initialization", "committed", func(tx *sql.Tx) error {
-		_, err := tx.Exec("UPDATE server SET phase='complete'")
-		return err
-	})
-	if err == nil {
-		checkpoint("complete")
-	}
-	return err
-}
-
-func passwordFromFile(path string, hash []byte) (string, error) {
-	raw, err := readPrivate(path)
-	if err != nil || len(raw) < 2 || raw[len(raw)-1] != '\n' || bcrypt.CompareHashAndPassword(hash, raw[:len(raw)-1]) != nil {
-		return "", errDelivery
-	}
-	return string(raw[:len(raw)-1]), nil
+	return nil
 }

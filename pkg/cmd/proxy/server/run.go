@@ -95,9 +95,9 @@ func start(opts *Options, run terminal.ExperienceRun) (*operation, error) {
 			}})
 		})
 	} else {
-		err = op.listen(in, opts.Now, func(password string) error {
+		err = op.listen(in, opts.Now, interactive(opts), func(password string) error {
 			text := "Initial admin password file: <state-dir>/" + proxystate.PasswordFile
-			if interactive(opts) {
+			if password != "" {
 				text = "Initial admin password: " + password
 			}
 			return run.ResultCheckpoint("proxy-initial", terminal.PresentationDocument{Blocks: []terminal.PresentationBlock{{Role: terminal.VisualRoleActive, Text: text}}})
@@ -109,7 +109,7 @@ func start(opts *Options, run terminal.ExperienceRun) (*operation, error) {
 	return op, nil
 }
 
-func (op *operation) listen(in Input, now func() time.Time, deliver func(string) error) error {
+func (op *operation) listen(in Input, now func() time.Time, interactive bool, deliver func(string) error) error {
 	if !writableInstanceDirectory(in.InstanceDir) {
 		return errors.New("proxy instance directory must be private and writable")
 	}
@@ -151,7 +151,7 @@ func (op *operation) listen(in Input, now func() time.Time, deliver func(string)
 	}
 	op.state, err = proxystate.Open(in.StateDir, now)
 	if err == nil {
-		err = op.state.Start(deliver)
+		err = op.state.Start(interactive, deliver)
 	}
 	if err != nil {
 		listener.Close()

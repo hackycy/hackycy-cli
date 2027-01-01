@@ -37,7 +37,7 @@ func TestProxyAdministratorBackground(t *testing.T) {
 			t.Fatal("expected forced exit without password diagnostics")
 		}
 		db := openServer(t, filepath.Join(state, "control", "server.db"))
-		if scalar(t, db, "SELECT count(*) FROM global_audit WHERE action='create_admin' AND outcome='committed'") != "1" {
+		if scalar(t, db, "SELECT count(*) FROM startup_audit WHERE action='create_admin' AND outcome='committed'") != "1" {
 			t.Fatal("expected one audited initial administrator")
 		}
 		mustStore(t, db.Close())
@@ -83,13 +83,7 @@ func readInitialPassword(t *testing.T, state string) string {
 
 func interruptAdministrator(t *testing.T, dir, step string) {
 	t.Helper()
-	exe, err := os.Executable()
-	mustStore(t, err)
-	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestAdministratorWorker$", "--", step)
-	cmd.Dir = dir
-	cmd.Env = environmentWith(map[string]string{"HOME": dir, "USERPROFILE": dir, "XDG_STATE_HOME": dir, "LOCALAPPDATA": dir})
+	cmd := adminWorker(t, dir, step)
 	in, err := cmd.StdinPipe()
 	mustStore(t, err)
 	defer in.Close()
@@ -124,5 +118,20 @@ func TestAdministratorWorker(t *testing.T) {
 		}
 	}
 	os.Args = []string{"ycy", "proxy", "server", "-p", "0", "--state-dir", "state"}
+	if strings.HasPrefix(flag.Arg(0), "reset-") {
+		os.Args = append(os.Args, "--reset-admin", "admin")
+	}
 	t.Fatalf("unexpected worker exit %d", ycycmd.Main("test"))
+}
+
+func adminWorker(t *testing.T, dir, step string) *exec.Cmd {
+	t.Helper()
+	exe, err := os.Executable()
+	mustStore(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	t.Cleanup(cancel)
+	cmd := exec.CommandContext(ctx, exe, "-test.run=^TestAdministratorWorker$", "--", step)
+	cmd.Dir = dir
+	cmd.Env = environmentWith(map[string]string{"HOME": dir, "USERPROFILE": dir, "XDG_STATE_HOME": dir, "LOCALAPPDATA": dir, "TERM": "dumb", "NO_COLOR": "1", "CI": "false"})
+	return cmd
 }

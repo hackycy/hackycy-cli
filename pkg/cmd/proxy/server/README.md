@@ -24,11 +24,24 @@ ycy proxy server --state-dir ./server --reset-admin admin
 
 该操作仅重置已有且启用的总控账号。它取得同一把目录锁，记录全局审计，更新密码校验信息和凭据版本，在终端交付一次临时密码后退出。不会监听端口或重建初始密码文件。交付中断需再次显式重置。初始和临时密码均标记为首次使用须改密。登录、改密和会话校验尚未提供。
 
+密码文件权限异常时，先核实归属、修复权限或安全移除该文件，再显式重置。重置提交后若中断，下次启动会续办旧文件清理。临时密码不会再次显示。
+
 ### 受限恢复
 
 主控在状态目录中核对 `identity.json`、独立的 `emergency.json` 以及 `control/` 中的数据库 `server.db`、主密钥 `master.key`、初始化记录 `initialization.json` 和运行记录 `run.json`。CLI 的 Fork 和 CM 配置与密钥另行保管。请分开保管主控数据库和配套主密钥，勿将整个目录当作备份。
 
 主控仅续办证据一致的初始化。记录缺失、互相矛盾或无法核实阻断状态时，进程以非零状态退出，并尽可能把最近一次原因写入 `restricted-recovery.json`。请保留现场，核对同一主控的配套记录。不要删除标记、手工建库或用空目录代替原目录。所有本机记录同时丢失或回退时，仅靠本机无法判断此前是否初始化过。
+
+### 本机核验
+
+停机后，主机运维人员可用 SQLite 只读打开 `control/server.db`，从 `startup_audit` 视图核对本机启动、交付和重置记录。以 `generation` 区分恢复代次，`subject` 标识对应主控、账号或运行。只读核对时请勿导出数据库或密码文件。
+
+```sql
+SELECT recorded_at, generation, action, subject, reason, outcome, id, related
+FROM startup_audit ORDER BY recorded_at;
+```
+
+`deliver_initial` 表示已登记首次交付，`reset_admin` 的 `committed` 表示换密已提交。对应的 `presentation` 通过 `related` 关联原记录 ID。`written` 只说明终端写入成功，后台写入的内容仅为文件位置。若为 `unconfirmed` 或没有对应记录，无法确认输出结果。初始密码仍可查私有文件，临时密码遗失须再次显式重置。
 
 ## 页面与开发模式
 

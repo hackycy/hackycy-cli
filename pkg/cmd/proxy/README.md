@@ -6,7 +6,7 @@
 
 | 子命令 | 说明 |
 | --- | --- |
-| [`server`](server/README.md) | 在前台启动主控和内嵌管理台，可单独开启 Agent mTLS 监听 |
+| [`server`](server/README.md) | 启动主控和内嵌管理台，可单独开启 Agent mTLS 监听，或在本机重置已有总控账号 |
 
 ## 相关命令
 

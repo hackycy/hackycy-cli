@@ -10,7 +10,7 @@
 
 [复现步骤与判定](../evidence/09-initial-administrator.md) · [专项记录](../evidence/09-initial-administrator.txt) · [首次启动与本机重置](../../../pkg/cmd/proxy/server/README.md)
 
-macOS arm64 已验证首次交付、十一处进程中断、拒绝启动、独占和显式重置。六个发布目标构建通过。其他平台仍需实机验证。登录、改密和会话由 T10 接续。
+macOS arm64 已验证首次交付、十一处启动中断、交互终端交付中断、拒绝启动、独占和显式重置。六个发布目标构建通过。其他平台仍需实机验证。登录、改密和会话由 T10 接续。
 
 ## 验收判据
 

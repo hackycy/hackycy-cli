@@ -86,7 +86,7 @@ func TestProxyAdministratorRunEvidence(t *testing.T) {
 		t.Fatal("restart did not close a new run in the same generation")
 	}
 	db := openServer(t, filepath.Join(control, "server.db"))
-	if scalar(t, db, "SELECT count(*) FROM global_audit WHERE action='start' AND reason='interrupted_run'") != "1" {
+	if scalar(t, db, "SELECT count(*) FROM startup_audit WHERE action='start' AND reason='interrupted_run'") != "1" {
 		t.Fatal("no evidence of the interrupted run")
 	}
 	mustStore(t, db.Close())
@@ -126,7 +126,7 @@ func TestProxyAdministratorResume(t *testing.T) {
 				t.Fatal("reissued, lost or repeated initial password")
 			}
 			db := openServer(t, filepath.Join(state, "control", "server.db"))
-			if scalar(t, db, "SELECT group_concat(action ORDER BY rowid) FROM global_audit WHERE action IN ('create_admin','deliver_initial','reset_admin','complete')") != "create_admin,deliver_initial,complete" {
+			if scalar(t, db, "SELECT group_concat(action ORDER BY action) FROM startup_audit WHERE action IN ('create_admin','deliver_initial','reset_admin','complete')") != "complete,create_admin,deliver_initial" {
 				t.Fatal("initialization was not completed exactly once")
 			}
 			t.Logf("original credential retained, terminal delivery on resume=%t", tc.print)
@@ -222,8 +222,9 @@ func TestProxyAdministratorLocalReset(t *testing.T) {
 				t.Fatal("recreated initial delivery file")
 			}
 			db := openServer(t, filepath.Join(root, "control", "server.db"))
-			if scalar(t, db, `SELECT count(*) FROM global_audit reset JOIN global_audit original ON reset.subject=original.subject
-				WHERE original.action='create_admin' AND reset.action='reset_admin' AND reset.outcome='committed'`) != "1" {
+			if scalar(t, db, `SELECT count(*) FROM startup_audit reset JOIN startup_audit original ON reset.subject=original.subject
+				JOIN startup_audit receipt ON receipt.related=reset.id AND receipt.action='presentation' AND receipt.outcome='written'
+ WHERE original.action='create_admin' AND reset.action='reset_admin' AND reset.outcome='committed'`) != "1" {
 				t.Fatal("reset was not audited against the original account")
 			}
 			mustStore(t, db.Close())
@@ -261,7 +262,7 @@ func TestProxyAdministratorResetRefusals(t *testing.T) {
 	}
 	path := filepath.Join(state, "control", "server.db")
 	db := openServer(t, path)
-	if scalar(t, db, "SELECT count(*) FROM global_audit WHERE action='reset_admin' AND outcome='refused'") != "2" {
+	if scalar(t, db, "SELECT count(*) FROM startup_audit WHERE action='reset_admin' AND outcome='refused'") != "2" {
 		t.Fatal("missing reset refusal evidence")
 	}
 	mustStore(t, db.Exec(`CREATE TRIGGER reject_reset BEFORE INSERT ON global_audit WHEN NEW.action='reset_admin'
@@ -288,4 +289,162 @@ func TestProxyAdministratorResetRefusals(t *testing.T) {
 func checkControlPermissions(t *testing.T, dir string, files ...string) {
 	t.Helper()
 	checkStoragePermissions(t, dir, files...)
+}
+
+func TestProxyAdministratorRejectsRepeatedDelivery(t *testing.T) {
+	binary, dir, _ := proxyFixture(t)
+	interruptAdministrator(t, dir, "presented")
+	state := filepath.Join(dir, "state")
+	password := readInitialPassword(t, state)
+	db := openServer(t, filepath.Join(state, "control", "server.db"))
+	mustStore(t, db.Exec("UPDATE server SET phase='account'"))
+	mustStore(t, db.Close())
+	out, err := adminTerminal(t, binary, dir)
+	if exitCode(err) != 1 || !strings.Contains(out, "restricted recovery") || strings.Contains(out, password) {
+		t.Fatal("replayed a previously claimed delivery")
+	}
+}
+
+func TestProxyAdministratorResumeAfterFileError(t *testing.T) {
+	binary, dir, _ := proxyFixture(t)
+	interruptAdministrator(t, dir, "staged")
+	state := filepath.Join(dir, "state")
+	password := readInitialPassword(t, filepath.Join(state, "control.new"))
+	occupied := filepath.Join(state, "identity.json.next")
+	mustStore(t, os.Mkdir(occupied, 0700))
+	if out, err := adminTerminal(t, binary, dir); exitCode(err) != 1 || !strings.Contains(out, "restricted recovery") {
+		t.Fatal("expected file error")
+	}
+	mustStore(t, os.Remove(occupied))
+	out, err := adminTerminal(t, binary, dir)
+	mustStore(t, err)
+	if !strings.Contains(out, password) {
+		t.Fatal("did not resume original registration")
+	}
+}
+
+func TestProxyAdministratorUnsafePasswordFile(t *testing.T) {
+	binary, dir, _ := proxyFixture(t)
+	_, err := adminTerminal(t, binary, dir)
+	mustStore(t, err)
+	root := filepath.Join(dir, "state")
+	file := filepath.Join(root, "initial-admin-password")
+	password := readInitialPassword(t, root)
+	mustStore(t, os.Chmod(file, 0644))
+	if out, err := adminTerminal(t, binary, dir); exitCode(err) != 1 || strings.Contains(out, password) {
+		t.Fatal("unsafe credential file allowed startup")
+	}
+	if _, err := os.Stat(filepath.Join(root, "restricted-recovery.json")); err != nil {
+		t.Fatal("missing recovery record")
+	}
+	out, err := adminTerminal(t, binary, dir, "--reset-admin", "admin")
+	if exitCode(err) != 1 || !strings.Contains(out, "secure or remove") || strings.Contains(out, password) {
+		t.Fatal("expected actionable refusal before changing credentials")
+	}
+	mustStore(t, os.Chmod(file, 0600))
+	_, err = adminTerminal(t, binary, dir)
+	mustStore(t, err)
+	db := openServer(t, filepath.Join(root, "control", "server.db"))
+	if scalar(t, db, "SELECT count(*) FROM startup_audit WHERE action='reset_admin' AND outcome='committed'") != "0" {
+		t.Fatal("reset committed without a safe delivery path")
+	}
+	mustStore(t, db.Close())
+	out, err = adminTerminal(t, binary, dir, "--reset-admin", "admin")
+	mustStore(t, err)
+	if !strings.Contains(out, "Temporary admin password: ") || strings.Contains(out, password) {
+		t.Fatal("did not deliver replacement after correcting permissions")
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatal("obsolete initial password file remains")
+	}
+}
+
+func TestProxyAdministratorInterruptedTerminal(t *testing.T) {
+	binary := buildDiffStandaloneBinary(t)
+	for _, step := range []string{"account-created", "delivery-claimed", "presented", "marked", "reset-claimed", "reset-presented"} {
+		t.Run(step, func(t *testing.T) {
+			dir := t.TempDir()
+			reset := strings.HasPrefix(step, "reset-")
+			if reset {
+				_, err := adminTerminal(t, binary, dir)
+				mustStore(t, err)
+			}
+			root := filepath.Join(dir, "state")
+			cmd := adminWorker(t, dir, step)
+			proc, err := terminaltest.StartPTY(cmd)
+			mustStore(t, err)
+			defer proc.Close()
+			reader := bufio.NewScanner(proc.Terminal())
+			var output strings.Builder
+			for reader.Scan() && reader.Text() != step {
+				output.WriteString(reader.Text() + "\n")
+				if strings.HasPrefix(reader.Text(), "Agent: ") {
+					break
+				}
+			}
+			_ = cmd.Process.Kill()
+			if proc.Wait() == nil || reader.Text() != step {
+				t.Fatal("did not interrupt selected terminal write")
+			}
+			restart, err := adminTerminal(t, binary, dir)
+			mustStore(t, err)
+			if reset {
+				if _, err := os.Stat(filepath.Join(root, "initial-admin-password")); !os.IsNotExist(err) {
+					t.Fatal("stale initial password survived interrupted reset")
+				}
+				if strings.Contains(restart, "password: ") || strings.Contains(output.String(), "Temporary admin password: ") != (step == "reset-presented") {
+					t.Fatal("unexpected reset delivery")
+				}
+			} else {
+				password := readInitialPassword(t, root)
+				if strings.Contains(restart, password) != (step == "account-created") || strings.Contains(output.String(), password) != (step == "presented" || step == "marked") || strings.Count(output.String()+restart, password) > 1 {
+					t.Fatal("unexpected initial delivery")
+				}
+			}
+			db := openServer(t, filepath.Join(root, "control", "server.db"))
+			action := "deliver_initial"
+			if reset {
+				action = "reset_admin"
+			}
+			actual := scalar(t, db, `SELECT coalesce(receipt.outcome,'unknown') FROM startup_audit issued
+				LEFT JOIN startup_audit receipt ON receipt.related=issued.id AND receipt.action='presentation'
+				WHERE issued.action='`+action+`'`)
+			want := "unknown"
+			if step == "account-created" || step == "marked" {
+				want = "written"
+			}
+			if actual != want {
+				t.Fatalf("terminal receipt %s, want %s", actual, want)
+			}
+			t.Logf("presentation evidence=%s", actual)
+		})
+	}
+}
+
+func TestProxyAdministratorResetChecksOriginalIdentity(t *testing.T) {
+	binary, dir, _ := proxyFixture(t)
+	_, err := adminTerminal(t, binary, dir)
+	mustStore(t, err)
+	db := openServer(t, filepath.Join(dir, "state", "control", "server.db"))
+	mustStore(t, db.Exec("UPDATE users SET id='unrelated' WHERE username='admin'"))
+	mustStore(t, db.Close())
+	out, err := adminTerminal(t, binary, dir, "--reset-admin", "admin")
+	if exitCode(err) != 1 || !strings.Contains(out, "restricted recovery") || strings.Contains(out, "password: ") {
+		t.Fatal("reset accepted replacement identity")
+	}
+}
+
+func TestProxyAdministratorRefusesUnrecordedCredentialChange(t *testing.T) {
+	binary, dir, _ := proxyFixture(t)
+	_, err := adminTerminal(t, binary, dir)
+	mustStore(t, err)
+	root := filepath.Join(dir, "state")
+	mustStore(t, os.Remove(filepath.Join(root, "initial-admin-password")))
+	db := openServer(t, filepath.Join(root, "control", "server.db"))
+	mustStore(t, db.Exec("PRAGMA foreign_keys=OFF; UPDATE users SET credential_version='missing'"))
+	mustStore(t, db.Close())
+	out, err := adminTerminal(t, binary, dir)
+	if exitCode(err) != 1 || !strings.Contains(out, "restricted recovery") {
+		t.Fatal("unrecorded change bypassed initial delivery checks")
+	}
 }

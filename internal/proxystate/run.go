@@ -77,7 +77,7 @@ func (s *State) publishRun() error {
 }
 
 func (s *State) changeRun(next runMarker, action, reason string) error {
-	err := s.commit(action, next.Run, reason, "committed", func(tx *sql.Tx) error {
+	err := s.commit(audit{action: action, subject: next.Run, reason: reason, outcome: "committed"}, func(tx *sql.Tx) error {
 		_, err := tx.Exec("UPDATE server SET previous_run=run, run=?", next.record())
 		return err
 	})
@@ -91,8 +91,10 @@ func (s *State) changeRun(next runMarker, action, reason string) error {
 
 type presentationFailure struct{ error }
 
-func (s *State) Start(deliver func(string) error) error {
-	err := s.start(deliver)
+func (p *presentationFailure) Unwrap() error { return p.error }
+
+func (s *State) Start(interactive bool, deliver func(string) error) error {
+	err := s.start(interactive, deliver)
 	if err == nil {
 		return nil
 	}
@@ -100,15 +102,15 @@ func (s *State) Start(deliver func(string) error) error {
 		return failure.error
 	}
 	if err == errDelivery || err == errAccount {
-		if auditErr := s.commit("start", s.id.Server, "administrator_unverified", "refused", nil); auditErr != nil {
+		if auditErr := s.commit(audit{action: "start", subject: s.id.Server, reason: "administrator_unverified", outcome: "refused"}, nil); auditErr != nil {
 			err = errors.Join(err, auditErr)
 		}
 	}
 	return recovery(filepath.Dir(s.dir), s.now, err)
 }
 
-func (s *State) start(deliver func(string) error) error {
-	if err := s.initialize(deliver); err != nil {
+func (s *State) start(interactive bool, deliver func(string) error) error {
+	if err := s.initialize(interactive, deliver); err != nil {
 		return err
 	}
 	reason := "startup"
