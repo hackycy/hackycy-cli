@@ -86,7 +86,8 @@ func TestCaddyRecoveryRestart(t *testing.T) {
 			case "after-rename":
 				record = instance.v10.record
 			case "foreign-owner":
-				record = bytes.Replace(want.record, []byte("instance=A"), []byte("instance=B"), 1)
+				record = fmt.Appendf(nil, "instance=B revision=V11 config=%x leaf=%x",
+					sha256.Sum256([]byte(want.config)), sha256.Sum256(want.cert.Raw))
 			}
 			instance.checkDisk(t, want, record)
 			// For inconsistent records this is a bare Caddy control only.
