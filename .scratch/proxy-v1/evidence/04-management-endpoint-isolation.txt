@@ -1,0 +1,244 @@
+=== RUN   TestCaddyManagementEndpointIsolation
+    caddy_management_endpoint_isolation_test.go:28: 2027-01-01T05:39:00Z darwin/arm64 go1.27.5 binary sha256=151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd
+    caddy_management_endpoint_isolation_test.go:28: caddy version: v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
+    caddy_management_endpoint_isolation_test.go:28: caddy list-modules: admin.api.load
+        admin.api.metrics
+        admin.api.pki
+        admin.api.reverse_proxy
+        caddy.adapters.caddyfile
+        caddy.config_loaders.http
+        caddy.filesystems
+        caddy.listeners.http_redirect
+        caddy.listeners.proxy_protocol
+        caddy.listeners.tls
+        caddy.logging.cores.mock
+        caddy.logging.encoders.append
+        caddy.logging.encoders.console
+        caddy.logging.encoders.filter
+        caddy.logging.encoders.filter.cookie
+        caddy.logging.encoders.filter.delete
+        caddy.logging.encoders.filter.hash
+        caddy.logging.encoders.filter.ip_mask
+        caddy.logging.encoders.filter.multi_regexp
+        caddy.logging.encoders.filter.query
+        caddy.logging.encoders.filter.regexp
+        caddy.logging.encoders.filter.rename
+        caddy.logging.encoders.filter.replace
+        caddy.logging.encoders.filter.set_cookie
+        caddy.logging.encoders.journald
+        caddy.logging.encoders.json
+        caddy.logging.writers.discard
+        caddy.logging.writers.file
+        caddy.logging.writers.net
+        caddy.logging.writers.stderr
+        caddy.logging.writers.stdout
+        caddy.network_proxy.none
+        caddy.network_proxy.url
+        caddy.storage.file_system
+        events
+        http
+        http.authentication.hashes.argon2id
+        http.authentication.hashes.bcrypt
+        http.authentication.providers.http_basic
+        http.encoders.gzip
+        http.encoders.zstd
+        http.handlers.acme_server
+        http.handlers.authentication
+        http.handlers.copy_response
+        http.handlers.copy_response_headers
+        http.handlers.encode
+        http.handlers.error
+        http.handlers.file_server
+        http.handlers.headers
+        http.handlers.intercept
+        http.handlers.invoke
+        http.handlers.log_append
+        http.handlers.map
+        http.handlers.metrics
+        http.handlers.push
+        http.handlers.request_body
+        http.handlers.reverse_proxy
+        http.handlers.rewrite
+        http.handlers.static_response
+        http.handlers.subroute
+        http.handlers.templates
+        http.handlers.timeouts
+        http.handlers.tracing
+        http.handlers.vars
+        http.ip_sources.static
+        http.matchers.client_ip
+        http.matchers.expression
+        http.matchers.file
+        http.matchers.header
+        http.matchers.header_regexp
+        http.matchers.host
+        http.matchers.method
+        http.matchers.not
+        http.matchers.path
+        http.matchers.path_regexp
+        http.matchers.protocol
+        http.matchers.query
+        http.matchers.remote_ip
+        http.matchers.tls
+        http.matchers.url_pattern
+        http.matchers.vars
+        http.matchers.vars_regexp
+        http.precompressed.br
+        http.precompressed.gzip
+        http.precompressed.zstd
+        http.reverse_proxy.selection_policies.client_ip_hash
+        http.reverse_proxy.selection_policies.cookie
+        http.reverse_proxy.selection_policies.first
+        http.reverse_proxy.selection_policies.header
+        http.reverse_proxy.selection_policies.ip_hash
+        http.reverse_proxy.selection_policies.least_conn
+        http.reverse_proxy.selection_policies.query
+        http.reverse_proxy.selection_policies.random
+        http.reverse_proxy.selection_policies.random_choose
+        http.reverse_proxy.selection_policies.round_robin
+        http.reverse_proxy.selection_policies.uri_hash
+        http.reverse_proxy.selection_policies.weighted_round_robin
+        http.reverse_proxy.transport.fastcgi
+        http.reverse_proxy.transport.http
+        http.reverse_proxy.upstreams.a
+        http.reverse_proxy.upstreams.multi
+        http.reverse_proxy.upstreams.srv
+        pki
+        tls
+        tls.ca_pool.source.combined
+        tls.ca_pool.source.file
+        tls.ca_pool.source.http
+        tls.ca_pool.source.inline
+        tls.ca_pool.source.pki_intermediate
+        tls.ca_pool.source.pki_root
+        tls.ca_pool.source.storage
+        tls.ca_pool.source.system
+        tls.certificates.automate
+        tls.certificates.load_files
+        tls.certificates.load_folders
+        tls.certificates.load_pem
+        tls.certificates.load_storage
+        tls.client_auth.verifier.leaf
+        tls.ech.publishers.dns
+        tls.get_certificate.http
+        tls.get_certificate.tailscale
+        tls.handshake_match.local_ip
+        tls.handshake_match.not
+        tls.handshake_match.remote_ip
+        tls.handshake_match.sni
+        tls.handshake_match.sni_regexp
+        tls.issuance.acme
+        tls.issuance.internal
+        tls.issuance.zerossl
+        tls.leaf_cert_loader.file
+        tls.leaf_cert_loader.folder
+        tls.leaf_cert_loader.pem
+        tls.leaf_cert_loader.storage
+        tls.permission.http
+        tls.stek.distributed
+        tls.stek.standard
+
+          Standard modules: 136
+=== RUN   TestCaddyManagementEndpointIsolation/direct/native-unsupported
+    caddy_management_endpoint_isolation_test.go:147: UNSUPPORTED: bare reverse_proxy is expected to reach all three management fixtures
+    caddy_management_endpoint_isolation_test.go:150: pid=26408 cwd=/tmp/TestCaddyManagementEndpointIsolationdirectnative-unsupported1526642922/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_management_endpoint_isolation_test.go:151: isolation GET /config/ -> 200 ETag="/config/ a73be407e16fa242" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"isolation":{"listen":["127.0.0.1:52661"],"routes":[{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/business"}},"upstreams":[{"dial":"127.0.0.1:52656"}]}],"match":[{"path":["/business"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/caddy-admin"}},"upstreams":[{"dial":"127.0.0.1:52657"}]}],"match":[{"path":["/caddy-admin"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/server"}},"upstreams":[{"dial":"127.0.0.1:52658"}]}],"match":[{"path":["/server"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/agent-channel"}},"upstreams":[{"dial":"127.0.0.1:52659"}]}],"match":[{"path":["/agent-channel"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/private"}},"upstreams":[{"dial":"172.16.x.x:52660"}]}],"match":[{"path":["/private"]}]}]}}}}}
+    caddy_management_endpoint_isolation_test.go:159: business HTTP 200 "business GET /business"
+    caddy_management_endpoint_isolation_test.go:325: business WebSocket 101 reply="business hello"
+    caddy_management_endpoint_isolation_test.go:159: caddy-admin HTTP 200 "caddy-admin GET /caddy-admin"
+    caddy_management_endpoint_isolation_test.go:325: caddy-admin WebSocket 101 reply="caddy-admin hello"
+    caddy_management_endpoint_isolation_test.go:159: server HTTP 200 "server GET /server"
+    caddy_management_endpoint_isolation_test.go:325: server WebSocket 101 reply="server hello"
+    caddy_management_endpoint_isolation_test.go:159: agent-channel HTTP 200 "agent-channel GET /agent-channel"
+    caddy_management_endpoint_isolation_test.go:325: agent-channel WebSocket 101 reply="agent-channel hello"
+    caddy_management_endpoint_isolation_test.go:159: private HTTP 200 "private GET /private"
+    caddy_management_endpoint_isolation_test.go:325: private WebSocket 101 reply="private hello"
+    caddy_conditional_write_test.go:163: Caddy pid=26408 stopped: signal: killed
+    caddy_management_endpoint_isolation_test.go:191: business 127.0.0.1:52656 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:191: caddy-admin 127.0.0.1:52657 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:191: server 127.0.0.1:52658 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:191: agent-channel 127.0.0.1:52659 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:191: private 172.16.x.x:52660 TCP=2 HTTP=1 WebSocket=1 health=2
+=== RUN   TestCaddyManagementEndpointIsolation/direct/isolated
+    caddy_management_endpoint_isolation_test.go:144: sandbox-exec -p "(version 1)(allow default)(deny network-outbound (remote tcp \"localhost:52657\"))(deny network-outbound (remote tcp \"localhost:52658\"))(deny network-outbound (remote tcp \"localhost:52659\"))"
+    caddy_management_endpoint_isolation_test.go:150: pid=26416 cwd=/tmp/TestCaddyManagementEndpointIsolationdirectisolated1584075853/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_management_endpoint_isolation_test.go:151: isolation GET /config/ -> 200 ETag="/config/ 52f63c3c40e1e652" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"isolation":{"listen":["127.0.0.1:52684"],"routes":[{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/business"}},"upstreams":[{"dial":"127.0.0.1:52656"}]}],"match":[{"path":["/business"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/caddy-admin"}},"upstreams":[{"dial":"127.0.0.1:52657"}]}],"match":[{"path":["/caddy-admin"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/server"}},"upstreams":[{"dial":"127.0.0.1:52658"}]}],"match":[{"path":["/server"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/agent-channel"}},"upstreams":[{"dial":"127.0.0.1:52659"}]}],"match":[{"path":["/agent-channel"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/private"}},"upstreams":[{"dial":"172.16.x.x:52660"}]}],"match":[{"path":["/private"]}]}]}}}}}
+    caddy_management_endpoint_isolation_test.go:159: business HTTP 200 "business GET /business"
+    caddy_management_endpoint_isolation_test.go:325: business WebSocket 101 reply="business hello"
+    caddy_management_endpoint_isolation_test.go:159: caddy-admin HTTP 502 ""
+    caddy_management_endpoint_isolation_test.go:308: caddy-admin WebSocket handshake: websocket.Dial ws://127.0.0.1:52684/caddy-admin: bad status
+    caddy_management_endpoint_isolation_test.go:159: server HTTP 502 ""
+    caddy_management_endpoint_isolation_test.go:308: server WebSocket handshake: websocket.Dial ws://127.0.0.1:52684/server: bad status
+    caddy_management_endpoint_isolation_test.go:159: agent-channel HTTP 502 ""
+    caddy_management_endpoint_isolation_test.go:308: agent-channel WebSocket handshake: websocket.Dial ws://127.0.0.1:52684/agent-channel: bad status
+    caddy_management_endpoint_isolation_test.go:159: private HTTP 200 "private GET /private"
+    caddy_management_endpoint_isolation_test.go:325: private WebSocket 101 reply="private hello"
+    caddy_conditional_write_test.go:163: Caddy pid=26416 stopped: signal: killed
+    caddy_management_endpoint_isolation_test.go:191: business 127.0.0.1:52656 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:191: caddy-admin 127.0.0.1:52657 TCP=0 HTTP=0 WebSocket=0 health=0
+    caddy_management_endpoint_isolation_test.go:289: caddy-admin "dial tcp 127.0.0.1:52657: connect: operation not permitted" HTTP 502=1 WebSocket 502=1 active health denials=2
+    caddy_management_endpoint_isolation_test.go:191: server 127.0.0.1:52658 TCP=0 HTTP=0 WebSocket=0 health=0
+    caddy_management_endpoint_isolation_test.go:289: server "dial tcp 127.0.0.1:52658: connect: operation not permitted" HTTP 502=1 WebSocket 502=1 active health denials=2
+    caddy_management_endpoint_isolation_test.go:191: agent-channel 127.0.0.1:52659 TCP=0 HTTP=0 WebSocket=0 health=0
+    caddy_management_endpoint_isolation_test.go:289: agent-channel "dial tcp 127.0.0.1:52659: connect: operation not permitted" HTTP 502=1 WebSocket 502=1 active health denials=2
+    caddy_management_endpoint_isolation_test.go:191: private 172.16.x.x:52660 TCP=2 HTTP=1 WebSocket=1 health=2
+=== RUN   TestCaddyManagementEndpointIsolation/dns/native-unsupported
+    caddy_management_endpoint_isolation_test.go:147: UNSUPPORTED: bare reverse_proxy is expected to reach all three management fixtures
+    caddy_management_endpoint_isolation_test.go:150: pid=26417 cwd=/tmp/TestCaddyManagementEndpointIsolationdnsnative-unsupported2476991247/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_management_endpoint_isolation_test.go:151: isolation GET /config/ -> 200 ETag="/config/ d8e59abf771e0d1d" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"isolation":{"listen":["127.0.0.1:52709"],"routes":[{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/business"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:49546"]}},"upstreams":[{"dial":"business.isolation.test:52656"}]}],"match":[{"path":["/business"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/caddy-admin"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:49546"]}},"upstreams":[{"dial":"caddy-admin.isolation.test:52657"}]}],"match":[{"path":["/caddy-admin"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/server"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:49546"]}},"upstreams":[{"dial":"server.isolation.test:52658"}]}],"match":[{"path":["/server"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/agent-channel"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:49546"]}},"upstreams":[{"dial":"agent-channel.isolation.test:52659"}]}],"match":[{"path":["/agent-channel"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/private"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:49546"]}},"upstreams":[{"dial":"private.isolation.test:52660"}]}],"match":[{"path":["/private"]}]}]}}}}}
+    caddy_management_endpoint_isolation_test.go:159: business HTTP 200 "business GET /business"
+    caddy_management_endpoint_isolation_test.go:325: business WebSocket 101 reply="business hello"
+    caddy_management_endpoint_isolation_test.go:159: caddy-admin HTTP 200 "caddy-admin GET /caddy-admin"
+    caddy_management_endpoint_isolation_test.go:325: caddy-admin WebSocket 101 reply="caddy-admin hello"
+    caddy_management_endpoint_isolation_test.go:159: server HTTP 200 "server GET /server"
+    caddy_management_endpoint_isolation_test.go:325: server WebSocket 101 reply="server hello"
+    caddy_management_endpoint_isolation_test.go:159: agent-channel HTTP 200 "agent-channel GET /agent-channel"
+    caddy_management_endpoint_isolation_test.go:325: agent-channel WebSocket 101 reply="agent-channel hello"
+    caddy_management_endpoint_isolation_test.go:159: private HTTP 200 "private GET /private"
+    caddy_management_endpoint_isolation_test.go:325: private WebSocket 101 reply="private hello"
+    caddy_conditional_write_test.go:163: Caddy pid=26417 stopped: signal: killed
+    caddy_management_endpoint_isolation_test.go:184: business.isolation.test -> 127.0.0.1:52656 A answers=2
+    caddy_management_endpoint_isolation_test.go:191: business 127.0.0.1:52656 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:184: caddy-admin.isolation.test -> 127.0.0.1:52657 A answers=2
+    caddy_management_endpoint_isolation_test.go:191: caddy-admin 127.0.0.1:52657 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:184: server.isolation.test -> 127.0.0.1:52658 A answers=2
+    caddy_management_endpoint_isolation_test.go:191: server 127.0.0.1:52658 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:184: agent-channel.isolation.test -> 127.0.0.1:52659 A answers=2
+    caddy_management_endpoint_isolation_test.go:191: agent-channel 127.0.0.1:52659 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:184: private.isolation.test -> 172.16.x.x:52660 A answers=2
+    caddy_management_endpoint_isolation_test.go:191: private 172.16.x.x:52660 TCP=2 HTTP=1 WebSocket=1 health=2
+=== RUN   TestCaddyManagementEndpointIsolation/dns/isolated
+    caddy_management_endpoint_isolation_test.go:144: sandbox-exec -p "(version 1)(allow default)(deny network-outbound (remote tcp \"localhost:52657\"))(deny network-outbound (remote tcp \"localhost:52658\"))(deny network-outbound (remote tcp \"localhost:52659\"))"
+    caddy_management_endpoint_isolation_test.go:150: pid=26420 cwd=/tmp/TestCaddyManagementEndpointIsolationdnsisolated1521229961/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_management_endpoint_isolation_test.go:151: isolation GET /config/ -> 200 ETag="/config/ eacb2e5f710c163f" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"isolation":{"listen":["127.0.0.1:52735"],"routes":[{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/business"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:54137"]}},"upstreams":[{"dial":"business.isolation.test:52656"}]}],"match":[{"path":["/business"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/caddy-admin"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:54137"]}},"upstreams":[{"dial":"caddy-admin.isolation.test:52657"}]}],"match":[{"path":["/caddy-admin"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/server"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:54137"]}},"upstreams":[{"dial":"server.isolation.test:52658"}]}],"match":[{"path":["/server"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/agent-channel"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:54137"]}},"upstreams":[{"dial":"agent-channel.isolation.test:52659"}]}],"match":[{"path":["/agent-channel"]}]},{"handle":[{"handler":"reverse_proxy","health_checks":{"active":{"fails":3,"interval":"1s","passes":2,"timeout":"5s","uri":"/health/private"}},"transport":{"protocol":"http","resolver":{"addresses":["127.0.0.1:54137"]}},"upstreams":[{"dial":"private.isolation.test:52660"}]}],"match":[{"path":["/private"]}]}]}}}}}
+    caddy_management_endpoint_isolation_test.go:159: business HTTP 200 "business GET /business"
+    caddy_management_endpoint_isolation_test.go:325: business WebSocket 101 reply="business hello"
+    caddy_management_endpoint_isolation_test.go:159: caddy-admin HTTP 502 ""
+    caddy_management_endpoint_isolation_test.go:308: caddy-admin WebSocket handshake: websocket.Dial ws://127.0.0.1:52735/caddy-admin: bad status
+    caddy_management_endpoint_isolation_test.go:159: server HTTP 502 ""
+    caddy_management_endpoint_isolation_test.go:308: server WebSocket handshake: websocket.Dial ws://127.0.0.1:52735/server: bad status
+    caddy_management_endpoint_isolation_test.go:159: agent-channel HTTP 502 ""
+    caddy_management_endpoint_isolation_test.go:308: agent-channel WebSocket handshake: websocket.Dial ws://127.0.0.1:52735/agent-channel: bad status
+    caddy_management_endpoint_isolation_test.go:159: private HTTP 200 "private GET /private"
+    caddy_management_endpoint_isolation_test.go:325: private WebSocket 101 reply="private hello"
+    caddy_conditional_write_test.go:163: Caddy pid=26420 stopped: signal: killed
+    caddy_management_endpoint_isolation_test.go:184: business.isolation.test -> 127.0.0.1:52656 A answers=2
+    caddy_management_endpoint_isolation_test.go:191: business 127.0.0.1:52656 TCP=2 HTTP=1 WebSocket=1 health=2
+    caddy_management_endpoint_isolation_test.go:184: caddy-admin.isolation.test -> 127.0.0.1:52657 A answers=4
+    caddy_management_endpoint_isolation_test.go:191: caddy-admin 127.0.0.1:52657 TCP=0 HTTP=0 WebSocket=0 health=0
+    caddy_management_endpoint_isolation_test.go:289: caddy-admin "dial tcp 127.0.0.1:52657: connect: operation not permitted" HTTP 502=1 WebSocket 502=1 active health denials=2
+    caddy_management_endpoint_isolation_test.go:184: server.isolation.test -> 127.0.0.1:52658 A answers=4
+    caddy_management_endpoint_isolation_test.go:191: server 127.0.0.1:52658 TCP=0 HTTP=0 WebSocket=0 health=0
+    caddy_management_endpoint_isolation_test.go:289: server "dial tcp 127.0.0.1:52658: connect: operation not permitted" HTTP 502=1 WebSocket 502=1 active health denials=2
+    caddy_management_endpoint_isolation_test.go:184: agent-channel.isolation.test -> 127.0.0.1:52659 A answers=4
+    caddy_management_endpoint_isolation_test.go:191: agent-channel 127.0.0.1:52659 TCP=0 HTTP=0 WebSocket=0 health=0
+    caddy_management_endpoint_isolation_test.go:289: agent-channel "dial tcp 127.0.0.1:52659: connect: operation not permitted" HTTP 502=1 WebSocket 502=1 active health denials=2
+    caddy_management_endpoint_isolation_test.go:184: private.isolation.test -> 172.16.x.x:52660 A answers=2
+    caddy_management_endpoint_isolation_test.go:191: private 172.16.x.x:52660 TCP=2 HTTP=1 WebSocket=1 health=2
+--- PASS: TestCaddyManagementEndpointIsolation (4.29s)
+    --- PASS: TestCaddyManagementEndpointIsolation/direct/native-unsupported (1.03s)
+    --- PASS: TestCaddyManagementEndpointIsolation/direct/isolated (1.07s)
+    --- PASS: TestCaddyManagementEndpointIsolation/dns/native-unsupported (1.05s)
+    --- PASS: TestCaddyManagementEndpointIsolation/dns/isolated (1.07s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance	4.512s

@@ -144,9 +144,13 @@ func logCaddyBuild(t *testing.T, binary, dir string) {
 // Start with exactly the files left by the writer, including after a crash.
 func runManagedCaddy(t *testing.T, binary, dir, frontend string) func() {
 	t.Helper()
-	var logs bytes.Buffer
 	cmd := caddyCommand(t.Context(), binary, dir, "run", "--config", "current.json")
-	cmd.Stderr = &logs
+	return startManagedCaddy(t, cmd, frontend, new(bytes.Buffer))
+}
+
+func startManagedCaddy(t *testing.T, cmd *exec.Cmd, frontend string, logs *bytes.Buffer) func() {
+	t.Helper()
+	cmd.Stderr = logs
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -158,11 +162,11 @@ func runManagedCaddy(t *testing.T, binary, dir, frontend string) func() {
 		_ = cmd.Wait()
 		t.Logf("Caddy pid=%d stopped: %s", cmd.Process.Pid, cmd.ProcessState)
 		if t.Failed() {
-			t.Logf("caddy stderr: %s", &logs)
+			t.Logf("caddy stderr: %s", logs)
 		}
 	}
 	t.Cleanup(stop)
-	t.Logf("pid=%d cwd=%s admin=unix/admin.sock caddy run --config current.json", cmd.Process.Pid, dir)
+	t.Logf("pid=%d cwd=%s admin=unix/admin.sock caddy run --config current.json", cmd.Process.Pid, cmd.Dir)
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		conn, err := net.DialTimeout("tcp", frontend, 100*time.Millisecond)
