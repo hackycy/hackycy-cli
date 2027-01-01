@@ -1,0 +1,440 @@
+2027-01-01T09:59:01Z
+ProductName:		macOS
+ProductVersion:		26.5.1
+BuildVersion:		25F80
+Darwin 25.5.0 arm64
+/dev/disk3s5 /System/Volumes/Data
+/dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse, protect, root data)
+go version go1.27.5 darwin/arm64
+github.com/ncruces/go-sqlite3 v0.35.3
+github.com/ncruces/go-sqlite3-wasm/v3 v3.2.35304
+github.com/ncruces/julianday v1.0.0
+build darwin/arm64
+CGO_ENABLED=0
+GOARCH=arm64
+GOOS=darwin
+build darwin/amd64
+CGO_ENABLED=0
+GOARCH=amd64
+GOOS=darwin
+build linux/arm64
+CGO_ENABLED=0
+GOARCH=arm64
+GOOS=linux
+build linux/amd64
+CGO_ENABLED=0
+GOARCH=amd64
+GOOS=linux
+build windows/arm64
+CGO_ENABLED=0
+GOARCH=arm64
+GOOS=windows
+build windows/amd64
+CGO_ENABLED=0
+GOARCH=amd64
+GOOS=windows
+
+--- darwin/arm64 ---
+2027-01-01T09:59:09Z
+=== RUN   TestProxyStoragePrivateFiles
+    proxy_storage_files_test.go:24: pid=20198 reached backup-ready
+    proxy_storage_files_test.go:25: . mode=0700
+    proxy_storage_files_test.go:25: .writer.lock mode=0600
+    proxy_storage_files_test.go:25: server.db mode=0600
+    proxy_storage_files_test.go:25: server.db-wal mode=0600
+    proxy_storage_files_test.go:25: server.db-shm mode=0600
+    proxy_storage_files_test.go:25: backup.db mode=0600
+    proxy_storage_files_test.go:28: pid=20198 exit=0
+--- PASS: TestProxyStoragePrivateFiles (0.03s)
+=== RUN   TestProxyStorageInterruptedReplacement
+=== RUN   TestProxyStorageInterruptedReplacement/before-replace
+    proxy_storage_files_test.go:46: pid=20199 reached before-replace
+    proxy_storage_files_test.go:47: pid=20199 killed (signal: killed)
+    proxy_storage_files_test.go:70: . mode=0700
+    proxy_storage_files_test.go:70: .writer.lock mode=0600
+    proxy_storage_files_test.go:70: next.json mode=0600
+    proxy_storage_files_test.go:70: V10.dep mode=0600
+    proxy_storage_files_test.go:70: V10.json mode=0600
+    proxy_storage_files_test.go:70: V11.dep mode=0600
+    proxy_storage_files_test.go:70: V11.json mode=0600
+    proxy_storage_files_test.go:70: current.json mode=0600
+    proxy_storage_files_test.go:70: committed mode=0600
+    proxy_storage_files_test.go:71: instance=A binding=1 current=V10 committed=V10 both dependencies intact, record matches=true
+=== RUN   TestProxyStorageInterruptedReplacement/after-replace
+    proxy_storage_files_test.go:46: pid=20201 reached after-replace
+    proxy_storage_files_test.go:47: pid=20201 killed (signal: killed)
+    proxy_storage_files_test.go:70: . mode=0700
+    proxy_storage_files_test.go:70: .writer.lock mode=0600
+    proxy_storage_files_test.go:70: V10.dep mode=0600
+    proxy_storage_files_test.go:70: V10.json mode=0600
+    proxy_storage_files_test.go:70: V11.dep mode=0600
+    proxy_storage_files_test.go:70: V11.json mode=0600
+    proxy_storage_files_test.go:70: current.json mode=0600
+    proxy_storage_files_test.go:70: committed mode=0600
+    proxy_storage_files_test.go:71: instance=A binding=1 current=V11 committed=V10 both dependencies intact, record matches=false
+=== RUN   TestProxyStorageInterruptedReplacement/after-record
+    proxy_storage_files_test.go:46: pid=20203 reached after-record
+    proxy_storage_files_test.go:47: pid=20203 killed (signal: killed)
+    proxy_storage_files_test.go:70: . mode=0700
+    proxy_storage_files_test.go:70: .writer.lock mode=0600
+    proxy_storage_files_test.go:70: committed mode=0600
+    proxy_storage_files_test.go:70: V10.dep mode=0600
+    proxy_storage_files_test.go:70: V10.json mode=0600
+    proxy_storage_files_test.go:70: V11.dep mode=0600
+    proxy_storage_files_test.go:70: V11.json mode=0600
+    proxy_storage_files_test.go:70: current.json mode=0600
+    proxy_storage_files_test.go:71: instance=A binding=1 current=V11 committed=V11 both dependencies intact, record matches=true
+--- PASS: TestProxyStorageInterruptedReplacement (0.15s)
+    --- PASS: TestProxyStorageInterruptedReplacement/before-replace (0.05s)
+    --- PASS: TestProxyStorageInterruptedReplacement/after-replace (0.05s)
+    --- PASS: TestProxyStorageInterruptedReplacement/after-record (0.06s)
+=== RUN   TestProxyStorageInterruptedCommit
+=== RUN   TestProxyStorageInterruptedCommit/before-commit
+    proxy_storage_process_test.go:26: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_process_test.go:28: pid=20211 reached before-commit
+    proxy_storage_process_test.go:34: WAL bytes before kill=28872
+    proxy_storage_process_test.go:35: pid=20211 killed (signal: killed)
+    proxy_storage_process_test.go:36: integrity_check=ok shop.test=10:seed.backend.test revisions=results=pending=audit=[10:seed]
+=== RUN   TestProxyStorageInterruptedCommit/after-commit
+    proxy_storage_process_test.go:26: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_process_test.go:28: pid=20212 reached after-commit
+    proxy_storage_process_test.go:34: WAL bytes before kill=41232
+    proxy_storage_process_test.go:35: pid=20212 killed (signal: killed)
+    proxy_storage_process_test.go:36: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+--- PASS: TestProxyStorageInterruptedCommit (0.04s)
+    --- PASS: TestProxyStorageInterruptedCommit/before-commit (0.02s)
+    --- PASS: TestProxyStorageInterruptedCommit/after-commit (0.02s)
+=== RUN   TestProxyStorageDirectoryExclusion
+=== RUN   TestProxyStorageDirectoryExclusion/server
+    proxy_storage_process_test.go:154: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_process_test.go:158: pid=20213 reached locked
+    proxy_storage_process_test.go:160: pid=20214 reached writer-busy
+    proxy_storage_process_test.go:161: pid=20214 exit=1
+    proxy_storage_process_test.go:172: pid=20213 exit=0
+    proxy_storage_process_test.go:177: integrity_check=ok shop.test=11:pid-20213.backend.test revisions=results=pending=audit=[10:seed,11:pid-20213]
+    proxy_storage_process_test.go:168: pid=20215 reached locked
+    proxy_storage_process_test.go:172: pid=20215 exit=0
+    proxy_storage_process_test.go:177: integrity_check=ok shop.test=12:pid-20215.backend.test revisions=results=pending=audit=[10:seed,11:pid-20213,12:pid-20215]
+=== RUN   TestProxyStorageDirectoryExclusion/instance
+    proxy_storage_process_test.go:158: pid=20218 reached locked
+    proxy_storage_process_test.go:160: pid=20221 reached writer-busy
+    proxy_storage_process_test.go:161: pid=20221 exit=1
+    proxy_storage_process_test.go:172: pid=20218 exit=0
+    proxy_storage_process_test.go:185: pid-20218 prepared instance A material
+    proxy_storage_process_test.go:168: pid=20222 reached locked
+    proxy_storage_process_test.go:172: pid=20222 exit=0
+    proxy_storage_process_test.go:185: pid-20222 prepared instance A material
+--- PASS: TestProxyStorageDirectoryExclusion (0.12s)
+    --- PASS: TestProxyStorageDirectoryExclusion/server (0.06s)
+    --- PASS: TestProxyStorageDirectoryExclusion/instance (0.06s)
+=== RUN   TestProxyStorageConcurrentCommits
+    proxy_storage_test.go:20: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:42: bob holds V11, alice got SQLITE_BUSY
+    proxy_storage_test.go:43: integrity_check=ok shop.test=10:seed.backend.test revisions=results=pending=audit=[10:seed]
+    proxy_storage_test.go:50: integrity_check=ok shop.test=12:alice.backend.test revisions=results=pending=audit=[10:seed,11:bob,12:alice]
+--- PASS: TestProxyStorageConcurrentCommits (0.01s)
+=== RUN   TestProxyStorageOnlineBackup
+=== RUN   TestProxyStorageOnlineBackup/pinned
+    proxy_storage_test.go:157: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:173: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+    proxy_storage_test.go:183: backup started=2027-01-01T09:59:11.23863Z remaining=11/12 pages
+    proxy_storage_test.go:187: integrity_check=ok shop.test=12:bob.backend.test revisions=results=pending=audit=[10:seed,11:alice,12:bob]
+    proxy_storage_test.go:209: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+    proxy_storage_test.go:214: source=server.db pinned=true server/generation/keys=server-A/1/master-1/data-1 backup_sha256=ad1d8f6654e99ce3fe0845d73bca5642deeea7d0684dfe92128231badd523eaf
+=== RUN   TestProxyStorageOnlineBackup/unpinned-control
+    proxy_storage_test.go:157: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:173: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+    proxy_storage_test.go:183: backup started=2027-01-01T09:59:11.243599Z remaining=11/12 pages
+    proxy_storage_test.go:187: integrity_check=ok shop.test=12:bob.backend.test revisions=results=pending=audit=[10:seed,11:alice,12:bob]
+    proxy_storage_test.go:209: integrity_check=ok shop.test=12:bob.backend.test revisions=results=pending=audit=[10:seed,11:alice,12:bob]
+    proxy_storage_test.go:214: source=server.db pinned=false server/generation/keys=server-A/1/master-2/data-2 backup_sha256=e0c6a3448b883c9f6a2ec9917b3dc7860f2639ac7d732c56fd3978fbf4bcd153
+--- PASS: TestProxyStorageOnlineBackup (0.01s)
+    --- PASS: TestProxyStorageOnlineBackup/pinned (0.00s)
+    --- PASS: TestProxyStorageOnlineBackup/unpinned-control (0.00s)
+=== RUN   TestProxyStorageAuditFailure
+    proxy_storage_test.go:219: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:230: integrity_check=ok shop.test=10:seed.backend.test revisions=results=pending=audit=[10:seed]
+    proxy_storage_test.go:235: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+--- PASS: TestProxyStorageAuditFailure (0.00s)
+=== RUN   TestProxyStorageUmaskControl
+    proxy_storage_unix_test.go:50: . mode=0700
+    proxy_storage_unix_test.go:52: pid=20223 reached backup-ready
+    proxy_storage_unix_test.go:56: umask=0022 server.db mode=0644
+    proxy_storage_unix_test.go:56: umask=0022 server.db-wal mode=0644
+    proxy_storage_unix_test.go:56: umask=0022 server.db-shm mode=0644
+    proxy_storage_unix_test.go:56: umask=0022 backup.db mode=0644
+    proxy_storage_unix_test.go:60: pid=20223 exit=0
+--- PASS: TestProxyStorageUmaskControl (0.02s)
+PASS
+
+--- linux/arm64 ---
+limactl version 2.3.2
+2027-01-01T09:59:11Z
+Linux 6.18.60-0-virt aarch64
+3.23.8
+Filesystem           Type       1K-blocks      Used Available Use% Mounted on
+/dev/vda2            ext4         3919556    235153   3508537   6% /
+=== RUN   TestProxyStoragePrivateFiles
+    proxy_storage_files_test.go:24: pid=2293 reached backup-ready
+    proxy_storage_files_test.go:25: . mode=0700
+    proxy_storage_files_test.go:25: .writer.lock mode=0600
+    proxy_storage_files_test.go:25: server.db mode=0600
+    proxy_storage_files_test.go:25: server.db-wal mode=0600
+    proxy_storage_files_test.go:25: server.db-shm mode=0600
+    proxy_storage_files_test.go:25: backup.db mode=0600
+    proxy_storage_files_test.go:28: pid=2293 exit=0
+--- PASS: TestProxyStoragePrivateFiles (0.03s)
+=== RUN   TestProxyStorageInterruptedReplacement
+=== RUN   TestProxyStorageInterruptedReplacement/before-replace
+    proxy_storage_files_test.go:46: pid=2297 reached before-replace
+    proxy_storage_files_test.go:47: pid=2297 killed (signal: killed)
+    proxy_storage_files_test.go:70: . mode=0700
+    proxy_storage_files_test.go:70: .writer.lock mode=0600
+    proxy_storage_files_test.go:70: committed mode=0600
+    proxy_storage_files_test.go:70: next.json mode=0600
+    proxy_storage_files_test.go:70: V10.dep mode=0600
+    proxy_storage_files_test.go:70: V10.json mode=0600
+    proxy_storage_files_test.go:70: V11.dep mode=0600
+    proxy_storage_files_test.go:70: V11.json mode=0600
+    proxy_storage_files_test.go:70: current.json mode=0600
+    proxy_storage_files_test.go:71: instance=A binding=1 current=V10 committed=V10 both dependencies intact, record matches=true
+=== RUN   TestProxyStorageInterruptedReplacement/after-replace
+    proxy_storage_files_test.go:46: pid=2301 reached after-replace
+    proxy_storage_files_test.go:47: pid=2301 killed (signal: killed)
+    proxy_storage_files_test.go:70: . mode=0700
+    proxy_storage_files_test.go:70: .writer.lock mode=0600
+    proxy_storage_files_test.go:70: V10.dep mode=0600
+    proxy_storage_files_test.go:70: V10.json mode=0600
+    proxy_storage_files_test.go:70: V11.dep mode=0600
+    proxy_storage_files_test.go:70: V11.json mode=0600
+    proxy_storage_files_test.go:70: current.json mode=0600
+    proxy_storage_files_test.go:70: committed mode=0600
+    proxy_storage_files_test.go:71: instance=A binding=1 current=V11 committed=V10 both dependencies intact, record matches=false
+=== RUN   TestProxyStorageInterruptedReplacement/after-record
+    proxy_storage_files_test.go:46: pid=2306 reached after-record
+    proxy_storage_files_test.go:47: pid=2306 killed (signal: killed)
+    proxy_storage_files_test.go:70: . mode=0700
+    proxy_storage_files_test.go:70: .writer.lock mode=0600
+    proxy_storage_files_test.go:70: V10.dep mode=0600
+    proxy_storage_files_test.go:70: V10.json mode=0600
+    proxy_storage_files_test.go:70: V11.dep mode=0600
+    proxy_storage_files_test.go:70: V11.json mode=0600
+    proxy_storage_files_test.go:70: current.json mode=0600
+    proxy_storage_files_test.go:70: committed mode=0600
+    proxy_storage_files_test.go:71: instance=A binding=1 current=V11 committed=V11 both dependencies intact, record matches=true
+--- PASS: TestProxyStorageInterruptedReplacement (0.05s)
+    --- PASS: TestProxyStorageInterruptedReplacement/before-replace (0.02s)
+    --- PASS: TestProxyStorageInterruptedReplacement/after-replace (0.02s)
+    --- PASS: TestProxyStorageInterruptedReplacement/after-record (0.02s)
+=== RUN   TestProxyStorageInterruptedCommit
+=== RUN   TestProxyStorageInterruptedCommit/before-commit
+    proxy_storage_process_test.go:26: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_process_test.go:28: pid=2310 reached before-commit
+    proxy_storage_process_test.go:34: WAL bytes before kill=28872
+    proxy_storage_process_test.go:35: pid=2310 killed (signal: killed)
+    proxy_storage_process_test.go:36: integrity_check=ok shop.test=10:seed.backend.test revisions=results=pending=audit=[10:seed]
+=== RUN   TestProxyStorageInterruptedCommit/after-commit
+    proxy_storage_process_test.go:26: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_process_test.go:28: pid=2314 reached after-commit
+    proxy_storage_process_test.go:34: WAL bytes before kill=41232
+    proxy_storage_process_test.go:35: pid=2314 killed (signal: killed)
+    proxy_storage_process_test.go:36: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+--- PASS: TestProxyStorageInterruptedCommit (0.04s)
+    --- PASS: TestProxyStorageInterruptedCommit/before-commit (0.02s)
+    --- PASS: TestProxyStorageInterruptedCommit/after-commit (0.02s)
+=== RUN   TestProxyStorageDirectoryExclusion
+=== RUN   TestProxyStorageDirectoryExclusion/server
+    proxy_storage_process_test.go:154: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_process_test.go:158: pid=2318 reached locked
+    proxy_storage_process_test.go:160: pid=2322 reached writer-busy
+    proxy_storage_process_test.go:161: pid=2322 exit=1
+    proxy_storage_process_test.go:172: pid=2318 exit=0
+    proxy_storage_process_test.go:177: integrity_check=ok shop.test=11:pid-2318.backend.test revisions=results=pending=audit=[10:seed,11:pid-2318]
+    proxy_storage_process_test.go:168: pid=2326 reached locked
+    proxy_storage_process_test.go:172: pid=2326 exit=0
+    proxy_storage_process_test.go:177: integrity_check=ok shop.test=12:pid-2326.backend.test revisions=results=pending=audit=[10:seed,11:pid-2318,12:pid-2326]
+=== RUN   TestProxyStorageDirectoryExclusion/instance
+    proxy_storage_process_test.go:158: pid=2330 reached locked
+    proxy_storage_process_test.go:160: pid=2334 reached writer-busy
+    proxy_storage_process_test.go:161: pid=2334 exit=1
+    proxy_storage_process_test.go:172: pid=2330 exit=0
+    proxy_storage_process_test.go:185: pid-2330 prepared instance A material
+    proxy_storage_process_test.go:168: pid=2338 reached locked
+    proxy_storage_process_test.go:172: pid=2338 exit=0
+    proxy_storage_process_test.go:185: pid-2338 prepared instance A material
+--- PASS: TestProxyStorageDirectoryExclusion (0.10s)
+    --- PASS: TestProxyStorageDirectoryExclusion/server (0.05s)
+    --- PASS: TestProxyStorageDirectoryExclusion/instance (0.04s)
+=== RUN   TestProxyStorageConcurrentCommits
+    proxy_storage_test.go:20: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:42: bob holds V11, alice got SQLITE_BUSY
+    proxy_storage_test.go:43: integrity_check=ok shop.test=10:seed.backend.test revisions=results=pending=audit=[10:seed]
+    proxy_storage_test.go:50: integrity_check=ok shop.test=12:alice.backend.test revisions=results=pending=audit=[10:seed,11:bob,12:alice]
+--- PASS: TestProxyStorageConcurrentCommits (0.01s)
+=== RUN   TestProxyStorageOnlineBackup
+=== RUN   TestProxyStorageOnlineBackup/pinned
+    proxy_storage_test.go:157: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:173: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+    proxy_storage_test.go:183: backup started=2027-01-01T09:59:11.869187379Z remaining=11/12 pages
+    proxy_storage_test.go:187: integrity_check=ok shop.test=12:bob.backend.test revisions=results=pending=audit=[10:seed,11:alice,12:bob]
+    proxy_storage_test.go:209: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+    proxy_storage_test.go:214: source=server.db pinned=true server/generation/keys=server-A/1/master-1/data-1 backup_sha256=ad1d8f6654e99ce3fe0845d73bca5642deeea7d0684dfe92128231badd523eaf
+=== RUN   TestProxyStorageOnlineBackup/unpinned-control
+    proxy_storage_test.go:157: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:173: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+    proxy_storage_test.go:183: backup started=2027-01-01T09:59:11.878638381Z remaining=11/12 pages
+    proxy_storage_test.go:187: integrity_check=ok shop.test=12:bob.backend.test revisions=results=pending=audit=[10:seed,11:alice,12:bob]
+    proxy_storage_test.go:209: integrity_check=ok shop.test=12:bob.backend.test revisions=results=pending=audit=[10:seed,11:alice,12:bob]
+    proxy_storage_test.go:214: source=server.db pinned=false server/generation/keys=server-A/1/master-2/data-2 backup_sha256=e0c6a3448b883c9f6a2ec9917b3dc7860f2639ac7d732c56fd3978fbf4bcd153
+--- PASS: TestProxyStorageOnlineBackup (0.02s)
+    --- PASS: TestProxyStorageOnlineBackup/pinned (0.01s)
+    --- PASS: TestProxyStorageOnlineBackup/unpinned-control (0.01s)
+=== RUN   TestProxyStorageAuditFailure
+    proxy_storage_test.go:219: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:230: integrity_check=ok shop.test=10:seed.backend.test revisions=results=pending=audit=[10:seed]
+    proxy_storage_test.go:235: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+--- PASS: TestProxyStorageAuditFailure (0.00s)
+=== RUN   TestProxyStorageUmaskControl
+    proxy_storage_unix_test.go:50: . mode=0700
+    proxy_storage_unix_test.go:52: pid=2342 reached backup-ready
+    proxy_storage_unix_test.go:56: umask=0022 server.db mode=0644
+    proxy_storage_unix_test.go:56: umask=0022 server.db-wal mode=0644
+    proxy_storage_unix_test.go:56: umask=0022 server.db-shm mode=0644
+    proxy_storage_unix_test.go:56: umask=0022 backup.db mode=0644
+    proxy_storage_unix_test.go:60: pid=2342 exit=0
+--- PASS: TestProxyStorageUmaskControl (0.02s)
+PASS
+
+--- darwin/amd64 (Rosetta) ---
+2027-01-01T09:59:11Z
+sysctl.proc_translated: 1
+=== RUN   TestProxyStoragePrivateFiles
+    proxy_storage_files_test.go:24: pid=20454 reached backup-ready
+    proxy_storage_files_test.go:25: . mode=0700
+    proxy_storage_files_test.go:25: .writer.lock mode=0600
+    proxy_storage_files_test.go:25: server.db mode=0600
+    proxy_storage_files_test.go:25: server.db-wal mode=0600
+    proxy_storage_files_test.go:25: server.db-shm mode=0600
+    proxy_storage_files_test.go:25: backup.db mode=0600
+    proxy_storage_files_test.go:28: pid=20454 exit=0
+--- PASS: TestProxyStoragePrivateFiles (0.10s)
+=== RUN   TestProxyStorageInterruptedReplacement
+=== RUN   TestProxyStorageInterruptedReplacement/before-replace
+    proxy_storage_files_test.go:46: pid=20455 reached before-replace
+    proxy_storage_files_test.go:47: pid=20455 killed (signal: killed)
+    proxy_storage_files_test.go:70: . mode=0700
+    proxy_storage_files_test.go:70: .writer.lock mode=0600
+    proxy_storage_files_test.go:70: V11.dep mode=0600
+    proxy_storage_files_test.go:70: V11.json mode=0600
+    proxy_storage_files_test.go:70: current.json mode=0600
+    proxy_storage_files_test.go:70: committed mode=0600
+    proxy_storage_files_test.go:70: next.json mode=0600
+    proxy_storage_files_test.go:70: V10.dep mode=0600
+    proxy_storage_files_test.go:70: V10.json mode=0600
+    proxy_storage_files_test.go:71: instance=A binding=1 current=V10 committed=V10 both dependencies intact, record matches=true
+=== RUN   TestProxyStorageInterruptedReplacement/after-replace
+    proxy_storage_files_test.go:46: pid=20456 reached after-replace
+    proxy_storage_files_test.go:47: pid=20456 killed (signal: killed)
+    proxy_storage_files_test.go:70: . mode=0700
+    proxy_storage_files_test.go:70: .writer.lock mode=0600
+    proxy_storage_files_test.go:70: V10.dep mode=0600
+    proxy_storage_files_test.go:70: V10.json mode=0600
+    proxy_storage_files_test.go:70: V11.dep mode=0600
+    proxy_storage_files_test.go:70: V11.json mode=0600
+    proxy_storage_files_test.go:70: current.json mode=0600
+    proxy_storage_files_test.go:70: committed mode=0600
+    proxy_storage_files_test.go:71: instance=A binding=1 current=V11 committed=V10 both dependencies intact, record matches=false
+=== RUN   TestProxyStorageInterruptedReplacement/after-record
+    proxy_storage_files_test.go:46: pid=20458 reached after-record
+    proxy_storage_files_test.go:47: pid=20458 killed (signal: killed)
+    proxy_storage_files_test.go:70: . mode=0700
+    proxy_storage_files_test.go:70: .writer.lock mode=0600
+    proxy_storage_files_test.go:70: V10.dep mode=0600
+    proxy_storage_files_test.go:70: V10.json mode=0600
+    proxy_storage_files_test.go:70: V11.dep mode=0600
+    proxy_storage_files_test.go:70: V11.json mode=0600
+    proxy_storage_files_test.go:70: current.json mode=0600
+    proxy_storage_files_test.go:70: committed mode=0600
+    proxy_storage_files_test.go:71: instance=A binding=1 current=V11 committed=V11 both dependencies intact, record matches=true
+--- PASS: TestProxyStorageInterruptedReplacement (0.24s)
+    --- PASS: TestProxyStorageInterruptedReplacement/before-replace (0.08s)
+    --- PASS: TestProxyStorageInterruptedReplacement/after-replace (0.08s)
+    --- PASS: TestProxyStorageInterruptedReplacement/after-record (0.08s)
+=== RUN   TestProxyStorageInterruptedCommit
+=== RUN   TestProxyStorageInterruptedCommit/before-commit
+    proxy_storage_process_test.go:26: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_process_test.go:28: pid=20461 reached before-commit
+    proxy_storage_process_test.go:34: WAL bytes before kill=28872
+    proxy_storage_process_test.go:35: pid=20461 killed (signal: killed)
+    proxy_storage_process_test.go:36: integrity_check=ok shop.test=10:seed.backend.test revisions=results=pending=audit=[10:seed]
+=== RUN   TestProxyStorageInterruptedCommit/after-commit
+    proxy_storage_process_test.go:26: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_process_test.go:28: pid=20463 reached after-commit
+    proxy_storage_process_test.go:34: WAL bytes before kill=41232
+    proxy_storage_process_test.go:35: pid=20463 killed (signal: killed)
+    proxy_storage_process_test.go:36: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+--- PASS: TestProxyStorageInterruptedCommit (0.11s)
+    --- PASS: TestProxyStorageInterruptedCommit/before-commit (0.06s)
+    --- PASS: TestProxyStorageInterruptedCommit/after-commit (0.05s)
+=== RUN   TestProxyStorageDirectoryExclusion
+=== RUN   TestProxyStorageDirectoryExclusion/server
+    proxy_storage_process_test.go:154: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_process_test.go:158: pid=20465 reached locked
+    proxy_storage_process_test.go:160: pid=20466 reached writer-busy
+    proxy_storage_process_test.go:161: pid=20466 exit=1
+    proxy_storage_process_test.go:172: pid=20465 exit=0
+    proxy_storage_process_test.go:177: integrity_check=ok shop.test=11:pid-20465.backend.test revisions=results=pending=audit=[10:seed,11:pid-20465]
+    proxy_storage_process_test.go:168: pid=20469 reached locked
+    proxy_storage_process_test.go:172: pid=20469 exit=0
+    proxy_storage_process_test.go:177: integrity_check=ok shop.test=12:pid-20469.backend.test revisions=results=pending=audit=[10:seed,11:pid-20465,12:pid-20469]
+=== RUN   TestProxyStorageDirectoryExclusion/instance
+    proxy_storage_process_test.go:158: pid=20471 reached locked
+    proxy_storage_process_test.go:160: pid=20474 reached writer-busy
+    proxy_storage_process_test.go:161: pid=20474 exit=1
+    proxy_storage_process_test.go:172: pid=20471 exit=0
+    proxy_storage_process_test.go:185: pid-20471 prepared instance A material
+    proxy_storage_process_test.go:168: pid=20476 reached locked
+    proxy_storage_process_test.go:172: pid=20476 exit=0
+    proxy_storage_process_test.go:185: pid-20476 prepared instance A material
+--- PASS: TestProxyStorageDirectoryExclusion (0.21s)
+    --- PASS: TestProxyStorageDirectoryExclusion/server (0.11s)
+    --- PASS: TestProxyStorageDirectoryExclusion/instance (0.10s)
+=== RUN   TestProxyStorageConcurrentCommits
+    proxy_storage_test.go:20: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:42: bob holds V11, alice got SQLITE_BUSY
+    proxy_storage_test.go:43: integrity_check=ok shop.test=10:seed.backend.test revisions=results=pending=audit=[10:seed]
+    proxy_storage_test.go:50: integrity_check=ok shop.test=12:alice.backend.test revisions=results=pending=audit=[10:seed,11:bob,12:alice]
+--- PASS: TestProxyStorageConcurrentCommits (0.01s)
+=== RUN   TestProxyStorageOnlineBackup
+=== RUN   TestProxyStorageOnlineBackup/pinned
+    proxy_storage_test.go:157: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:173: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+    proxy_storage_test.go:183: backup started=2027-01-01T09:59:14.287206Z remaining=11/12 pages
+    proxy_storage_test.go:187: integrity_check=ok shop.test=12:bob.backend.test revisions=results=pending=audit=[10:seed,11:alice,12:bob]
+    proxy_storage_test.go:209: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+    proxy_storage_test.go:214: source=server.db pinned=true server/generation/keys=server-A/1/master-1/data-1 backup_sha256=ad1d8f6654e99ce3fe0845d73bca5642deeea7d0684dfe92128231badd523eaf
+=== RUN   TestProxyStorageOnlineBackup/unpinned-control
+    proxy_storage_test.go:157: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:173: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+    proxy_storage_test.go:183: backup started=2027-01-01T09:59:14.29366Z remaining=11/12 pages
+    proxy_storage_test.go:187: integrity_check=ok shop.test=12:bob.backend.test revisions=results=pending=audit=[10:seed,11:alice,12:bob]
+    proxy_storage_test.go:209: integrity_check=ok shop.test=12:bob.backend.test revisions=results=pending=audit=[10:seed,11:alice,12:bob]
+    proxy_storage_test.go:214: source=server.db pinned=false server/generation/keys=server-A/1/master-2/data-2 backup_sha256=e0c6a3448b883c9f6a2ec9917b3dc7860f2639ac7d732c56fd3978fbf4bcd153
+--- PASS: TestProxyStorageOnlineBackup (0.01s)
+    --- PASS: TestProxyStorageOnlineBackup/pinned (0.01s)
+    --- PASS: TestProxyStorageOnlineBackup/unpinned-control (0.01s)
+=== RUN   TestProxyStorageAuditFailure
+    proxy_storage_test.go:219: SQLite=3.53.4 journal=wal synchronous=2
+    proxy_storage_test.go:230: integrity_check=ok shop.test=10:seed.backend.test revisions=results=pending=audit=[10:seed]
+    proxy_storage_test.go:235: integrity_check=ok shop.test=11:alice.backend.test revisions=results=pending=audit=[10:seed,11:alice]
+--- PASS: TestProxyStorageAuditFailure (0.03s)
+=== RUN   TestProxyStorageUmaskControl
+    proxy_storage_unix_test.go:50: . mode=0700
+    proxy_storage_unix_test.go:52: pid=20479 reached backup-ready
+    proxy_storage_unix_test.go:56: umask=0022 server.db mode=0644
+    proxy_storage_unix_test.go:56: umask=0022 server.db-wal mode=0644
+    proxy_storage_unix_test.go:56: umask=0022 server.db-shm mode=0644
+    proxy_storage_unix_test.go:56: umask=0022 backup.db mode=0644
+    proxy_storage_unix_test.go:60: pid=20479 exit=0
+--- PASS: TestProxyStorageUmaskControl (0.07s)
+PASS
