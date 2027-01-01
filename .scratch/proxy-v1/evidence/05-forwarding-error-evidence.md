@@ -24,7 +24,7 @@
 )
 ```
 
-- [脱敏记录](05-forwarding-error-evidence.txt)始于 2027-01-01 06:00:18 UTC，统一了缩进并清理了行尾空白。macOS 26.5.1、Darwin 25.5.0 arm64、Go 1.27.5。官方发行包 SHA-512 校验通过，Caddy 二进制 SHA-256 为 `151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd`，版本 `v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=`，136 个标准模块。
+- [脱敏记录](05-forwarding-error-evidence.txt)对应提交 `6e20d5c` 的测试行号，始于 2027-01-01 06:00:18 UTC，统一了缩进并清理了行尾空白。macOS 26.5.1、Darwin 25.5.0 arm64、Go 1.27.5。官方发行包 SHA-512 校验通过，Caddy 二进制 SHA-256 为 `151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd`，版本 `v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=`，136 个标准模块。
 - 可指定其他已核验的 Caddy 绝对路径。没有 `YCY_CADDY_BIN` 会跳过整组。核对[三个分支](05-forwarding-error-evidence.txt#L271)均执行通过。重新运行时端口、PID、指纹、错误 ID、哈希选点样例和时间会变化。
 - 每个分支单独启动 `caddy run --config current.json`，隔离 HOME、XDG 目录及 `unix/admin.sock`，关闭配置自动保存和隐式 HTTPS。管理端读回比对全量原生 JSON，重载携根 ETag 整版替换并再读回。业务客户端单独直连回环 HTTP 入口，指定 Host `shop.forwarding.test`。下文的节点端口均位于 127.0.0.1。
 
@@ -42,7 +42,7 @@ Caddy 的日志过滤器在输出前删除 `request` 和 `resp_headers`，测试
 
 | 操作与期望 | 客户端、Caddy 与后端实测 | 判定 |
 | --- | --- | --- |
-| 后端依次返回 502、503、504，均须保留业务内容 | [三个状态](05-forwarding-error-evidence.txt#L255)分别等于后端状态，有节点，无代理错误事件，三份正文逐字节相同 | 后端业务响应，均不计代理错误 |
+| 后端依次返回 502、503、504，均须保留业务内容 | [三个状态](05-forwarding-error-evidence.txt#L255)分别等于后端状态，有节点，无代理错误事件，每份正文均与对应的后端内容逐字节一致 | 后端业务响应，均不计代理错误 |
 | 后端收到一次请求后不发响应头，期望 504 | [251.586 ms](05-forwarding-error-evidence.txt#L259)，有节点，无后端状态，错误匹配 `timeout awaiting response headers` | 代理等待响应超时 |
 | 停止该后端，再发两次，期望两次 502 | [两次均选 62424](05-forwarding-error-evidence.txt#L260)，拨号地址一致，错误均匹配 `connection refused`，无后端状态 | 代理连接失败 |
 | 上述三次传输失败后再请求，期望 503 | [无所选节点](05-forwarding-error-evidence.txt#L262)，错误匹配 `no upstreams available` | 唯一节点已达到被动检查阈值，选点失败 |

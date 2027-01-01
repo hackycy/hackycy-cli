@@ -59,12 +59,21 @@ func TestCaddyForwardingErrorEvidence(t *testing.T) {
 		if err := websocket.Message.Receive(old, &msg); !errors.Is(err, io.EOF) {
 			t.Fatalf("expected old WebSocket to close during reload, got %v", err)
 		}
-		site.verify(t, "orders", "live", addr, "websocket", 101, "backend", "upgrade")
+		site.verify(t, forwardingObservation{
+			Position: "orders", Target: "live", Node: addr, Class: "websocket",
+			Status: 101, Source: "backend", Stage: "upgrade",
+		})
 		t.Logf("%s host=shop position=orders target=live node=%s class=established-websocket stage=close-on-reload client=EOF", time.Now().UTC().Format(time.RFC3339Nano), addr)
 		site.openWS(t, "orders", true)
-		site.verify(t, "orders", "live", unavailable, "websocket", 502, "proxy", "connect")
+		site.verify(t, forwardingObservation{
+			Position: "orders", Target: "live", Node: unavailable, Class: "websocket",
+			Status: 502, Source: "proxy", Stage: "connect",
+		})
 		site.openWS(t, "catalog", false).Close()
-		site.verify(t, "catalog", "live", addr, "websocket", 101, "backend", "upgrade")
+		site.verify(t, forwardingObservation{
+			Position: "catalog", Target: "live", Node: addr, Class: "websocket",
+			Status: 101, Source: "backend", Stage: "upgrade",
+		})
 		if n := site.consecutiveFailures("orders", "websocket", "connect"); n != 1 {
 			t.Fatalf("found %d failed new upgrades, want one", n)
 		}
@@ -157,24 +166,36 @@ func TestCaddyForwardingErrorEvidence(t *testing.T) {
 			if result.status != code || result.body != fmt.Sprintf("business %d\n", code) {
 				t.Fatalf("business %d: status or content changed", code)
 			}
-			site.verify(t, "orders", "single", addr, "http", code, "backend", "response")
+			site.verify(t, forwardingObservation{
+				Position: "orders", Target: "single", Node: addr, Class: "http",
+				Status: code, Source: "backend", Stage: "response",
+			})
 		}
 		t.Log("business 502/503/504: all payloads byte-identical")
 		if site.get(t, "/orders/slow").status != 504 || slow.Load() != 1 {
 			t.Fatal("expected timeout after reaching backend")
 		}
-		site.verify(t, "orders", "single", addr, "http", 504, "proxy", "response-timeout")
+		site.verify(t, forwardingObservation{
+			Position: "orders", Target: "single", Node: addr, Class: "http",
+			Status: 504, Source: "proxy", Stage: "response-timeout",
+		})
 		backend.Close()
 		for range 2 {
 			if site.get(t, "/orders/closed").status != 502 {
 				t.Fatal("expected connection failure")
 			}
-			site.verify(t, "orders", "single", addr, "http", 502, "proxy", "connect")
+			site.verify(t, forwardingObservation{
+				Position: "orders", Target: "single", Node: addr, Class: "http",
+				Status: 502, Source: "proxy", Stage: "connect",
+			})
 		}
 		if site.get(t, "/orders/closed").status != 503 {
 			t.Fatal("expected no available node after three transport failures")
 		}
-		site.verify(t, "orders", "single", "", "http", 503, "proxy", "selection")
+		site.verify(t, forwardingObservation{
+			Position: "orders", Target: "single", Node: "", Class: "http",
+			Status: 503, Source: "proxy", Stage: "selection",
+		})
 		for _, event := range site.events {
 			event.Backend = 0
 			source, stage := event.source(forwardingEvent{})
@@ -309,7 +330,13 @@ func (s *forwardingSite) next(t *testing.T) forwardingEvent {
 	}
 }
 
-func (s *forwardingSite) verify(t *testing.T, position, target, node, class string, status int, source, stage string) {
+type forwardingObservation struct {
+	Position, Target, Node, Class string
+	Status                        int
+	Source, Stage                 string
+}
+
+func (s *forwardingSite) verify(t *testing.T, want forwardingObservation) {
 	t.Helper()
 	// One outstanding request at a time. Caddy writes the error before the
 	// corresponding access event, which carries the matched route and node.
@@ -318,12 +345,19 @@ func (s *forwardingSite) verify(t *testing.T, position, target, node, class stri
 	if e.Logger == "http.log.error" {
 		failure, e = e, s.next(t)
 	}
-	gotSource, gotStage := e.source(failure)
-	t.Logf("ts=%.6f host=shop position=%s target=%s node=%q class=%s status=%d upstream_status=%d source=%s stage=%s err_id=%q elapsed=%.6fs", e.TS, e.Position, e.Target, e.Node, e.Class, e.Status, e.Backend, gotSource, gotStage, failure.ErrID, e.Duration)
-	if e.Logger != "http.log.access" || e.TS <= 0 || e.Position != position || e.Target != target || e.Node != node || e.Class != class || e.Status != status || gotSource != source || gotStage != stage {
-		t.Fatalf("missing evidence for %s %s %d %s %s", position, class, status, source, stage)
+	got := forwardingObservation{
+		Position: e.Position, Target: e.Target, Node: e.Node, Class: e.Class, Status: e.Status,
 	}
-	e.stage = gotStage
+	got.Source, got.Stage = e.source(failure)
+	t.Logf("ts=%.6f host=shop position=%s target=%s node=%q class=%s status=%d upstream_status=%d source=%s stage=%s err_id=%q elapsed=%.6fs",
+		e.TS, e.Position, e.Target, e.Node, e.Class, e.Status, e.Backend, got.Source, got.Stage, failure.ErrID, e.Duration)
+	if e.Logger != "http.log.access" || e.TS <= 0 {
+		t.Fatal("missing timestamped access event")
+	}
+	if got != want {
+		t.Fatalf("forwarding evidence: got %+v, want %+v", got, want)
+	}
+	e.stage = got.Stage
 	s.events = append(s.events, e)
 }
 
@@ -449,7 +483,10 @@ func (s *forwardingSite) findPath(t *testing.T, position string, want, other *fo
 		if result.status != 200 || result.body != selected.name+path.suffix {
 			t.Fatal("unexpected node or rewrite during calibration")
 		}
-		s.verify(t, position, "shared", selected.addr, "http", 200, "backend", "response")
+		s.verify(t, forwardingObservation{
+			Position: position, Target: "shared", Node: selected.addr, Class: "http",
+			Status: 200, Source: "backend", Stage: "response",
+		})
 		if selected == want {
 			return path
 		}
@@ -469,12 +506,18 @@ func (s *forwardingSite) checkHTTPS(t *testing.T, path forwardingPath, node, oth
 		if result.body != node.name+path.suffix || node.hits.Load() != hits+1 {
 			t.Fatal("unexpected node or rewritten URI")
 		}
-		s.verify(t, path.position, "shared", node.addr, "http", 200, "backend", "response")
+		s.verify(t, forwardingObservation{
+			Position: path.position, Target: "shared", Node: node.addr, Class: "http",
+			Status: 200, Source: "backend", Stage: "response",
+		})
 	} else {
 		if node.hits.Load() != hits {
 			t.Fatal("TLS failure reached business handler")
 		}
-		s.verify(t, path.position, "shared", node.addr, "http", 502, "proxy", "tls-unknown-authority")
+		s.verify(t, forwardingObservation{
+			Position: path.position, Target: "shared", Node: node.addr, Class: "http",
+			Status: 502, Source: "proxy", Stage: "tls-unknown-authority",
+		})
 	}
 	t.Logf("node=%s fresh_SNI=1 other_SNI=0 backend_requests=%d", node.name, node.hits.Load()-hits)
 }
