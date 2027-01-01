@@ -106,6 +106,7 @@ func TestBrowserProxyMembers(t *testing.T) {
 	leePassword, wangPassword := rand.Text(), rand.Text()
 	leeToken := proxyTestUser(t, ctx, pageURL, adminToken, "lee", leePassword)
 	proxyTestUser(t, ctx, pageURL, adminToken, "wang", wangPassword)
+	proxyTestUser(t, ctx, pageURL, adminToken, "ops,team", rand.Text())
 
 	beta := proxyAPICall(t, ctx, pageURL, "POST", "environments", adminToken, "create-beta", map[string]any{"name": "Beta"}, 201)["environmentId"].(string)
 	gamma := proxyAPICall(t, ctx, pageURL, "POST", "environments", adminToken, "create-gamma", map[string]any{"name": "Gamma"}, 201)["environmentId"].(string)
@@ -137,7 +138,7 @@ func TestBrowserProxyMembers(t *testing.T) {
 	login("admin", adminPassword)
 	ready("总控管理员")
 	ready("本机接入")
-	run(chromedp.Click("#local"), chromedp.SendKeys("#environmentName", "Alpha"), chromedp.SendKeys("#administrators", "lee"), chromedp.Click("#saveEnvironment"))
+	run(chromedp.Click("#local"), chromedp.SendKeys("#environmentName", "Alpha"), chromedp.SetValue("#administrators", "lee\nops,team"), chromedp.Click("#saveEnvironment"))
 	ready("已创建环境")
 	alpha := ""
 	for _, raw := range proxyAPICall(t, ctx, pageURL, "GET", "environments", adminToken, "", nil, 200)["environments"].([]any) {
@@ -150,8 +151,10 @@ func TestBrowserProxyMembers(t *testing.T) {
 		t.Fatal("browser creation with administrator not visible to script")
 	}
 	members := proxyAPICall(t, ctx, pageURL, "GET", "environments/"+alpha+"/members", adminToken, "", nil, 200)["members"].([]any)
-	if len(members) != 1 || members[0].(map[string]any)["username"] != "lee" || members[0].(map[string]any)["role"] != "administrator" {
-		t.Fatalf("creation gave creator an explicit role or lost initial administrator: %#v", members)
+	if len(members) != 2 ||
+		members[0].(map[string]any)["username"] != "lee" || members[0].(map[string]any)["role"] != "administrator" ||
+		members[1].(map[string]any)["username"] != "ops,team" || members[1].(map[string]any)["role"] != "administrator" {
+		t.Fatalf("creation gave creator an explicit role or lost initial administrators: %#v", members)
 	}
 
 	run(chromedp.Navigate(pageURL + "/environments/" + alpha + "/hosts"))
@@ -171,7 +174,7 @@ func TestBrowserProxyMembers(t *testing.T) {
 	if role != "editor" {
 		t.Fatalf("browser did not show wang editor, got %q", role)
 	}
-	if members := proxyAPICall(t, ctx, pageURL, "GET", "environments/"+alpha+"/members", adminToken, "", nil, 200)["members"].([]any); len(members) != 2 {
+	if members := proxyAPICall(t, ctx, pageURL, "GET", "environments/"+alpha+"/members", adminToken, "", nil, 200)["members"].([]any); len(members) != 3 {
 		t.Fatalf("script and console disagree on members: %#v", members)
 	}
 	run(chromedp.Reload())
@@ -200,8 +203,16 @@ func TestBrowserProxyMembers(t *testing.T) {
 	waitMember("wang", "administrator")
 	run(chromedp.Click(`[data-member-username="wang"] [data-action="remove-member"]`), chromedp.Click("#confirmMemberRemove"))
 	ready("已撤销 wang 的环境角色")
-	if members := proxyAPICall(t, ctx, pageURL, "GET", "environments/"+alpha+"/members", adminToken, "", nil, 200)["members"].([]any); len(members) != 1 || members[0].(map[string]any)["username"] != "lee" {
+	if members := proxyAPICall(t, ctx, pageURL, "GET", "environments/"+alpha+"/members", adminToken, "", nil, 200)["members"].([]any); len(members) != 2 || members[0].(map[string]any)["username"] != "lee" || members[1].(map[string]any)["username"] != "ops,team" {
 		t.Fatalf("environment administrator removal did not match script: %#v", members)
+	}
+	proxyAPICall(t, ctx, pageURL, "PUT", "environments/"+alpha+"/members", adminToken, "demote-browser-admin", map[string]string{"username": "lee", "role": "editor"}, 200)
+	run(chromedp.Click(`[data-member-username="lee"] [data-action="remove-member"]`), chromedp.Click("#confirmMemberRemove"))
+	ready("仅环境管理员可查看和变更本环境成员。")
+	var stale bool
+	run(chromedp.Evaluate(`Boolean(document.querySelector('[data-member-username], #saveMember, a[href$="/members"]'))`, &stale))
+	if stale {
+		t.Fatal("revoked administrator retained stale member data or controls")
 	}
 
 	run(chromedp.Navigate(pageURL + "/environments/" + beta + "/members"))

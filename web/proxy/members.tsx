@@ -118,7 +118,15 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
       if (id !== sequence.current)
         return
       const code = err instanceof api.SessionError ? err.message : ''
-      if (err instanceof api.SessionError && issues[code]) {
+      if (err instanceof api.SessionError && code === 'environment_forbidden') {
+        setMembers(undefined)
+        setConfirm(undefined)
+        setPending(undefined)
+        setError(`${issues[code]} 请求 ID 为 ${err.requestId}。`)
+        await refresh()
+        await onChanged()
+      }
+      else if (err instanceof api.SessionError && issues[code]) {
         setPending(undefined)
         setError(`${issues[code]} 请求 ID 为 ${err.requestId}。`)
         if (code === 'user_not_found')
@@ -190,7 +198,6 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
               <code id="memberRequestId">{receipt.requestId}</code>
             </span>
           )}
-          {pending && <Button className="w-fit" disabled={busy || disabled} onClick={() => submit(pending)}>核对原请求</Button>}
         </section>
       )}
       {error && (

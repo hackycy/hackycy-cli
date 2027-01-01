@@ -89,9 +89,7 @@ func (s *State) ChangeEnvironment(req Request, id, key string, change Environmen
 		return EnvironmentResult{}, s.refuseEnvironment(tx, w, ErrInvalidRequest)
 	}
 	change.Name = strings.TrimSpace(change.Name)
-	if id != "" {
-		change.Administrators = nil
-	} else if len(change.Administrators) > 1 {
+	if len(change.Administrators) > 1 {
 		sorted := append([]string(nil), change.Administrators...)
 		sort.Strings(sorted)
 		change.Administrators = sorted

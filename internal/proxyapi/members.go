@@ -9,34 +9,27 @@ import (
 
 func (h *sessionHandler) changeMember(w http.ResponseWriter, r *http.Request, req proxystate.Request, action, target string) {
 	var key, username, role string
-	valid := false
 	if action == "set_environment_role" {
 		body := struct {
 			Username string  `json:"username"`
 			Role     *string `json:"role"`
 		}{}
 		if decode(w, r, &body) && body.Username != "" && body.Role != nil && len(r.Header.Values("Idempotency-Key")) == 1 {
-			key, username, role, valid = r.Header.Get("Idempotency-Key"), body.Username, *body.Role, true
+			key, username, role = r.Header.Get("Idempotency-Key"), body.Username, *body.Role
 		}
 	} else {
 		body := struct {
 			Username string `json:"username"`
 		}{}
 		if decode(w, r, &body) && body.Username != "" && len(r.Header.Values("Idempotency-Key")) == 1 {
-			key, username, valid = r.Header.Get("Idempotency-Key"), body.Username, true
+			key, username = r.Header.Get("Idempotency-Key"), body.Username
 		}
 	}
 	var result proxystate.MemberResult
 	var err error
 	if action == "set_environment_role" {
-		if !valid {
-			key, username, role = "", "", ""
-		}
 		result, err = h.state.SetMemberRole(req, target, key, username, role)
 	} else {
-		if !valid {
-			key, username = "", ""
-		}
 		result, err = h.state.RemoveMember(req, target, key, username)
 	}
 	if err != nil {

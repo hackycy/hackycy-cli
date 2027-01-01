@@ -375,7 +375,7 @@ function EnvironmentForm({ mode, environment, csrf, disabled, onSave, cancel, re
     const fields = new FormData(event.currentTarget)
     const change: EnvironmentEdit = { environmentId: environment?.environmentId, name: String(fields.get('name')), description: String(fields.get('description')), key: crypto.randomUUID() }
     if (!environment) {
-      change.administrators = String(fields.get('administrators') ?? '').split(',').map(name => name.trim()).filter(Boolean)
+      change.administrators = String(fields.get('administrators') ?? '').split(/\r?\n/).map(name => name.trim()).filter(Boolean)
     }
     void send(pending ?? change)
   }
@@ -400,8 +400,8 @@ function EnvironmentForm({ mode, environment, csrf, disabled, onSave, cancel, re
       {!environment && (
         <label className="grid min-w-0 gap-2 text-sm font-medium">
           初始环境管理员（选填）
-          <Input name="administrators" id="administrators" autoComplete="off" readOnly={disabled || busy || !!pending} placeholder="已有用户名，多个用逗号分隔" className="h-10 border-zinc-300 dark:border-zinc-600" />
-          <span className="text-xs font-normal leading-5 text-zinc-500 dark:text-zinc-400">创建者凭总控身份管理新环境，不另增加显式角色。此处按准确用户名授予已有用户本环境管理员角色。</span>
+          <textarea name="administrators" id="administrators" rows={2} autoComplete="off" readOnly={disabled || busy || !!pending} placeholder="已有用户名，每行一个" className="rounded-md border border-zinc-300 p-3 dark:border-zinc-600" />
+          <span className="text-xs font-normal leading-5 text-zinc-500 dark:text-zinc-400">创建者凭总控身份管理新环境，不另增加显式角色。此处按准确用户名授予已有用户本环境管理员角色，多个用户名每行一个。</span>
         </label>
       )}
       {error && <p role="alert" className="text-sm wrap-anywhere text-red-700 dark:text-red-300">{error}</p>}
