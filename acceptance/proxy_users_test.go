@@ -156,6 +156,7 @@ func TestProxyUserAuditScopes(t *testing.T) {
 		query("SELECT count(*) FROM environment_audit WHERE subject="+sqlite3.Quote(next.UserID)) != "0" {
 		t.Fatal("environment effects missing, duplicated or attributed to new account")
 	}
+	t.Logf("generation=%s grant=%s deletion=%s subject=%s refusal=%s", query("SELECT generation FROM user_audit WHERE id="+sqlite3.Quote(promoted.RequestID)), promoted.RequestID, deleted.RequestID, guest.UserID, last.RequestID)
 	t.Log("verified atomic scoped audits for A and B, explicit grant loss only in A, distinct forced and voluntary logout, refusal, replay and same-name recreation")
 }
 
@@ -223,10 +224,22 @@ func TestProxyUserAuditInterruption(t *testing.T) {
 	if _, err = os.Stat(filepath.Join(control, filename)); !os.IsNotExist(err) {
 		t.Fatal("stale restriction evidence")
 	}
-	s.interrupt(pass, token, key)
+	// Simulate a directory rollback that leaves the old local marker after
+	// commit. It must not undo a subsequent re-enable or revoke a newer login.
+	s.call(path+"/enable", s.admin, "restore", map[string]string{}, 200)
+	fresh := s.login("lee", pass)
+	s.interrupt(pass, token, key, fresh)
+	mustStore(t, os.WriteFile(filepath.Join(control, filename), raw, 0600))
+	s.start()
+	s.call("me", fresh, "", nil, 200)
+	s.interrupt(pass, token, key, fresh)
 	db = openServer(t, s.database)
 	if scalar(t, db, "SELECT generation FROM startup_audit WHERE action='recover_restriction' AND related="+sqlite3.Quote(blocked.RequestID)) != marker.Generation {
 		t.Fatal("unmatched recovery record")
 	}
+	if scalar(t, db, "SELECT count(*) FROM user_audit WHERE action='disable_user' AND outcome='committed'") != "1" {
+		t.Fatal("repeated committed restriction")
+	}
+	t.Logf("generation=%s restriction=%s target=%s recoveryAudit=%s", marker.Generation, blocked.RequestID, guest.UserID, scalar(t, db, "SELECT id FROM startup_audit WHERE action='recover_restriction' AND related="+sqlite3.Quote(blocked.RequestID)))
 	t.Log("verified rollback of creation and reset, private local restriction, restart, audited disable and key replay")
 }

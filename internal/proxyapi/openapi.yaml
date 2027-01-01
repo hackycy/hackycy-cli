@@ -226,8 +226,8 @@ paths:
           name: Idempotency-Key
           in: header
           required: true
-          description: 每个操作使用独立键。结果不明时使用同一键和相同参数核对，不可更换键猜测。
-          schema: {type: string, minLength: 1, maxLength: 200, pattern: '^[^, ]+$'}
+          description: 每个操作使用独立键，仅允许除逗号以外的可见 ASCII 字符。结果不明时使用同一键和相同参数核对，不可更换键猜测。
+          schema: {type: string, minLength: 1, maxLength: 200, pattern: '^[!-+.-~-]+$'}
       requestBody:
         required: true
         content:
@@ -249,7 +249,7 @@ paths:
         '403': *forbidden
         '405': *method
         '409': &conflict
-          description: 用户名已占用、同一请求键用于不同操作或须保留另一位已启用且完成改密的总控管理员
+          description: 用户名已占用、尝试强制本人下线、同一请求键用于不同操作或须保留另一位已启用且完成改密的总控管理员
           content: *problem
         '422':
           description: 用户名不合法
@@ -388,7 +388,7 @@ components:
           properties:
             code:
               type: string
-              enum: [restriction_pending, last_administrator, user_not_found, invalid_username, username_taken, idempotency_conflict, administrator_required, invalid_request, invalid_credentials, unauthorized, wrong_password, invalid_password, password_change_required, origin_forbidden, csrf_required, method_not_allowed, session_unavailable, logout_pending]
+              enum: [self_logout_required, restriction_pending, last_administrator, user_not_found, invalid_username, username_taken, idempotency_conflict, administrator_required, invalid_request, invalid_credentials, unauthorized, wrong_password, invalid_password, password_change_required, origin_forbidden, csrf_required, method_not_allowed, session_unavailable, logout_pending]
             message: {type: string}
             retryable: {type: boolean}
             nextAction:

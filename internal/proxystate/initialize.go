@@ -88,13 +88,14 @@ func (s *State) initialize(interactive bool, deliver func(string) error) error {
 		}
 	}
 	if s.phase == completed {
-		var active, cleanup bool
-		if s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM users u JOIN global_audit a ON a.id=u.credential_version
- WHERE u.administrator=1 AND u.enabled=1 AND a.generation=server.generation AND a.subject=u.id AND a.outcome='committed'),
- cleanup_pending FROM server`).Scan(&active, &cleanup) != nil || !active {
-			return errAccount
+		if err := s.verifyAdministrators(); err != nil {
+			return err
 		}
 		if s.initialDeleted {
+			var cleanup bool
+			if s.db.QueryRow("SELECT cleanup_pending FROM server").Scan(&cleanup) != nil {
+				return errDatabase
+			}
 			if cleanup {
 				return s.cleanupInitial(file)
 			}
@@ -127,7 +128,7 @@ func (s *State) initialize(interactive bool, deliver func(string) error) error {
 			return err
 		}
 	case "reset_admin", "reset_password", "change_password":
-		if required != (issuedBy != "change_password") || (!required && s.phase != completed) {
+		if required != (issuedBy != "change_password") || (issuedBy != "reset_admin" && s.phase != completed) {
 			return errAccount
 		}
 		if _, err := bcrypt.Cost(hash); err != nil || s.phase == accountCreated {
@@ -181,6 +182,52 @@ func (s *State) finish() error {
 		checkpoint("complete")
 	}
 	return err
+}
+
+// A legitimate handoff may retire the original administrator. Verify the
+// remaining accounts against the issuing events, including local resets
+// that still require a password change.
+func (s *State) verifyAdministrators() error {
+	rows, err := s.db.Query(`SELECT u.id,u.password_hash,u.password_change_required,a.action,
+   COALESCE((SELECT action FROM global_audit WHERE generation=? AND subject=u.id
+     AND outcome='committed' AND action IN ('create_admin','grant_administrator','revoke_administrator')
+     ORDER BY rowid DESC LIMIT 1),'')
+ FROM users u LEFT JOIN global_audit a ON a.id=u.credential_version AND a.subject=u.id
+   AND a.generation=? AND a.outcome='committed'
+ WHERE u.administrator=1 AND u.enabled=1`, s.id.Generation, s.id.Generation)
+	if err != nil {
+		return errDatabase
+	}
+	defer rows.Close()
+	found := false
+	for rows.Next() {
+		var id, issued, grant string
+		var required bool
+		var hash []byte
+		if rows.Scan(&id, &hash, &required, &issued, &grant) != nil {
+			return errAccount
+		}
+		if grant != "grant_administrator" && !(grant == "create_admin" && id == s.id.Admin) {
+			return errAccount
+		}
+		switch issued {
+		case "create_admin":
+			if id != s.id.Admin {
+				return errAccount
+			}
+		case "create_user", "change_password", "reset_password", "reset_admin":
+		default:
+			return errAccount
+		}
+		if _, err := bcrypt.Cost(hash); err != nil || required != (issued != "change_password") {
+			return errAccount
+		}
+		found = true
+	}
+	if rows.Err() != nil || !found {
+		return errAccount
+	}
+	return nil
 }
 
 func passwordFromFile(path string, hash []byte) (string, error) {

@@ -1,11 +1,17 @@
 package proxyapi_test
 
 import (
+	"database/sql"
 	"encoding/json"
+	"io"
+	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/hackycy/hackycy-cli/internal/proxystate"
 )
 
 type account struct {
@@ -24,8 +30,7 @@ type userResponse struct {
 	}
 }
 
-func (c *console) users(token, method, path, key, body string, status int) userResponse {
-	c.t.Helper()
+func userRequest(token, method, path, key, body string) *http.Request {
 	req := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
@@ -34,6 +39,12 @@ func (c *console) users(token, method, path, key, body string, status int) userR
 	if key != "" {
 		req.Header.Set("Idempotency-Key", key)
 	}
+	return req
+}
+
+func (c *console) users(token, method, path, key, body string, status int) userResponse {
+	c.t.Helper()
+	req := userRequest(token, method, path, key, body)
 	w := httptest.NewRecorder()
 	c.handler.ServeHTTP(w, req)
 	var got userResponse
@@ -232,10 +243,7 @@ func TestConcurrentChangesPreserveLastAdministrator(t *testing.T) {
 					if action == "delete" {
 						method, path, body = "DELETE", "/users/"+a.id, ""
 					}
-					req := httptest.NewRequest(method, "/api/v1"+path, strings.NewReader(body))
-					req.Header.Set("Authorization", "Bearer "+a.token)
-					req.Header.Set("Content-Type", "application/json")
-					req.Header.Set("Idempotency-Key", "concurrent")
+					req := userRequest(a.token, method, path, "concurrent", body)
 					w := httptest.NewRecorder()
 					<-start
 					c.handler.ServeHTTP(w, req)
@@ -277,10 +285,7 @@ func TestConcurrentCreationAndDeadlineReplay(t *testing.T) {
 	start := make(chan struct{})
 	for range 2 {
 		go func() {
-			req := httptest.NewRequest("POST", "/api/v1/users", strings.NewReader(body))
-			req.Header.Set("Authorization", "Bearer "+admin)
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Idempotency-Key", "once")
+			req := userRequest(admin, "POST", "/users", "once", body)
 			w := httptest.NewRecorder()
 			<-start
 			c.handler.ServeHTTP(w, req)
@@ -323,4 +328,96 @@ func TestInvalidUsernameReportsOnlySafeFieldLocation(t *testing.T) {
 	if invalid.Error.Details.Field != "username" || invalid.Error.Code != "invalid_username" {
 		t.Fatal("missing safe input location")
 	}
+	replay := c.users(token, "POST", "/users", "invalid", `{"username":" sensitive-input "}`, 422)
+	if replay.RequestID != invalid.RequestID {
+		t.Fatal("replayed validation did not preserve the refusal")
+	}
+	c.users(token, "POST", "/users", "invalid", `{"username":"valid"}`, 409)
+}
+
+func TestAdministratorUsesLogoutForOwnSessions(t *testing.T) {
+	c := newConsole(t)
+	admin := c.authenticated()
+	id := c.call("/me", admin, nil, 200).User.UserID
+	if c.action(admin, id, "force-logout", "force", 409).Error.Code != "self_logout_required" {
+		t.Fatal("an administrator cannot record their own logout as a forced logout")
+	}
+	c.call("/logout", admin, map[string]string{"scope": "all"}, 200)
+}
+
+// Fail at the HTTP transport after the account transaction commits.
+type interruptedResponse struct{ *httptest.ResponseRecorder }
+
+func (w interruptedResponse) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestInterruptedTemporaryDelivery(t *testing.T) {
+	c := newConsole(t)
+	token := c.authenticated()
+	const data = `{"username":"lee"}`
+	req := userRequest(token, "POST", "/users", "lost", data)
+	c.handler.ServeHTTP(interruptedResponse{httptest.NewRecorder()}, req)
+	replay := c.users(token, "POST", "/users", "lost", data, 201)
+	if !replay.Replayed || replay.TemporaryPassword != "" {
+		t.Fatal("lost credential returned twice")
+	}
+	reset := c.action(token, replay.UserID, "reset-password", "new", 200)
+	c.stop()
+	audit, err := sql.Open("sqlite3", filepath.Join(c.root, "control", "server.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer audit.Close()
+	for id, want := range map[string]string{replay.RequestID: "unconfirmed", reset.RequestID: "written"} {
+		var got string
+		if audit.QueryRow("SELECT group_concat(outcome) FROM user_audit WHERE action='presentation' AND subject=? AND related=?", replay.UserID, id).Scan(&got) != nil || got != want {
+			t.Fatalf("expected one %s delivery entry", want)
+		}
+	}
+}
+
+func TestAdministratorHandoffSurvivesRestartButRequiresValidCredentials(t *testing.T) {
+	c := newConsole(t)
+	admin := c.authenticated()
+	original := c.call("/me", admin, nil, 200).User.UserID
+	id, _ := c.newLee(admin)
+	c.action(admin, id, "grant-administrator", "promote", 200)
+	lee := c.signIn("lee", replacement, 200).Token
+	c.action(lee, original, "delete", "delete", 200)
+	created := c.users(lee, "POST", "/users", "reuse", `{"username":"admin"}`, 201)
+	c.stop()
+	c.start()
+	directory := c.users(lee, "GET", "/users", "", "", 200).Users
+	if directory[0].Administrator || directory[0].UserID != created.UserID || directory[0].UserID == original {
+		t.Fatal("the old admin name recovered its original identity")
+	}
+	c.stop()
+	// Simulate damage after the handoff. No startup credential may be reissued.
+	db, err := sql.Open("sqlite3", filepath.Join(c.root, "control", "server.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("UPDATE users SET password_hash=x'00' WHERE id=?", id); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err := proxystate.Open(c.root, time.Now)
+	if err == nil {
+		defer s.Close()
+		err = s.Start(true, func(string) error { t.Fatal("reissued initial credential"); return nil })
+	}
+	if err == nil || !strings.Contains(err.Error(), "restricted recovery") {
+		t.Fatal("unverifiable administrator allowed normal startup")
+	}
+}
+
+func TestUserRequestKeyContract(t *testing.T) {
+	c := newConsole(t)
+	token := c.authenticated()
+	const body = `{"username":"lee"}`
+	for _, key := range []string{"name\ttab", "a,b", "用户", strings.Repeat("a", 201)} {
+		c.users(token, "POST", "/users", key, body, 400)
+	}
+	c.users(token, "POST", "/users", "-"+strings.Repeat("a", 199), body, 201)
 }

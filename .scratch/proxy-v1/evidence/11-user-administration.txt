@@ -1,4 +1,5 @@
-Fri Jan  1 13:15:25 UTC 2027
+ycy 0.2.14 / build/ycy Go build ID nI_V0ejxSLRKQnp2Psms/dj5SiovKxUzTUgceynY-/d1wmzzPlxYdttTGVAsHg/unBT9ojOCajuvUdpUIw8
+Fri Jan  1 13:27:01 UTC 2027
 go version go1.27.5 darwin/arm64
 ProductName:		macOS
 ProductVersion:		26.5.1
@@ -6,78 +7,96 @@ BuildVersion:		25F80
 Google Chrome 159.0.8154.113
 CGO_ENABLED=0 go test -count=1 -v ./internal/proxyapi
 === RUN   TestInitialLoginRestrictsScript
---- PASS: TestInitialLoginRestrictsScript (0.43s)
+--- PASS: TestInitialLoginRestrictsScript (0.41s)
 === RUN   TestChangeRevokesAllSessionsAndSurvivesRestart
---- PASS: TestChangeRevokesAllSessionsAndSurvivesRestart (0.72s)
+--- PASS: TestChangeRevokesAllSessionsAndSurvivesRestart (0.75s)
 === RUN   TestSessionDeadlines
---- PASS: TestSessionDeadlines (0.49s)
+--- PASS: TestSessionDeadlines (0.52s)
 === RUN   TestActivityCannotExtendAbsoluteDeadline
---- PASS: TestActivityCannotExtendAbsoluteDeadline (0.58s)
+--- PASS: TestActivityCannotExtendAbsoluteDeadline (0.59s)
 === RUN   TestLogoutScopesAndTemporaryPassword
---- PASS: TestLogoutScopesAndTemporaryPassword (1.01s)
+--- PASS: TestLogoutScopesAndTemporaryPassword (1.05s)
 === RUN   TestBrowserSessionBinding
---- PASS: TestBrowserSessionBinding (0.57s)
+--- PASS: TestBrowserSessionBinding (0.58s)
 === RUN   TestSessionRequestValidation
---- PASS: TestSessionRequestValidation (0.50s)
+--- PASS: TestSessionRequestValidation (0.51s)
 === RUN   TestPasswordChangeRechecksExpiry
---- PASS: TestPasswordChangeRechecksExpiry (0.49s)
+--- PASS: TestPasswordChangeRechecksExpiry (0.50s)
 === RUN   TestScriptFetchWithoutBrowserCredentials
---- PASS: TestScriptFetchWithoutBrowserCredentials (0.33s)
+--- PASS: TestScriptFetchWithoutBrowserCredentials (0.35s)
 === RUN   TestSessionDenialsPrecedeFieldErrors
---- PASS: TestSessionDenialsPrecedeFieldErrors (0.34s)
+--- PASS: TestSessionDenialsPrecedeFieldErrors (0.37s)
 === RUN   TestUserDirectoryRequiresAdministrator
---- PASS: TestUserDirectoryRequiresAdministrator (0.56s)
+--- PASS: TestUserDirectoryRequiresAdministrator (0.55s)
 === RUN   TestCreateUserDeliversOnlyOnce
---- PASS: TestCreateUserDeliversOnlyOnce (0.85s)
+--- PASS: TestCreateUserDeliversOnlyOnce (0.87s)
 === RUN   TestResetPasswordInvalidatesEverySessionOnce
---- PASS: TestResetPasswordInvalidatesEverySessionOnce (1.13s)
+--- PASS: TestResetPasswordInvalidatesEverySessionOnce (1.15s)
 === RUN   TestUserAccessChanges
---- PASS: TestUserAccessChanges (1.31s)
+--- PASS: TestUserAccessChanges (1.39s)
 === RUN   TestConcurrentChangesPreserveLastAdministrator
 === RUN   TestConcurrentChangesPreserveLastAdministrator/disable
 === RUN   TestConcurrentChangesPreserveLastAdministrator/delete
 === RUN   TestConcurrentChangesPreserveLastAdministrator/revoke-administrator
 === RUN   TestConcurrentChangesPreserveLastAdministrator/reset-password
---- PASS: TestConcurrentChangesPreserveLastAdministrator (3.28s)
-    --- PASS: TestConcurrentChangesPreserveLastAdministrator/disable (0.77s)
-    --- PASS: TestConcurrentChangesPreserveLastAdministrator/delete (0.77s)
-    --- PASS: TestConcurrentChangesPreserveLastAdministrator/revoke-administrator (0.79s)
-    --- PASS: TestConcurrentChangesPreserveLastAdministrator/reset-password (0.95s)
+--- PASS: TestConcurrentChangesPreserveLastAdministrator (3.42s)
+    --- PASS: TestConcurrentChangesPreserveLastAdministrator/disable (0.83s)
+    --- PASS: TestConcurrentChangesPreserveLastAdministrator/delete (0.89s)
+    --- PASS: TestConcurrentChangesPreserveLastAdministrator/revoke-administrator (0.80s)
+    --- PASS: TestConcurrentChangesPreserveLastAdministrator/reset-password (0.90s)
 === RUN   TestConcurrentCreationAndDeadlineReplay
---- PASS: TestConcurrentCreationAndDeadlineReplay (0.60s)
+--- PASS: TestConcurrentCreationAndDeadlineReplay (0.61s)
 === RUN   TestInvalidUsernameReportsOnlySafeFieldLocation
---- PASS: TestInvalidUsernameReportsOnlySafeFieldLocation (0.50s)
+--- PASS: TestInvalidUsernameReportsOnlySafeFieldLocation (0.51s)
+=== RUN   TestAdministratorUsesLogoutForOwnSessions
+--- PASS: TestAdministratorUsesLogoutForOwnSessions (0.50s)
+=== RUN   TestInterruptedTemporaryDelivery
+--- PASS: TestInterruptedTemporaryDelivery (0.61s)
+=== RUN   TestAdministratorHandoffSurvivesRestartButRequiresValidCredentials
+--- PASS: TestAdministratorHandoffSurvivesRestartButRequiresValidCredentials (0.91s)
+=== RUN   TestUserRequestKeyContract
+--- PASS: TestUserRequestKeyContract (0.58s)
 PASS
-ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	14.113s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	17.261s
 CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestProxyUser|^TestBrowserAcceptanceLoadsRealServices$/^proxy$' ./acceptance ./acceptance/web
 === RUN   TestProxyUserAuditScopes
-    proxy_users_test.go:159: verified atomic scoped audits for A and B, explicit grant loss only in A, distinct forced and voluntary logout, refusal, replay and same-name recreation
---- PASS: TestProxyUserAuditScopes (2.34s)
+    proxy_users_test.go:159: generation=G2X5IOUT75A664EMRMHPESHMYI grant=XMPVSX2RRV355S7NAWFONDV6XL deletion=V67CTKQARLIQSCPNWL42TPNMAG subject=FLXDCW5PXBS6PPD4NWWXXZUODI refusal=ART4VIL7VCG6F3HB4ODL5YYM4T
+    proxy_users_test.go:160: verified atomic scoped audits for A and B, explicit grant loss only in A, distinct forced and voluntary logout, refusal, replay and same-name recreation
+--- PASS: TestProxyUserAuditScopes (2.50s)
 === RUN   TestProxyUserAuditInterruption
-    proxy_users_test.go:201: . mode=0700
-    proxy_users_test.go:201: restriction-RBAA2EGAG7GTZINK3J3BHYRXF6.json mode=0600
-    proxy_users_test.go:231: verified rollback of creation and reset, private local restriction, restart, audited disable and key replay
---- PASS: TestProxyUserAuditInterruption (2.46s)
+    proxy_users_test.go:202: . mode=0700
+    proxy_users_test.go:202: restriction-G63CBDKMWJIHZQGQXLFBIT4UZM.json mode=0600
+    proxy_users_test.go:243: generation=VKV4UYPCHUV7A5HWD3NI7J5JLK restriction=G63CBDKMWJIHZQGQXLFBIT4UZM target=3C4WBDIR3HGNDCKQLMEG62AXU4 recoveryAudit=6fb8d6131d060af3a691ef706e6e3f54
+    proxy_users_test.go:244: verified rollback of creation and reset, private local restriction, restart, audited disable and key replay
+--- PASS: TestProxyUserAuditInterruption (2.82s)
 PASS
-ok  	github.com/hackycy/hackycy-cli/acceptance	5.310s
+ok  	github.com/hackycy/hackycy-cli/acceptance	6.240s
 === RUN   TestBrowserAcceptanceLoadsRealServices
 === RUN   TestBrowserAcceptanceLoadsRealServices/proxy
-    browser_test.go:66: verified administrator console and independent script, one-time passwords, grants, force logout, disable, re-enable, deletion and last-admin refusal at 390px
---- PASS: TestBrowserAcceptanceLoadsRealServices (7.73s)
-    --- PASS: TestBrowserAcceptanceLoadsRealServices/proxy (6.91s)
+    browser_test.go:66: verified administrator console and script, long name, validation focus, 390px light and 1366px dark, grants, focus after demotion, reset during failed list refresh, force logout, disable, enable, deletion and last-admin refusal
+    browser_test.go:66: generation=F2KPGT6RYTICBMW22RCCMITRSB browserRequest=B56VZYPU66YZ6CQOTYKGW2QKTM scriptUser=NOUDTWR33GSKDKI2EC5DRYNLGW deliveryAudit=F6FAQRNZYEFYF3SXC2WUFC3DHR
+--- PASS: TestBrowserAcceptanceLoadsRealServices (8.19s)
+    --- PASS: TestBrowserAcceptanceLoadsRealServices/proxy (7.37s)
 PASS
-ok  	github.com/hackycy/hackycy-cli/acceptance/web	8.636s
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	8.389s
 
 GOMAXPROCS=2 GOFLAGS=-p=1 make check (selected results)
       Tests  54 passed (54)
 verified 3 Vite shells and 426 reachable generated assets
-ok  	github.com/hackycy/hackycy-cli/internal/architecture	1.415s
-ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	15.140s
-ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	1.639s
-ok  	github.com/hackycy/hackycy-cli/web	0.539s
-make build cross-build command-surface
+ok  	github.com/hackycy/hackycy-cli/internal/architecture	2.123s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	19.041s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	1.680s
+ok  	github.com/hackycy/hackycy-cli/web	0.564s
+make build cross-build command-surface acceptance-web (selected results)
 verified 3 Vite shells and 426 reachable generated assets
-ok  	github.com/hackycy/hackycy-cli/pkg/cmd/root	0.722s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/root	0.739s
+    --- FAIL: TestBrowserAcceptanceLoadsRealServices/fs (10.25s)
+make acceptance-web (standalone rerun)
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	16.049s
+go test -race -count=1 ./internal/proxyapi ./pkg/cmd/proxy/...
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	165.742s
+?   	github.com/hackycy/hackycy-cli/pkg/cmd/proxy	[no test files]
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	11.778s
 YCY_CADDY_BIN=<Caddy v2.11.9> make acceptance
-ok  	github.com/hackycy/hackycy-cli/acceptance	135.587s
-ok  	github.com/hackycy/hackycy-cli/acceptance/web	15.595s
+ok  	github.com/hackycy/hackycy-cli/acceptance	142.934s
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	18.683s

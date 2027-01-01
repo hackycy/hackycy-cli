@@ -52,13 +52,13 @@ ycy proxy server --state-dir ./server --reset-admin admin
 
 总控管理员从总控进入「用户管理」，也可直接打开 `/users`。新建的是普通账号。用户名精确匹配，限 1 至 64 个字符，不含控制字符或首尾空白。创建或重置后请立即安全交付临时密码，确认保存后关闭提示。首次登录须改密。如果丢失响应，请先核对原请求，再按需要发起新的重置。
 
-账号列表显示稳定用户 ID、用户名、总控身份、启停及改密状态。重置、禁用、删除、授予或撤销总控权限都会撤销目标用户的全部会话。强制下线允许用户重新登录。启用不会恢复旧会话。删除永久撤销授权，同名新用户取得新 ID，历史保留原 ID。
+账号列表显示稳定用户 ID、用户名、总控身份、启停及改密状态。重置、禁用、删除、授予或撤销总控权限都会撤销目标用户的全部会话。强制下线只适用于其他用户，允许用户重新登录。本人退出请用会话页的退出按钮或脚本接口。启用不会恢复旧会话。删除永久撤销授权，同名新用户取得新 ID，历史保留原 ID。
 
 移交最后一个总控账号前，请先授予另一位用户总控权限，核实其已启用并完成改密。主控在提交时检查，若禁用、删除、降级或在线重置会令总控无人可用，返回 `409 last_administrator`。全部管理员无法登录时，请使用本机重置流程。
 
 ### 脚本管理账号
 
-以下接口均要求已改密的总控会话，路径仍以 `/api/v1` 开头。每次写操作发送独立的 `Idempotency-Key` 请求头，建议用随机 UUID。浏览器的 DELETE 也需同源和防跨站校验。
+以下接口均要求已改密的总控会话，路径仍以 `/api/v1` 开头。每次写操作发送独立的 `Idempotency-Key` 请求头，键为 1 至 200 个可见 ASCII 字符，不含逗号，建议用随机 UUID。浏览器的 DELETE 也需同源和防跨站校验。
 
 | 请求 | 请求体与结果 |
 | --- | --- |
@@ -95,7 +95,7 @@ SELECT recorded_at, generation, source, action, subject, reason, outcome, id, re
 FROM session_audit ORDER BY recorded_at;
 ```
 
-从 `user_audit` 核对有请求键的账号变更。操作人和目标分别按 `actor_id` 和 `subject` 识别。重送的 `related` 指向原请求，`last_administrator` 说明拒绝原因。`force_logout` 与本人 `logout` 分别留痕。紧急阻断恢复后的 `recover_restriction` 在 `startup_audit` 中关联原请求。各环境的授权影响在 `environment_audit` 中按 `environment_id` 独立记录，`related` 指向全局请求。
+从 `user_audit` 核对有请求键的账号变更。操作人和目标分别按 `actor_id` 和 `subject` 识别。重送的 `related` 指向原请求，`last_administrator` 说明拒绝原因。`force_logout` 与本人 `logout` 分别留痕。紧急阻断恢复后的 `recover_restriction` 在 `startup_audit` 中关联原请求。创建和重置的 `presentation` 通过 `related` 指向原请求。`written` 只表示主控写出了响应，不能证明客户端已经收到密码。缺少记录或结果为 `unconfirmed` 时按交付不明处理。各环境的授权影响在 `environment_audit` 中按 `environment_id` 独立记录，`related` 指向全局请求。
 
 ```sql
 SELECT recorded_at, generation, source, actor_id, actor_name, action, subject, subject_name,

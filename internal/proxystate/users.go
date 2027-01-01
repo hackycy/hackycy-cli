@@ -28,6 +28,10 @@ func (s *State) administrator(tx *sql.Tx, req Request, action string) (Session, 
 
 const accountFields = "id,username,administrator,enabled,password_change_required"
 
+func (u *Account) scan(row interface{ Scan(...any) error }) error {
+	return row.Scan(&u.UserID, &u.Username, &u.Administrator, &u.Enabled, &u.PasswordChangeRequired)
+}
+
 func (s *State) Users(req Request) ([]Account, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -45,7 +49,7 @@ func (s *State) Users(req Request) ([]Account, error) {
 	users := []Account{}
 	for rows.Next() {
 		var u Account
-		if rows.Scan(&u.UserID, &u.Username, &u.Administrator, &u.Enabled, &u.PasswordChangeRequired) != nil {
+		if u.scan(rows) != nil {
 			return nil, errDatabase
 		}
 		users = append(users, u)
@@ -53,15 +57,35 @@ func (s *State) Users(req Request) ([]Account, error) {
 	return users, rows.Err()
 }
 
-func (s *State) updateUser(tx *sql.Tx, req Request, actor Session, change UserChange, password string, hash []byte) (UserResult, error) {
+// Keep the availability check, emergency behavior and local audit effect
+// together. Only actions that reduce access can use an emergency marker.
+type userPolicy struct {
+	protectLastAdministrator bool
+	emergencyRestriction     bool
+	environmentEffect        string
+}
+
+var userPolicies = map[string]userPolicy{
+	"disable_user":         {protectLastAdministrator: true, emergencyRestriction: true, environmentEffect: "access_disabled"},
+	"enable_user":          {environmentEffect: "access_enabled"},
+	"delete_user":          {protectLastAdministrator: true, environmentEffect: "authorization_revoked"},
+	"grant_administrator":  {environmentEffect: "administrator_granted"},
+	"revoke_administrator": {protectLastAdministrator: true, emergencyRestriction: true, environmentEffect: "administrator_revoked"},
+	"reset_password":       {protectLastAdministrator: true, environmentEffect: "sessions_revoked"},
+	"force_logout":         {emergencyRestriction: true, environmentEffect: "sessions_revoked"},
+}
+
+func (s *State) updateUser(tx *sql.Tx, req Request, actor Session, change UserChange) (UserResult, error) {
 	var u Account
-	err := tx.QueryRow("SELECT "+accountFields+" FROM users WHERE id=?", change.Target).
-		Scan(&u.UserID, &u.Username, &u.Administrator, &u.Enabled, &u.PasswordChangeRequired)
+	err := u.scan(tx.QueryRow("SELECT "+accountFields+" FROM users WHERE id=?", change.Target))
 	if errors.Is(err, sql.ErrNoRows) {
 		return s.finishUser(tx, req, actor, change, Account{}, "refused", UserMissing)
 	}
 	if err != nil {
 		return UserResult{}, errDatabase
+	}
+	if change.Action == "force_logout" && actor.UserID == u.UserID {
+		return s.finishUser(tx, req, actor, change, u, "refused", SelfLogoutRequired)
 	}
 	if _, pending := s.restrictions.Load(u.UserID); pending {
 		return UserResult{}, s.deny(tx, req, change.Action, actor, "restriction_pending", ErrRestrictionPending)
@@ -72,22 +96,20 @@ func (s *State) updateUser(tx *sql.Tx, req Request, actor Session, change UserCh
 	}
 	// Authorization, the last-admin check and the write share the single
 	// SQLite writer transaction. An unclaimed password cannot run the console.
-	switch change.Action {
-	case "disable_user", "delete_user", "revoke_administrator", "reset_password":
-		if u.Enabled && u.Administrator && !u.PasswordChangeRequired {
-			other, err := s.otherAdministrator(tx, u.UserID)
-			if err != nil {
-				return UserResult{}, err
-			}
-			if !other {
-				return s.finishUser(tx, req, actor, change, u, "refused", LastAdministrator)
-			}
+	policy := userPolicies[change.Action]
+	if policy.protectLastAdministrator && u.Enabled && u.Administrator && !u.PasswordChangeRequired {
+		other, err := s.otherAdministrator(tx, u.UserID)
+		if err != nil {
+			return UserResult{}, err
+		}
+		if !other {
+			return s.finishUser(tx, req, actor, change, u, "refused", LastAdministrator)
 		}
 	}
-	if restrictsAccess(change.Action) && s.started {
+	if policy.emergencyRestriction && s.started {
 		return s.restrict(tx, req, actor, change, u)
 	}
-	return s.applyUser(tx, req, actor, change, u, password, hash)
+	return s.applyUser(tx, req, actor, change, u)
 }
 
 func (s *State) otherAdministrator(tx *sql.Tx, id string) (bool, error) {
@@ -108,7 +130,7 @@ func (s *State) otherAdministrator(tx *sql.Tx, id string) (bool, error) {
 	return false, rows.Err()
 }
 
-func (s *State) applyUser(tx *sql.Tx, req Request, actor Session, change UserChange, u Account, password string, hash []byte) (UserResult, error) {
+func (s *State) applyUser(tx *sql.Tx, req Request, actor Session, change UserChange, u Account) (UserResult, error) {
 	var err error
 	if err := s.userEffects(tx, req, actor, u, change.Action); err != nil {
 		return UserResult{}, err
@@ -120,7 +142,7 @@ func (s *State) applyUser(tx *sql.Tx, req Request, actor Session, change UserCha
 	}
 	switch change.Action {
 	case "reset_password":
-		_, err = tx.Exec("UPDATE users SET password_hash=?,credential_version=?,password_change_required=1 WHERE id=?", hash, req.ID, u.UserID)
+		_, err = tx.Exec("UPDATE users SET password_hash=?,credential_version=?,password_change_required=1 WHERE id=?", change.passwordHash, req.ID, u.UserID)
 	case "delete_user":
 		_, err = tx.Exec("DELETE FROM users WHERE id=?", u.UserID)
 	case "disable_user", "enable_user":
@@ -134,9 +156,5 @@ func (s *State) applyUser(tx *sql.Tx, req Request, actor Session, change UserCha
 	if err != nil {
 		return UserResult{}, errDatabase
 	}
-	r, err := s.finishUser(tx, req, actor, change, u, "committed", "")
-	if err == nil {
-		r.TemporaryPassword = password
-	}
-	return r, err
+	return s.finishUser(tx, req, actor, change, u, "committed", "")
 }

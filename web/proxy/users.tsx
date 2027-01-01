@@ -6,15 +6,15 @@ import { Button } from '../shared/components/ui/button'
 import { Input } from '../shared/components/ui/input'
 import * as api from './api'
 
-const actions: Record<UserAction, [string, string, string]> = {
-  'create': ['新建用户', '已创建账号', ''],
-  'reset-password': ['重置密码', '已重置密码', '旧密码及全部会话将失效。请及时交付新的临时密码。'],
-  'grant-administrator': ['授予总控权限', '已授予总控权限', '重新登录后可管理全部账号及所有环境。'],
-  'revoke-administrator': ['撤销总控权限', '已撤销总控权限', '全部会话将失效。重新登录后仅保留显式授予的环境角色。'],
-  'disable': ['禁用账号', '已禁用账号', '全部会话将失效。重新启用前无法登录。'],
-  'enable': ['启用账号', '已启用账号', '将恢复登录和原有权限，旧会话仍然失效。'],
-  'force-logout': ['强制下线', '已强制下线', '结束该用户的全部会话，用户可以重新登录。'],
-  'delete': ['删除账号', '已删除账号', '永久删除账号，撤销全部会话和授权。同名新用户不会继承历史或权限。'],
+const actions: Record<UserAction, { label: string, success: string, confirmation: string }> = {
+  'create': { label: '新建用户', success: '已创建账号', confirmation: '' },
+  'reset-password': { label: '重置密码', success: '已重置密码', confirmation: '旧密码及全部会话将失效。请及时交付新的临时密码。' },
+  'grant-administrator': { label: '授予总控权限', success: '已授予总控权限', confirmation: '重新登录后可管理全部账号及所有环境。' },
+  'revoke-administrator': { label: '撤销总控权限', success: '已撤销总控权限', confirmation: '全部会话将失效。重新登录后仅保留显式授予的环境角色。' },
+  'disable': { label: '禁用账号', success: '已禁用账号', confirmation: '全部会话将失效。重新启用前无法登录。' },
+  'enable': { label: '启用账号', success: '已启用账号', confirmation: '将恢复登录和原有权限，旧会话仍然失效。' },
+  'force-logout': { label: '强制下线', success: '已强制下线', confirmation: '结束该用户的全部会话，用户可以重新登录。' },
+  'delete': { label: '删除账号', success: '已删除账号', confirmation: '永久删除账号，撤销全部会话和授权。同名新用户不会继承历史或权限。' },
 }
 
 const errors: Record<string, string> = {
@@ -38,6 +38,8 @@ interface Props {
 }
 
 export default function UserDirectory({ user, csrf, refresh }: Props) {
+  const createForm = useRef<HTMLFormElement>(null)
+  const [loadError, setLoadError] = useState(false)
   const [accounts, setAccounts] = useState<Account[]>()
   const [confirm, setConfirm] = useState<UserChange>()
   const [pending, setPending] = useState<UserChange>()
@@ -52,17 +54,21 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
     const id = ++sequence.current
     try {
       const { users } = await api.listUsers()
-      if (id === sequence.current)
+      if (id === sequence.current) {
         setAccounts(users)
+        setLoadError(false)
+      }
     }
     catch (error) {
       if (id === sequence.current) {
         setAccounts(undefined)
         setConfirm(undefined)
-        setReceipt(undefined)
-        setNotice('无法核实账号列表，请检查会话后刷新。')
-        if (error instanceof api.SessionError && error.message !== 'session_unavailable')
+        setLoadError(true)
+        if (error instanceof api.SessionError && error.message !== 'session_unavailable') {
+          setReceipt(undefined)
+          setNotice('')
           await refresh()
+        }
       }
     }
   }
@@ -91,7 +97,9 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
         return
       setPending(undefined)
       setReceipt(result)
-      const outcome = result.changed ? actions[change.action][1] : '账号状态未变化'
+      if (change.action === 'create')
+        createForm.current?.reset()
+      const outcome = result.changed ? actions[change.action].success : '账号状态未变化'
       setNotice(`${change.username} · ${outcome}${result.replayed ? '（原请求结果）' : ''}`)
       if (change.userId === user.userId && result.changed) {
         setAccounts(undefined)
@@ -108,6 +116,8 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
       if (error instanceof api.SessionError && errors[code]) {
         setPending(undefined)
         setNotice(`${errors[code]} 请求 ID 为 ${error.requestId}。`)
+        if (change.action === 'create')
+          createForm.current?.querySelector('input')?.focus()
       }
       else if (error instanceof api.SessionError && code !== 'session_unavailable') {
         setAccounts(undefined)
@@ -129,7 +139,6 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
     const form = event.currentTarget
     const username = String(new FormData(form).get('username') ?? '')
     void submit(intent('create', username))
-    form.reset()
   }
 
   function controls(account: Account) {
@@ -150,7 +159,7 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
         data-action={action}
         onClick={() => setConfirm(intent(action, account.username, account.userId))}
       >
-        {actions[action][0]}
+        {actions[action].label}
       </Button>
     ))
   }
@@ -169,10 +178,10 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
             刷新列表
           </Button>
         </div>
-        <form onSubmit={create} className="flex flex-wrap items-end gap-3">
+        <form ref={createForm} onSubmit={create} className="flex flex-wrap items-end gap-3">
           <label className="grid min-w-0 grow gap-2 text-sm font-medium">
             用户名
-            <Input className="h-10 border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900" id="newUsername" name="username" autoComplete="off" required disabled={disabled || !accounts} placeholder="输入新用户的登录名" />
+            <Input className="h-10 border-zinc-300 bg-white dark:border-zinc-700 dark:bg-zinc-900" id="newUsername" name="username" autoComplete="off" required disabled={!accounts} readOnly={disabled} placeholder="输入新用户的登录名" />
           </label>
           <Button variant="default" id="createUser" type="submit" className="h-10" disabled={disabled || !accounts}>
             <UserPlus size={16} aria-hidden />
@@ -185,7 +194,7 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
             {receipt && (
               <span className="text-xs">
                 请求 ID
-                {receipt.requestId}
+                <code id="requestId">{receipt.requestId}</code>
               </span>
             )}
             {receipt?.temporaryPassword && (
@@ -208,6 +217,7 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
             {pending && <Button className="w-fit" disabled={busy} onClick={() => submit(pending)}>核对原请求</Button>}
           </section>
         )}
+        {loadError && <p role="alert">无法核实账号列表，请检查会话后刷新。</p>}
         <ul className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white shadow-sm dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {accounts?.map(account => (
             <li key={account.userId} data-user-id={account.userId} className="grid gap-3 p-5">
@@ -223,11 +233,11 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
               {confirm?.userId === account.userId
                 ? (
                     <div className="grid gap-3 rounded-lg bg-zinc-100 p-3 text-sm dark:bg-zinc-800">
-                      <p>{actions[confirm.action][2]}</p>
+                      <p>{actions[confirm.action].confirmation}</p>
                       <div className="flex flex-wrap gap-2">
                         <Button id="confirmAction" variant="default" onClick={() => submit(confirm)}>
                           确认
-                          {actions[confirm.action][0]}
+                          {actions[confirm.action].label}
                         </Button>
                         <Button variant="ghost" onClick={() => setConfirm(undefined)}>取消</Button>
                       </div>

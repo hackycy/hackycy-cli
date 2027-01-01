@@ -25,21 +25,7 @@ CREATE TABLE IF NOT EXISTS environment_audit (
 func (s *State) userEffects(tx *sql.Tx, req Request, actor Session, user Account, action string) error {
 	// Record the local effect before deleting memberships. No session, global
 	// role history or other environment's name is copied to an environment.
-	var effect string
-	switch action {
-	case "delete_user":
-		effect = "authorization_revoked"
-	case "grant_administrator":
-		effect = "administrator_granted"
-	case "revoke_administrator":
-		effect = "administrator_revoked"
-	case "enable_user":
-		effect = "access_enabled"
-	case "disable_user":
-		effect = "access_disabled"
-	case "reset_password", "force_logout":
-		effect = "sessions_revoked"
-	}
+	effect := userPolicies[action].environmentEffect
 	all := user.Administrator || action == "grant_administrator"
 	_, err := tx.Exec(`INSERT INTO environment_audit
  SELECT lower(hex(randomblob(16))),?,?,e.id,?,?,?,?,? FROM environments e

@@ -14,8 +14,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 	"github.com/ncruces/go-sqlite3"
 )
 
@@ -135,11 +137,19 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	ready("总控管理员")
 	run(chromedp.Click(`a[href="/users"]`, chromedp.ByQuery))
 	ready("新建用户")
-	run(chromedp.SendKeys("#newUsername", "lee"), chromedp.Click("#createUser"))
+	name := strings.Repeat("L", 64)
+	run(chromedp.WaitEnabled("#newUsername"), chromedp.SendKeys("#newUsername", name+"X"), chromedp.Click("#createUser"))
+	ready("用户名限")
+	var focused bool
+	run(chromedp.Evaluate(`document.activeElement.id==='newUsername' && document.activeElement.value.length===65`, &focused))
+	if !focused {
+		t.Fatal("invalid name lost input or focus")
+	}
+	run(chromedp.SendKeys("#newUsername", kb.End+kb.Backspace), chromedp.Click("#createUser"))
 	ready("仅显示一次")
 	checkWidth()
-	var temporary string
-	run(chromedp.Text("#temporaryPassword", &temporary))
+	var temporary, createID string
+	run(chromedp.Text("#temporaryPassword", &temporary), chromedp.Text("#requestId", &createID))
 	if len(temporary) < 20 {
 		t.Fatal("missing browser credential")
 	}
@@ -179,7 +189,7 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 		}
 		if path == "users" {
 			for _, u := range result.Users {
-				if u.Username == "lee" && !u.Administrator {
+				if u.Username == name && !u.Administrator {
 					return u.UserID
 				}
 			}
@@ -189,11 +199,19 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	}
 	token := script("login", "", map[string]string{"username": "admin", "password": next}, 200)
 	id := script("users", token, nil, 200)
-	limited := script("login", "", map[string]string{"username": "lee", "password": temporary}, 200)
+	limited := script("login", "", map[string]string{"username": name, "password": temporary}, 200)
 	leePassword := rand.Text()
 	script("password", limited, map[string]string{"currentPassword": temporary, "newPassword": leePassword}, 200)
 	run(chromedp.Reload())
 	ready(id)
+	checkWidth()
+	run(chromedp.EmulateViewport(1366, 900), emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: "dark"}}))
+	var desktop bool
+	run(chromedp.Evaluate(`matchMedia('(prefers-color-scheme: dark)').matches && window.innerWidth===1366 && document.documentElement.scrollWidth<=1366`, &desktop))
+	if !desktop {
+		t.Fatal("dark desktop directory layout")
+	}
+	run(chromedp.EmulateViewport(390, 760), emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: "light"}}))
 	var shown bool
 	run(chromedp.Evaluate(`Boolean(document.querySelector('#temporaryPassword'))`, &shown))
 	if shown {
@@ -210,7 +228,7 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	run(chromedp.Navigate(pageURL), chromedp.Click("#logout"))
 	loginLee := func() {
 		ready("登录主控")
-		run(chromedp.SendKeys("#username", "lee"), chromedp.SendKeys("#password", leePassword), chromedp.Click("form button[type=submit]", chromedp.ByQuery))
+		run(chromedp.SendKeys("#username", name), chromedp.SendKeys("#password", leePassword), chromedp.Click("form button[type=submit]", chromedp.ByQuery))
 	}
 	loginLee()
 	ready("总控管理员")
@@ -228,18 +246,22 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	run(chromedp.Click("#logout"))
 	login(next)
 	ready(id)
+	run(network.SetBlockedURLs().WithURLPatterns([]*network.BlockPattern{{URLPattern: pageURL + "/api/v1/users", Block: true}}))
 	manage("reset-password", "仅显示一次")
+	ready("无法核实账号列表")
+	run(network.SetBlockedURLs())
 	var reset string
 	run(chromedp.Text("#temporaryPassword", &reset))
 	if reset == temporary {
 		t.Fatal("password unchanged")
 	}
-	another := script("login", "", map[string]string{"username": "lee", "password": reset}, 200)
+	another := script("login", "", map[string]string{"username": name, "password": reset}, 200)
 	run(chromedp.Click("#dismissReceipt"))
+	ready(id)
 	manage("force-logout", "已强制下线")
 	script("me", another, nil, 401)
 	manage("disable", "已禁用账号")
-	script("login", "", map[string]string{"username": "lee", "password": reset}, 401)
+	script("login", "", map[string]string{"username": name, "password": reset}, 401)
 	manage("enable", "已启用账号")
 	manage("delete", "已删除账号")
 	run(chromedp.Click(`[data-action="revoke-administrator"]`, chromedp.ByQuery), chromedp.Click("#confirmAction"))
@@ -247,12 +269,26 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	checkWidth()
 	run(chromedp.Navigate(pageURL))
 	ready("总控管理员")
-	t.Log("verified administrator console and independent script, one-time passwords, grants, force logout, disable, re-enable, deletion and last-admin refusal at 390px")
+	t.Log("verified administrator console and script, long name, validation focus, 390px light and 1366px dark, grants, focus after demotion, reset during failed list refresh, force logout, disable, enable, deletion and last-admin refusal")
 	db, err := sqlite3.Open(filepath.Join(root, "state", "control", "server.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	receipt, _, err := db.Prepare(`SELECT c.generation,d.id FROM user_audit c JOIN user_audit d ON d.related=c.id
+ WHERE c.action='create_user' AND c.source='browser' AND c.outcome='committed'
+ AND d.action='presentation' AND d.outcome='written' AND c.id=? AND c.subject=?`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer receipt.Close()
+	if receipt.BindText(1, createID) != nil || receipt.BindText(2, id) != nil || !receipt.Step() {
+		t.Fatal("browser request, script identity and presentation audit do not match")
+	}
+	t.Logf("generation=%s browserRequest=%s scriptUser=%s deliveryAudit=%s", receipt.ColumnText(0), createID, id, receipt.ColumnText(1))
+	if receipt.Step() || receipt.Err() != nil {
+		t.Fatal("expected one credential presentation")
+	}
 	if err = db.Exec(`CREATE TRIGGER pause_logout BEFORE INSERT ON global_audit
  WHEN NEW.action='logout' BEGIN SELECT RAISE(ABORT,'audit paused'); END`); err != nil {
 		t.Fatal(err)

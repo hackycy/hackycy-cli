@@ -40,6 +40,8 @@ func (h *sessionHandler) changeUser(w http.ResponseWriter, r *http.Request, req 
 			id = result.RequestID
 		}
 		switch err {
+		case proxystate.SelfLogoutRequired:
+			problem(w, id, 409, err.Error(), "Use logout to end your own sessions", "check_request")
 		case proxystate.LastAdministrator:
 			problem(w, id, 409, err.Error(), "Another enabled administrator must finish changing their password first", "check_request")
 		case proxystate.UserMissing:
@@ -57,5 +59,9 @@ func (h *sessionHandler) changeUser(w http.ResponseWriter, r *http.Request, req 
 	if action == "create_user" {
 		w.WriteHeader(http.StatusCreated)
 	}
-	_ = json.NewEncoder(w).Encode(result)
+	writeErr := json.NewEncoder(w).Encode(result)
+	if result.TemporaryPassword != "" {
+		written := writeErr == nil && http.NewResponseController(w).Flush() == nil
+		h.state.RecordUserDelivery(req, result.UserID, written)
+	}
 }

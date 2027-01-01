@@ -20,23 +20,24 @@ CREATE TABLE IF NOT EXISTS user_requests (
 ) STRICT;
 CREATE VIEW IF NOT EXISTS user_audit AS
  SELECT a.*, r.actor_id, r.actor_name, r.subject_name FROM global_audit a
- JOIN user_requests r ON r.request_id=a.id OR (a.action='replay_user_request' AND r.request_id=a.related);`
+ JOIN user_requests r ON r.request_id=a.id OR (a.action IN ('replay_user_request','presentation') AND r.request_id=a.related);`
 
 type UserFailure string
 
 func (e UserFailure) Error() string { return string(e) }
 
 const (
-	LastAdministrator UserFailure = "last_administrator"
-	UserMissing       UserFailure = "user_not_found"
-	InvalidUsername   UserFailure = "invalid_username"
-	UsernameTaken     UserFailure = "username_taken"
-	KeyConflict       UserFailure = "idempotency_conflict"
+	SelfLogoutRequired UserFailure = "self_logout_required"
+	LastAdministrator  UserFailure = "last_administrator"
+	UserMissing        UserFailure = "user_not_found"
+	InvalidUsername    UserFailure = "invalid_username"
+	UsernameTaken      UserFailure = "username_taken"
+	KeyConflict        UserFailure = "idempotency_conflict"
 )
 
 type UserChange struct {
 	Action, Target, Username, Key string
-	keyHash                       []byte
+	keyHash, passwordHash         []byte
 }
 
 type UserResult struct {
@@ -110,7 +111,7 @@ func (s *State) ChangeUser(req Request, change UserChange) (UserResult, error) {
 	if err != nil {
 		return UserResult{}, err
 	}
-	if change.Key == "" || len(change.Key) > 200 || strings.ContainsAny(change.Key, ", \t\r\n") {
+	if change.Key == "" || len(change.Key) > 200 || strings.IndexFunc(change.Key, func(r rune) bool { return r < '!' || r > '~' || r == ',' }) >= 0 {
 		return UserResult{}, s.deny(tx, req, change.Action, actor, "invalid_request", ErrInvalidRequest)
 	}
 	change.keyHash = digest(change.Key)
@@ -118,11 +119,11 @@ func (s *State) ChangeUser(req Request, change UserChange) (UserResult, error) {
 		return r, err
 	}
 	if change.Action == "create_user" && (strings.TrimSpace(change.Username) != change.Username || change.Username == "" || utf8.RuneCountInString(change.Username) > 64 || strings.IndexFunc(change.Username, unicode.IsControl) >= 0) {
-		return UserResult{}, s.deny(tx, req, change.Action, actor, "invalid_username", InvalidUsername)
+		return s.finishUser(tx, req, actor, change, Account{}, "refused", InvalidUsername)
 	}
 
 	if change.Action != "reset_password" && change.Action != "create_user" {
-		return s.updateUser(tx, req, actor, change, "", nil)
+		return s.updateUser(tx, req, actor, change)
 	}
 
 	// Release the single connection for bcrypt, then recheck both permission
@@ -146,11 +147,22 @@ func (s *State) ChangeUser(req Request, change UserChange) (UserResult, error) {
 	if r, err := s.replayUser(tx, req, actor, change); err != nil || r.Replayed {
 		return r, err
 	}
-	if change.Action != "create_user" {
-		return s.updateUser(tx, req, actor, change, password, hash)
+	change.passwordHash = hash
+	var result UserResult
+	if change.Action == "create_user" {
+		result, err = s.createUser(tx, req, actor, change)
+	} else {
+		result, err = s.updateUser(tx, req, actor, change)
 	}
+	if err == nil {
+		result.TemporaryPassword = password
+	}
+	return result, err
+}
+
+func (s *State) createUser(tx *sql.Tx, req Request, actor Session, change UserChange) (UserResult, error) {
 	target := Account{UserID: rand.Text(), Username: change.Username}
-	res, err := tx.Exec(`INSERT INTO users VALUES(?,?,?,0,1,1,?) ON CONFLICT(username) DO NOTHING`, target.UserID, target.Username, hash, req.ID)
+	res, err := tx.Exec(`INSERT INTO users VALUES(?,?,?,0,1,1,?) ON CONFLICT(username) DO NOTHING`, target.UserID, target.Username, change.passwordHash, req.ID)
 	if err != nil {
 		return UserResult{}, errDatabase
 	}
@@ -159,11 +171,7 @@ func (s *State) ChangeUser(req Request, change UserChange) (UserResult, error) {
 	} else if n == 0 {
 		return s.finishUser(tx, req, actor, change, Account{}, "refused", UsernameTaken)
 	}
-	r, err := s.finishUser(tx, req, actor, change, target, "committed", "")
-	if err == nil {
-		r.TemporaryPassword = password
-	}
-	return r, err
+	return s.finishUser(tx, req, actor, change, target, "committed", "")
 }
 
 func (s *State) finishUser(tx *sql.Tx, req Request, actor Session, change UserChange, target Account, outcome string, failure UserFailure) (UserResult, error) {
@@ -183,4 +191,20 @@ func (s *State) finishUser(tx *sql.Tx, req Request, actor Session, change UserCh
 		return r, failure
 	}
 	return r, nil
+}
+
+// RecordUserDelivery describes the server's write, never receipt by the client.
+// The response is already final. A missing record means unknown and cannot
+// authorize a second presentation of the committed credential.
+func (s *State) RecordUserDelivery(req Request, userID string, written bool) {
+	outcome := "unconfirmed"
+	if written {
+		outcome = "written"
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return
+	}
+	defer tx.Rollback()
+	_ = s.record(tx, Request{ID: rand.Text(), Source: req.Source}, audit{action: "presentation", subject: userID, reason: "temporary_password", outcome: outcome, related: req.ID})
 }
