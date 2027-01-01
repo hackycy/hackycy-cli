@@ -47,7 +47,7 @@ func TestBrowserAcceptanceLoadsRealServices(t *testing.T) {
 		apiPaths  []string
 		start     func(*testing.T, string) (*runningService, string)
 	}{
-		{name: "proxy", readyText: "代理管理台", start: startProxyService},
+		{name: "proxy", readyText: "登录主控", apiPaths: []string{"/api/v1/session"}, start: startProxyService},
 		{name: "diff", readyText: "HACKYCY CLI — DIFF SERVER", apiPaths: []string{"/api/state"}, start: startDiffService},
 		{name: "fs", readyText: "HACKYCY CLI · FILE BROWSER", apiPaths: []string{"/api/session", "/api/directory"}, start: startFSService},
 	} {
@@ -63,7 +63,7 @@ func TestBrowserAcceptanceLoadsRealServices(t *testing.T) {
 			waitForHTTPService(t, service, pageURL)
 			assertBrowserJourney(t, pageURL, testCase.readyText, testCase.apiPaths)
 			if testCase.name == "proxy" {
-				assertProxyConsole(t, pageURL)
+				assertProxyConsole(t, pageURL, service.command.Dir)
 			}
 			if testCase.name == "diff" {
 				assertDiffControls(t, pageURL)

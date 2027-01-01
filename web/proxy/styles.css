@@ -1,3 +1,4 @@
 @import "tailwindcss" source(none);
 @source "./";
 @source "../shared/components/ui/button.tsx";
+@source "../shared/components/ui/input.tsx";

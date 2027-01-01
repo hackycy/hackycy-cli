@@ -1,0 +1,263 @@
+openapi: 3.1.0
+info:
+  title: ycy proxy 用户 API
+  version: 1.0.0
+  description: |
+    管理台和脚本共用同一主控。所有响应均禁止缓存。脚本不发送 Cookie、Origin、
+    Sec-Fetch-* 或 CSRF 头。浏览器写请求必须带当前 Cookie、同源 Origin 和绑定的
+    X-CSRF-Token。浏览器和脚本凭据不可互换或混用。请求体上限为 8192 字节。
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+  - browser: []
+    csrf: []
+paths:
+  /session:
+    get:
+      operationId: initializeBrowserSession
+      summary: 初始化浏览器或恢复页面，查询状态不续期
+      description: 浏览器必须发送同源 Origin 或 Sec-Fetch-Site 为 same-origin。已登录的页面也可重新取得绑定令牌。
+      security: []
+      responses:
+        '200':
+          description: 获得绑定到当前 Cookie 的 CSRF 令牌
+          headers:
+            Set-Cookie: &cookie
+              description: ycy_proxy_session，HttpOnly，SameSite=Strict，Path=/api/v1，HTTPS 下增加 Secure
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BrowserSession'}
+        '403': &forbidden
+          description: 来源或令牌校验失败、尚须改密或当前密码不正确
+          content: &problem
+            application/json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '503': &unavailable
+          description: |
+            会话存储或审计不可用。先核对会话。logout_pending 表示当前访问已阻断，
+            持久撤销尚未确认，请联系运维人员核查。
+          content: *problem
+        '405': &method
+          description: 方法不支持，请核对 Allow 响应头
+          content: *problem
+  /login:
+    post:
+      operationId: login
+      summary: 用本地账号换取短期会话
+      description: |
+        浏览器先调用 GET /session。成功后替换 Cookie 和 CSRF 令牌，脚本只获得不透明 token。
+        password_change_required 时仅允许改密或退出。登录响应丢失需重新登录。
+      security:
+        - {}
+        - browser: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: {type: string, minLength: 1}
+                password: {type: string, format: password, minLength: 1, writeOnly: true}
+      responses:
+        '200':
+          description: 只返回当前入口的会话凭据
+          headers:
+            Set-Cookie: *cookie
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BrowserLogin'
+                  - $ref: '#/components/schemas/ScriptLogin'
+        '400': &bad
+          description: JSON、内容类型或请求字段不正确
+          content: *problem
+        '401': &unauthorized
+          description: 账号密码不正确，或会话无效、过期、已撤销
+          content: *problem
+        '403': *forbidden
+        '405': *method
+        '503': *unavailable
+  /me:
+    get:
+      operationId: getCurrentUser
+      summary: 按当前权限查询身份、总控权限、时限和到期时间，不续期
+      security:
+        - bearer: []
+        - browser: []
+      responses:
+        '200': &identity
+          description: 当前用户与会话
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Identity'}
+        '401': *unauthorized
+        '403': *forbidden
+        '405': *method
+        '503': *unavailable
+  /password:
+    post:
+      operationId: changePassword
+      summary: 修改自己的密码并撤销全部会话，成功后必须重新登录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: {type: string, format: password, minLength: 1, writeOnly: true}
+                newPassword:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  minLength: 1
+                  description: 不能全为空白，必须与当前密码不同，UTF-8 最多 72 字节
+      responses:
+        '200':
+          description: 旧密码和所有会话已失效。若 cleanupPending 为真，需核查初始密码文件清理
+          headers:
+            Set-Cookie: &clear
+              description: 浏览器清除 ycy_proxy_session
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [requestId, cleanupPending]
+                properties:
+                  requestId: {type: string}
+                  cleanupPending: {type: boolean}
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '405': *method
+        '422':
+          description: 新密码不可用
+          content: *problem
+        '503': *unavailable
+  /activity:
+    post:
+      operationId: reportActivity
+      summary: 显式报告活动，浏览器仅在用户实际交互时报告
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false}
+      responses:
+        '200': *identity
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '405': *method
+        '503': *unavailable
+  /logout:
+    post:
+      operationId: logout
+      summary: 结束当前会话或本人全部会话，包括另一种入口
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scope]
+              properties:
+                scope: {type: string, enum: [current, all]}
+      responses:
+        '200':
+          description: 撤销已提交
+          headers:
+            Set-Cookie: *clear
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [requestId]
+                properties:
+                  requestId: {type: string}
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '405': *method
+        '503': *unavailable
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: opaque}
+    browser: {type: apiKey, in: cookie, name: ycy_proxy_session}
+    csrf: {type: apiKey, in: header, name: X-CSRF-Token}
+  schemas:
+    BrowserSession:
+      type: object
+      additionalProperties: false
+      required: [requestId, status, csrfToken]
+      properties:
+        requestId: {type: string}
+        status: {type: string, enum: [signed_out, password_change_required, authenticated]}
+        csrfToken: {type: string, minLength: 1}
+    BrowserLogin:
+      allOf:
+        - $ref: '#/components/schemas/BrowserSession'
+        - properties:
+            status: {enum: [password_change_required, authenticated]}
+    ScriptLogin:
+      type: object
+      additionalProperties: false
+      required: [requestId, status, token]
+      properties:
+        requestId: {type: string}
+        status: {type: string, enum: [password_change_required, authenticated]}
+        token: {type: string, minLength: 1, description: 后续使用 Authorization Bearer 请求头}
+    Identity:
+      type: object
+      additionalProperties: false
+      required: [requestId, user]
+      properties:
+        requestId: {type: string}
+        user:
+          type: object
+          additionalProperties: false
+          required: [userId, username, administrator, idleSeconds, lifetimeSeconds, issuedAt, expiresAt]
+          properties:
+            userId: {type: string, minLength: 1}
+            username: {type: string, minLength: 1}
+            administrator: {type: boolean}
+            idleSeconds: {type: integer, const: 7200}
+            lifetimeSeconds: {type: integer, const: 86400}
+            issuedAt: {type: string, format: date-time}
+            expiresAt:
+              type: string
+              format: date-time
+              description: 最近活动后 2 小时和签发后 24 小时取先到者，到点即失效
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [requestId, error]
+      properties:
+        requestId: {type: string, minLength: 1}
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, retryable, nextAction, details]
+          properties:
+            code:
+              type: string
+              enum: [invalid_request, invalid_credentials, unauthorized, wrong_password, invalid_password, password_change_required, origin_forbidden, csrf_required, method_not_allowed, session_unavailable, logout_pending]
+            message: {type: string}
+            retryable: {type: boolean}
+            nextAction:
+              type: string
+              enum: [check_request, login, check_password, change_password, check_session, contact_operator]
+            details: {type: object, additionalProperties: false}

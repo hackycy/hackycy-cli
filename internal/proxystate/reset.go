@@ -44,9 +44,14 @@ func ResetAdministrator(root string, now func() time.Time, username string, inte
 	if err != nil {
 		return err
 	}
+	if _, err = s.db.Exec(sessionSchema); err != nil {
+		return errDatabase
+	}
 	claim := audit{id: rand.Text(), action: "reset_admin", subject: id, reason: "local_operator", outcome: "committed"}
 	err = s.commit(claim, func(tx *sql.Tx) error {
-		// Sessions must match the current credential version.
+		if err := s.revoke(tx, Request{Source: "local_server"}, id, "reset_admin", "", true); err != nil {
+			return err
+		}
 		var target string
 		err := tx.QueryRow(`UPDATE users SET password_hash=?,password_change_required=1,
 			credential_version=?

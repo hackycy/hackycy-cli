@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+
+	"github.com/hackycy/hackycy-cli/internal/proxystate"
 )
 
 // SameOrigin checks browser provenance before handing the request, including
@@ -18,23 +20,19 @@ func SameOrigin(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 
-		scheme := "http://"
-		if r.TLS != nil {
-			scheme = "https://"
-		}
 		origins := r.Header.Values("Origin")
 		site := r.Header.Get("Sec-Fetch-Site")
-		if len(origins) > 1 || (len(origins) == 1 && origins[0] != scheme+r.Host) ||
+		if len(origins) > 1 || (len(origins) == 1 && origins[0] != origin(r)) ||
 			(site != "" && site != "same-origin" && site != "none") {
-			writeError(w, http.StatusForbidden, "origin_forbidden", "Same origin required")
+			reject(next, w, r, http.StatusForbidden, "origin_forbidden", "Same origin required")
 			return
 		}
-		browser := len(origins) != 0 || site != "" || r.Header.Get("Cookie") != ""
+
 		switch r.Method {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 		default:
-			if browser && (len(origins) == 0 || strings.TrimSpace(r.Header.Get("X-CSRF-Token")) == "") {
-				writeError(w, http.StatusForbidden, "csrf_required", "Same origin and CSRF token required")
+			if browser(r) && (len(origins) == 0 || strings.TrimSpace(r.Header.Get("X-CSRF-Token")) == "") {
+				reject(next, w, r, http.StatusForbidden, "csrf_required", "Same origin and CSRF token required")
 				return
 			}
 		}
@@ -48,12 +46,41 @@ func NotFound(w http.ResponseWriter, _ *http.Request) {
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
+	problem(w, rand.Text(), status, code, message, "check_request")
+}
+func problem(w http.ResponseWriter, id string, status int, code, message, next string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"requestId": rand.Text(),
+		"requestId": id,
 		"error": map[string]any{
-			"code": code, "message": message, "retryable": false, "nextAction": "check_request", "details": map[string]any{},
+			"code": code, "message": message, "retryable": false, "nextAction": next, "details": map[string]any{},
 		},
 	})
+}
+
+func origin(r *http.Request) string {
+	if r.TLS != nil {
+		return "https://" + r.Host
+	}
+	return "http://" + r.Host
+}
+
+func reject(next http.Handler, w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	id := rand.Text()
+	if h, ok := next.(*sessionHandler); ok {
+		action := routes[r.URL.Path].action
+		if action == "" {
+			action = "user_api"
+		}
+		source := "script"
+		if browser(r) {
+			source = "browser"
+		}
+		if err := h.state.Reject(proxystate.Request{ID: id, Source: source}, action, code); err != nil {
+			sessionError(w, id, err)
+			return
+		}
+	}
+	problem(w, id, status, code, message, "check_request")
 }

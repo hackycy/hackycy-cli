@@ -1,22 +1,168 @@
-import { Network, ShieldCheck } from 'lucide-react'
-import { useState } from 'react'
+import type { FormEvent } from 'react'
+import type { Session, User } from './api'
+import { ArrowRight, KeyRound, LogOut, Network, ShieldCheck } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../shared/components/ui/button'
-import { checkSession } from './api'
+import { Input } from '../shared/components/ui/input'
+import * as api from './api'
 
-const messages = {
-  idle: '访问环境和 Host 配置前，需要确认当前会话。',
-  checking: '正在检查当前会话…',
-  available: '已连接主控，当前会话有效。',
-  signedOut: '当前未登录，请先登录主控。',
-  unavailable: '会话服务暂不可用，请稍后重试。',
+type View = Session & { user?: User }
+
+async function readSession(session?: Session): Promise<View> {
+  const current = session ?? await api.initialize()
+  if (current.status === 'authenticated')
+    return { ...current, ...await api.me() }
+  return current
+}
+
+function Field({ name, label, completion }: { name: string, label: string, completion: string }) {
+  return (
+    <label className="grid gap-1.5 text-sm font-medium">
+      {label}
+      <Input
+        id={name}
+        name={name}
+        autoComplete={completion}
+        required
+        type={name === 'username' ? 'text' : 'password'}
+        className="h-10 border-zinc-300 bg-transparent dark:border-zinc-600"
+      />
+    </label>
+  )
+}
+
+const errors: Record<string, string> = {
+  unauthorized: '用户名或密码不正确，请重新输入。',
+  wrong_password: '当前密码不正确，请重新输入。',
+  invalid_password: '请使用与当前密码不同的非空密码，最长 72 字节。',
+  invalid_request: '请检查填写的内容。',
 }
 
 export default function Console() {
-  const [status, setStatus] = useState<keyof typeof messages>('idle')
+  const [view, setView] = useState<View>()
+  const [change, setChange] = useState(false)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const sequence = useRef(0)
+  const writing = useRef(false)
+  const lastActivity = useRef(0)
+  const user = view?.user
+  const required = view?.status === 'password_change_required'
+  const editing = required || (user && change)
+  const signedOut = view?.status === 'signed_out'
 
-  async function check() {
-    setStatus('checking')
-    setStatus(await checkSession())
+  async function refresh() {
+    if (writing.current)
+      return
+    const id = ++sequence.current
+    try {
+      const current = await readSession()
+      if (id === sequence.current) {
+        setView(current)
+        if (!current.user)
+          setChange(false)
+      }
+    }
+    catch {
+      if (id === sequence.current)
+        setView(undefined)
+    }
+  }
+
+  useEffect(() => {
+    void refresh()
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      sequence.current++
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!user || !view)
+      return
+    const token = view.csrfToken
+    async function interact(event: Event) {
+      if (!event.isTrusted || document.hidden || writing.current || Date.now() - lastActivity.current < 30_000)
+        return
+      lastActivity.current = Date.now()
+      const id = ++sequence.current
+      try {
+        const { user } = await api.activity(token)
+        if (sequence.current === id)
+          setView({ status: 'authenticated', csrfToken: token, user })
+      }
+      catch {
+        if (sequence.current === id)
+          void refresh()
+      }
+    }
+    const events = ['keydown', 'pointerdown', 'wheel']
+    events.forEach(name => window.addEventListener(name, interact, { passive: true }))
+    const timer = window.setTimeout(refresh, Math.max(1000, Date.parse(user.expiresAt) - Date.now()))
+    return () => {
+      events.forEach(name => window.removeEventListener(name, interact))
+      window.clearTimeout(timer)
+    }
+  }, [view, user])
+
+  async function submit(action: 'login' | 'password' | 'current' | 'all', form?: HTMLFormElement) {
+    if (!view || writing.current)
+      return
+    writing.current = true
+    ++sequence.current
+    setBusy(true)
+    setMessage('')
+    const data = form && new FormData(form)
+    const field = (name: string) => String(data?.get(name) ?? '')
+    try {
+      if (action === 'login') {
+        const session = await api.login(view.csrfToken, field('username'), field('password'))
+        setView(await readSession(session))
+        lastActivity.current = 0
+      }
+      else {
+        let notice: string
+        if (action === 'password') {
+          if (field('newPassword') !== field('confirmPassword')) {
+            setMessage('两次输入的新密码不一致。')
+            return
+          }
+          const result = await api.changePassword(view.csrfToken, field('currentPassword'), field('newPassword'))
+          notice = result.cleanupPending
+            ? '密码已更新，请使用新密码登录。请联系运维人员清理已失效的初始密码文件。'
+            : '密码已更新，所有会话已退出。请使用新密码登录。'
+        }
+        else {
+          await api.logout(view.csrfToken, action)
+          notice = action === 'current' ? '已退出当前会话。' : '已退出全部会话。'
+        }
+        setChange(false)
+        setView(await readSession())
+        setMessage(notice)
+      }
+    }
+    catch (error) {
+      const code = error instanceof api.SessionError ? error.message : ''
+      if (errors[code] && (code !== 'unauthorized' || action === 'login')) {
+        setMessage(errors[code])
+      }
+      else {
+        setView(undefined)
+        setMessage('会话已变化或操作结果未确认，请重新检查。')
+      }
+    }
+    finally {
+      writing.current = false
+      setBusy(false)
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void submit(signedOut ? 'login' : 'password', event.currentTarget)
   }
 
   return (
@@ -27,11 +173,83 @@ export default function Console() {
           HACKYCY CLI
         </div>
         <h1 className="mt-7 text-2xl font-semibold">代理管理台</h1>
-        <p role="status" className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{messages[status]}</p>
-        <Button variant="default" className="mt-6 h-10 w-full" disabled={status === 'checking'} onClick={check}>
-          <ShieldCheck aria-hidden size={16} />
-          {status === 'unavailable' ? '重新检查' : '检查会话'}
-        </Button>
+        {message && <p role="status" className="mt-3 text-sm leading-6 text-teal-800 dark:text-teal-300">{message}</p>}
+        {!view && <Button className="mt-5 w-full" onClick={refresh}>重新检查会话</Button>}
+        {(signedOut || editing) && (
+          <form key={view?.status} className="mt-6 grid gap-4" onSubmit={handleSubmit}>
+            {signedOut
+              ? (
+                  <>
+                    <Field name="username" label="用户名" completion="username" />
+                    <Field name="password" label="密码" completion="current-password" />
+                  </>
+                )
+              : (
+                  <>
+                    <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-300">
+                      {required && '首次登录，请先修改初始或临时密码。'}
+                      改密后，所有设备都需要重新登录。
+                    </p>
+                    <Field name="currentPassword" label="当前密码" completion="current-password" />
+                    <Field name="newPassword" label="新密码" completion="new-password" />
+                    <Field name="confirmPassword" label="确认新密码" completion="new-password" />
+                  </>
+                )}
+            <Button type="submit" variant="default" disabled={busy} className="mt-1 h-10">
+              {signedOut ? '登录主控' : '修改密码'}
+              <ArrowRight aria-hidden size={16} />
+            </Button>
+            {user && <Button disabled={busy} variant="ghost" onClick={() => setChange(false)}>取消</Button>}
+          </form>
+        )}
+        {user && !editing && (
+          <div className="mt-6 grid gap-4">
+            <h2 className="flex items-center gap-2 font-medium">
+              <ShieldCheck aria-hidden size={18} className="text-teal-600" />
+              {user.username}
+              <span className="text-sm text-zinc-500">{user.administrator ? '总控管理员' : '普通用户'}</span>
+            </h2>
+            <dl className="grid gap-2 rounded-lg bg-zinc-100 p-4 text-sm dark:bg-zinc-800">
+              <div className="flex justify-between">
+                <dt>用户 ID</dt>
+                <dd className="break-all font-mono text-xs">{user.userId}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>空闲时限</dt>
+                <dd>
+                  {user.idleSeconds / 3600}
+                  {' '}
+                  小时
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>最长会话</dt>
+                <dd>
+                  {user.lifetimeSeconds / 3600}
+                  {' '}
+                  小时
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>当前到期时间</dt>
+                <dd>{new Date(user.expiresAt).toLocaleString('zh-CN')}</dd>
+              </div>
+            </dl>
+            <Button variant="default" className="h-10" onClick={() => setChange(true)} disabled={busy}>
+              <KeyRound size={16} aria-hidden />
+              修改密码
+            </Button>
+          </div>
+        )}
+        {(user || required) && (
+          <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+            <Button id="logout" variant="ghost" disabled={busy} onClick={() => submit('current')}>
+              <LogOut aria-hidden size={15} />
+              退出当前会话
+            </Button>
+            <Button id="logoutAll" variant="ghost" disabled={busy} onClick={() => submit('all')}>退出全部会话</Button>
+          </div>
+        )}
       </section>
     </main>
   )

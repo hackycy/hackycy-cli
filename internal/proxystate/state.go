@@ -12,6 +12,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/hackycy/hackycy-cli/internal/windowsacl"
@@ -57,6 +58,7 @@ const (
 )
 
 type State struct {
+	blocks   sync.Map // pending logout request ID -> pendingLogout
 	dir      string
 	db       *sql.DB
 	now      func() time.Time

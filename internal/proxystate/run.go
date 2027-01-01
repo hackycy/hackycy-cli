@@ -113,6 +113,12 @@ func (s *State) start(interactive bool, deliver func(string) error) error {
 	if err := s.initialize(interactive, deliver); err != nil {
 		return err
 	}
+	if _, err := s.db.Exec(sessionSchema); err != nil {
+		return errDatabase
+	}
+	if err := s.resumeLogouts(); err != nil {
+		return err
+	}
 	reason := "startup"
 	if s.run.Status == "running" {
 		reason = "interrupted_run"

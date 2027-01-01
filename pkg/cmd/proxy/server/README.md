@@ -8,7 +8,7 @@ ycy proxy server -a ::1 -p 0
 ycy proxy server --state-dir ./server --instance-dir ./instances
 ```
 
-打开启动输出中的 `Console` 地址即可访问内嵌管理台。运行时无需 Node.js。当前版本可以检查会话接口的可用性，尚未提供登录、管理操作和 Agent 登记。点击「检查会话」会向同源的 `GET /api/v1/me` 发出请求。接口未注册时返回 JSON 404，页面提示「会话服务暂不可用」。
+打开启动输出中的 `Console` 地址即可访问内嵌管理台。运行时无需 Node.js。当前版本支持登录、修改密码、查看本人会话及退出。环境管理、其他用户管理和 Agent 登记尚未开放。
 
 ## 首次启动与本机重置
 
@@ -16,17 +16,39 @@ ycy proxy server --state-dir ./server --instance-dir ./instances
 
 标准输入、输出和错误流都接在交互终端上时，首次启动显示一次密码。后台、CI 或输出被重定向时，只提示相对状态目录的文件位置。重启不会再次显示密码。初始化中断后用相同目录重新启动。若打印时中断，请直接查看私有文件。
 
-如果已建号但文件丢失或内容无法核实，启动会拒绝开放管理入口。总控管理员无法登录时，先停止主控，再用主控运行账号在本机交互终端执行以下命令。使用与启动时相同的状态目录。
+如果账号仍使用初始密码，但文件丢失或内容无法核实，启动会拒绝开放管理入口。总控管理员无法登录时，先停止主控，再用主控运行账号在本机交互终端执行以下命令。使用与启动时相同的状态目录。
 
 ```bash
 ycy proxy server --state-dir ./server --reset-admin admin
 ```
 
-该操作仅重置已有且启用的总控账号。它取得同一把目录锁，记录全局审计，更新密码校验信息和凭据版本，在终端交付一次临时密码后退出。不会监听端口或重建初始密码文件。交付中断需再次显式重置。初始和临时密码均标记为首次使用须改密。登录、改密和会话校验尚未提供。
+该操作仅重置已有且启用的总控账号。它取得同一把目录锁，记录全局审计，更新密码校验信息和凭据版本，在终端交付一次临时密码后退出。不会监听端口或重建初始密码文件。交付中断需再次显式重置。初始和临时密码均标记为首次使用须改密。重置同时撤销该用户的全部会话。
 
 密码文件权限异常时，先核实归属、修复权限或安全移除该文件，再显式重置。重置提交后若中断，下次启动会续办旧文件清理。临时密码不会再次显示。
 
-### 受限恢复
+## 登录、改密与退出
+
+在管理台输入用户名和密码。首次登录后，重新输入当前密码并确认新密码。新密码不能与当前密码相同或全为空白，按 UTF-8 编码最多 72 字节。改密立即撤销本人在浏览器和脚本中的所有会话，须用新密码重新登录。若初始密码文件未能清理，请核实文件归属及权限，修复后重启主控。旧密码已失效。
+
+登录后可查看用户 ID、总控权限、时限及当前到期时间。空闲 2 小时或签发满 24 小时即到期，取先到者。页面只在真实交互时报告活动，刷新页面、切回标签页或查询身份不续期。可退出当前会话或本人全部会话。
+
+### 独立脚本
+
+使用[OpenAPI 3.1 契约](../../../../internal/proxyapi/openapi.yaml)中的 JSON 接口。以下路径均以 `/api/v1` 开头。脚本无需浏览器或 SSE，不携带浏览器 Cookie 和来源头，不在命令行、URL 或日志中写入密码或会话值。
+
+| 请求 | 请求体与结果 |
+| --- | --- |
+| `POST /login` | 发送 `username` 和 `password`。仅在该次响应取得 `token`。后续请求用 `Authorization: Bearer <token>` |
+| `POST /password` | 发送 `currentPassword` 和 `newPassword`。若登录返回 `password_change_required`，仅允许改密或退出。成功后重新登录。若 `cleanupPending` 为真，按上文核查文件 |
+| `GET /me` | 返回 `user`，含用户名、稳定 ID、总控权限、空闲和累计秒数限制、签发与到期时间。可独立轮询 |
+| `POST /activity` | 发送 `{}` 显式报告活动，返回更新后的 `user`。不能延长累计时限 |
+| `POST /logout` | 发送 `{"scope":"current"}` 或 `{"scope":"all"}`，分别退出本次或本人全部会话 |
+
+无效或过期会话返回 401，尚须改密时访问受保护资源返回 403。收到 503 时保留 `requestId` 并核对结果。若错误码为 `logout_pending`，当前访问已阻断，尚未确认持久撤销。运维人员应保留 `control/logout-*.json`，恢复审计写入后重启主控并核对补录结果。
+
+浏览器先向同源 `GET /session` 取得 HttpOnly、SameSite=Strict 的 Cookie 和 `csrfToken`。HTTPS 下 Cookie 带 Secure。登录及之后的 POST 同时校验 Origin 和 `X-CSRF-Token`。登录成功后使用替换后的 Cookie 与令牌。浏览器刷新或主控重启后可重新初始化。
+
+## 受限恢复
 
 主控在状态目录中核对 `identity.json`、独立的 `emergency.json` 以及 `control/` 中的数据库 `server.db`、主密钥 `master.key`、初始化记录 `initialization.json` 和运行记录 `run.json`。CLI 的 Fork 和 CM 配置与密钥另行保管。请分开保管主控数据库和配套主密钥，勿将整个目录当作备份。
 
@@ -43,6 +65,13 @@ FROM startup_audit ORDER BY recorded_at;
 
 `deliver_initial` 表示已登记首次交付，`reset_admin` 的 `committed` 表示换密已提交。对应的 `presentation` 通过 `related` 关联原记录 ID。`written` 只说明终端写入成功，后台写入的内容仅为文件位置。若为 `unconfirmed` 或没有对应记录，无法确认输出结果。初始密码仍可查私有文件，临时密码遗失须再次显式重置。
 
+从 `session_audit` 核对用户会话。登录、改密、退出和拒绝记录的 `id` 为响应中的 `requestId`。`revoke_session` 的 `related` 指向原登录 ID。若退出曾中断，`startup_audit` 中的 `recover_logout` 通过 `related` 关联退出请求。普通查询和正常活动不逐次记审计。
+
+```sql
+SELECT recorded_at, generation, source, action, subject, reason, outcome, id, related
+FROM session_audit ORDER BY recorded_at;
+```
+
 ## 页面与开发模式
 
 管理台只在以下路径响应 GET 和 HEAD。刷新深链会保留地址，页面加载本身不授予访问权限。
@@ -52,7 +81,7 @@ FROM startup_audit ORDER BY recorded_at;
 
 先运行 `./build/ycy proxy server`，再运行 `pnpm --dir web dev:proxy`，打开 Vite 输出的地址。默认开发端口为 5175，后端为 `http://127.0.0.1:1206`。使用其他回环端口时设置 `YCY_WEB_BACKEND`。
 
-开发与生产共用[页面路径规则](../../../../web/proxy/pages.txt)。用户 API 和 SSE 走同源 `/api/v1`，开发服务器保留浏览器的 Host、Origin、Cookie 与 CSRF 头。浏览器写请求须同源并带 `X-CSRF-Token`。会话绑定的令牌校验随登录接口提供。页面使用 `no-store`，生产构建中的版本化资源可长期缓存。
+开发与生产共用[页面路径规则](../../../../web/proxy/pages.txt)。用户 API 和 SSE 走同源 `/api/v1`，开发服务器保留浏览器的 Host、Origin、Cookie 与 CSRF 头。浏览器写请求须同源并带 `X-CSRF-Token`。页面使用 `no-store`，生产构建中的版本化资源可长期缓存。
 
 ## 参数
 

@@ -91,26 +91,29 @@ func (s *State) initialize(interactive bool, deliver func(string) error) error {
 	// The active credential's version is the ID of the audit event that
 	// issued it. Keep that event while active, independent of older history.
 	var issuedBy string
-	var cleanup bool
-	err := s.db.QueryRow(`SELECT u.password_hash, a.action, s.cleanup_pending
+	var cleanup, required bool
+	err := s.db.QueryRow(`SELECT u.password_hash, a.action, s.cleanup_pending, u.password_change_required
 		FROM server s JOIN users u ON u.id=s.initial_admin
 		JOIN global_audit a ON a.id=u.credential_version AND a.subject=u.id AND a.generation=s.generation
-		WHERE u.administrator=1 AND u.enabled=1 AND u.password_change_required=1 AND a.outcome='committed'`).
-		Scan(&hash, &issuedBy, &cleanup)
+		WHERE u.administrator=1 AND u.enabled=1 AND a.outcome='committed'`).
+		Scan(&hash, &issuedBy, &cleanup, &required)
 	if err != nil {
 		return errAccount
 	}
 	var password string
 	switch issuedBy {
 	case "create_admin":
-		if cleanup {
+		if cleanup || !required {
 			return errAccount
 		}
 		password, err = passwordFromFile(file, hash)
 		if err != nil {
 			return err
 		}
-	case "reset_admin":
+	case "reset_admin", "change_password":
+		if required != (issuedBy == "reset_admin") || (!required && s.phase != completed) {
+			return errAccount
+		}
 		if _, err := bcrypt.Cost(hash); err != nil || s.phase == accountCreated {
 			return errAccount
 		}

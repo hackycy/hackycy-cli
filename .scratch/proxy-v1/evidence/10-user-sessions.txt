@@ -1,0 +1,85 @@
+Fri Jan  1 12:26:26 UTC 2027
+go version go1.27.5 darwin/arm64
+ProductName:		macOS
+ProductVersion:		26.5.1
+BuildVersion:		25F80
+Google Chrome 159.0.8154.113
+CGO_ENABLED=0 go test -count=1 -v ./internal/proxyapi
+=== RUN   TestInitialLoginRestrictsScript
+--- PASS: TestInitialLoginRestrictsScript (0.41s)
+=== RUN   TestChangeRevokesAllSessionsAndSurvivesRestart
+--- PASS: TestChangeRevokesAllSessionsAndSurvivesRestart (0.75s)
+=== RUN   TestSessionDeadlines
+--- PASS: TestSessionDeadlines (0.69s)
+=== RUN   TestActivityCannotExtendAbsoluteDeadline
+--- PASS: TestActivityCannotExtendAbsoluteDeadline (0.80s)
+=== RUN   TestLogoutScopesAndTemporaryPassword
+--- PASS: TestLogoutScopesAndTemporaryPassword (1.29s)
+=== RUN   TestBrowserSessionBinding
+--- PASS: TestBrowserSessionBinding (0.60s)
+=== RUN   TestSessionRequestValidation
+--- PASS: TestSessionRequestValidation (0.65s)
+=== RUN   TestPasswordChangeRechecksExpiry
+--- PASS: TestPasswordChangeRechecksExpiry (0.50s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	6.427s
+CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestProxySession|^TestBrowserAcceptanceLoadsRealServices$/^proxy$' ./acceptance ./acceptance/web
+=== RUN   TestProxySessionInterruption
+    proxy_sessions_test.go:157: verified audit rollback, interrupted cleanup, restart, password rejection, four revocations including interrupted logout and no plaintext in database or diagnostics
+--- PASS: TestProxySessionInterruption (3.66s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance	4.778s
+=== RUN   TestBrowserAcceptanceLoadsRealServices
+=== RUN   TestBrowserAcceptanceLoadsRealServices/proxy
+--- PASS: TestBrowserAcceptanceLoadsRealServices (5.59s)
+    --- PASS: TestBrowserAcceptanceLoadsRealServices/proxy (4.72s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	5.969s
+go test -race -count=1 ./internal/proxyapi ./pkg/cmd/proxy/...
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	50.310s
+?   	github.com/hackycy/hackycy-cli/pkg/cmd/proxy	[no test files]
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	10.990s
+
+GOMAXPROCS=2 GOFLAGS=-p=1 make check (selected results)
+      Tests  54 passed (54)
+verified 3 Vite shells and 426 reachable generated assets
+ok  	github.com/hackycy/hackycy-cli/internal/architecture	1.165s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	(cached)
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	(cached)
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/rm	(cached)
+
+make build cross-build command-surface (selected results)
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/root	0.505s
+ycy-linux-arm64
+ycy-linux-x64
+ycy-macos-arm64
+ycy-macos-x64
+ycy-windows-arm64.exe
+ycy-windows-x64.exe
+
+make acceptance-web
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	11.944s
+
+CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run ^TestProxyServerRequiresEveryEmbeddedShell$ ./acceptance
+=== RUN   TestProxyServerRequiresEveryEmbeddedShell
+=== RUN   TestProxyServerRequiresEveryEmbeddedShell/diff
+=== RUN   TestProxyServerRequiresEveryEmbeddedShell/fs
+=== RUN   TestProxyServerRequiresEveryEmbeddedShell/proxy
+--- PASS: TestProxyServerRequiresEveryEmbeddedShell (5.40s)
+    --- PASS: TestProxyServerRequiresEveryEmbeddedShell/diff (1.81s)
+    --- PASS: TestProxyServerRequiresEveryEmbeddedShell/fs (1.78s)
+    --- PASS: TestProxyServerRequiresEveryEmbeddedShell/proxy (1.81s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance	6.124s
+
+Narrow viewport and user activity follow-up
+=== RUN   TestBrowserAcceptanceLoadsRealServices
+=== RUN   TestBrowserAcceptanceLoadsRealServices/proxy
+--- PASS: TestBrowserAcceptanceLoadsRealServices (4.38s)
+    --- PASS: TestBrowserAcceptanceLoadsRealServices/proxy (3.61s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	4.759s
+
+make acceptance (Caddy v2.11.9, physical path)
+ok  	github.com/hackycy/hackycy-cli/acceptance	122.037s
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	12.325s

@@ -124,10 +124,6 @@ func (op *operation) listen(in Input, now func() time.Time, interactive bool, de
 			return err
 		}
 	}
-	management, err := NewServerHandler(http.HandlerFunc(proxyapi.NotFound))
-	if err != nil {
-		return err
-	}
 	listener, err := net.Listen("tcp", in.Management.String())
 	if err != nil {
 		return errors.New("could not listen on the management address")
@@ -150,6 +146,10 @@ func (op *operation) listen(in Input, now func() time.Time, interactive bool, de
 		op.startup.agent = "mTLS " + agent.Addr().String()
 	}
 	op.state, err = proxystate.Open(in.StateDir, now)
+	var management http.Handler
+	if err == nil {
+		management, err = NewServerHandler(proxyapi.Sessions(op.state))
+	}
 	if err == nil {
 		err = op.state.Start(interactive, deliver)
 	}
