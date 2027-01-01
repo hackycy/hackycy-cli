@@ -28,16 +28,26 @@ func decode(w http.ResponseWriter, r *http.Request, body any) bool {
 type endpoint struct{ method, action string }
 
 var routes = map[string]endpoint{
-	"/api/v1/users":    {"GET", "list_users"},
-	"/api/v1/session":  {"GET", "initialize_session"},
-	"/api/v1/login":    {"POST", "login"},
-	"/api/v1/me":       {"GET", "me"},
-	"/api/v1/password": {"POST", "change_password"},
-	"/api/v1/activity": {"POST", "activity"},
-	"/api/v1/logout":   {"POST", "logout"},
+	"/api/v1/environments": {"GET", "list_environments"},
+	"/api/v1/users":        {"GET", "list_users"},
+	"/api/v1/session":      {"GET", "initialize_session"},
+	"/api/v1/login":        {"POST", "login"},
+	"/api/v1/me":           {"GET", "me"},
+	"/api/v1/password":     {"POST", "change_password"},
+	"/api/v1/activity":     {"POST", "activity"},
+	"/api/v1/logout":       {"POST", "logout"},
 }
 
 func routeFor(r *http.Request) (endpoint, string) {
+	if id, ok := strings.CutPrefix(r.URL.Path, "/api/v1/environments/"); ok && id != "" && !strings.Contains(id, "/") {
+		if r.Method == "PUT" {
+			return endpoint{"PUT", "update_environment"}, id
+		}
+		return endpoint{"GET", "get_environment"}, id
+	}
+	if r.URL.Path == "/api/v1/environments" && r.Method == "POST" {
+		return endpoint{"POST", "create_environment"}, ""
+	}
 	if r.URL.Path == "/api/v1/users" && r.Method == "POST" {
 		return endpoint{"POST", "create_user"}, ""
 	}
@@ -60,8 +70,11 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != route.method {
-		if route.action == "list_users" {
+		if route.action == "list_users" || route.action == "list_environments" {
 			route.method = "GET, POST"
+		}
+		if route.action == "get_environment" {
+			route.method = "GET, PUT"
 		}
 		w.Header().Set("Allow", route.method)
 		reject(h, w, r, 405, "method_not_allowed", "Use "+route.method)
@@ -75,7 +88,11 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reject(h, w, r, 403, "invalid_credentials", "Check authentication method and CSRF token")
 		return
 	}
-	if target != "" || route.action == "create_user" {
+	if route.action == "create_environment" || route.action == "update_environment" {
+		h.changeEnvironment(w, r, req, target)
+		return
+	}
+	if target != "" && route.action != "get_environment" || route.action == "create_user" {
 		h.changeUser(w, r, req, route.action, target)
 		return
 	}
@@ -83,6 +100,10 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	result := map[string]any{"requestId": req.ID}
 	var err error
 	switch route.action {
+	case "get_environment":
+		result["environment"], err = h.state.Environment(req, target)
+	case "list_environments":
+		result["environments"], err = h.state.Environments(req)
 	case "list_users":
 		result["users"], err = h.state.Users(req)
 	case "initialize_session":
@@ -154,6 +175,8 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func sessionError(w http.ResponseWriter, id string, err error) {
 	switch {
+	case errors.Is(err, proxystate.EnvironmentMissing):
+		problem(w, id, 404, err.Error(), "Environment not found", "check_request")
 	case errors.Is(err, proxystate.ErrAdministrator):
 		problem(w, id, 403, "administrator_required", "Control plane administrator required", "check_session")
 	case errors.Is(err, proxystate.ErrRestrictionPending):

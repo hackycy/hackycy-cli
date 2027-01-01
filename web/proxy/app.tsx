@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '../shared/components/ui/button'
 import { Input } from '../shared/components/ui/input'
 import * as api from './api'
+import Environments from './environments'
 import UserDirectory from './users'
 
 type View = Session & { user?: User }
@@ -173,6 +174,63 @@ export default function Console() {
   if (view && user?.administrator && window.location.pathname === '/users')
     return <UserDirectory key={view.csrfToken} user={user} csrf={view.csrfToken} refresh={refresh} />
 
+  const sessionActions = (
+    <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+      <Button id="logout" data-destination="退出当前会话" variant="ghost" disabled={busy} onClick={() => submit('current')}>
+        <LogOut aria-hidden size={15} />
+        退出当前会话
+      </Button>
+      <Button id="logoutAll" data-destination="退出全部会话" variant="ghost" disabled={busy} onClick={() => submit('all')}>退出全部会话</Button>
+    </div>
+  )
+
+  if (view && user && !editing) {
+    return (
+      <Environments key={view.csrfToken} user={user} csrf={view.csrfToken} refresh={refresh}>
+        <section className="min-w-0 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="grid gap-4">
+            <h2 className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
+              <ShieldCheck aria-hidden size={18} className="text-teal-600" />
+              {user.username}
+              <span className="text-sm text-zinc-500">{user.administrator ? '总控管理员' : '普通用户'}</span>
+            </h2>
+            <dl className="grid gap-2 rounded-lg bg-zinc-100 p-4 text-sm dark:bg-zinc-800">
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt>用户 ID</dt>
+                <dd className="break-all font-mono text-xs">{user.userId}</dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt>空闲时限</dt>
+                <dd>
+                  {user.idleSeconds / 3600}
+                  {' '}
+                  小时
+                </dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt>最长会话</dt>
+                <dd>
+                  {user.lifetimeSeconds / 3600}
+                  {' '}
+                  小时
+                </dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt>当前到期时间</dt>
+                <dd>{new Date(user.expiresAt).toLocaleString('zh-CN')}</dd>
+              </div>
+            </dl>
+            <Button variant="default" className="h-10" data-destination="修改密码" onClick={() => setChange(true)} disabled={busy}>
+              <KeyRound size={16} aria-hidden />
+              修改密码
+            </Button>
+          </div>
+          {sessionActions}
+        </section>
+      </Environments>
+    )
+  }
+
   return (
     <main className="grid min-h-dvh place-items-center bg-zinc-50 p-5 text-zinc-950 dark:bg-zinc-950 dark:text-zinc-50">
       <section className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm sm:p-10 dark:border-zinc-800 dark:bg-zinc-900">
@@ -210,60 +268,7 @@ export default function Console() {
             {user && <Button disabled={busy} variant="ghost" onClick={() => setChange(false)}>取消</Button>}
           </form>
         )}
-        {user && !editing && (
-          <div className="mt-6 grid gap-4">
-            <h2 className="flex items-center gap-2 font-medium">
-              <ShieldCheck aria-hidden size={18} className="text-teal-600" />
-              {user.username}
-              <span className="text-sm text-zinc-500">{user.administrator ? '总控管理员' : '普通用户'}</span>
-            </h2>
-            <dl className="grid gap-2 rounded-lg bg-zinc-100 p-4 text-sm dark:bg-zinc-800">
-              <div className="flex justify-between">
-                <dt>用户 ID</dt>
-                <dd className="break-all font-mono text-xs">{user.userId}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>空闲时限</dt>
-                <dd>
-                  {user.idleSeconds / 3600}
-                  {' '}
-                  小时
-                </dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>最长会话</dt>
-                <dd>
-                  {user.lifetimeSeconds / 3600}
-                  {' '}
-                  小时
-                </dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>当前到期时间</dt>
-                <dd>{new Date(user.expiresAt).toLocaleString('zh-CN')}</dd>
-              </div>
-            </dl>
-            {user.administrator && (
-              <a href="/users" className="rounded-md border border-teal-600 px-4 py-2.5 text-center text-sm font-medium text-teal-800 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950">
-                用户管理
-              </a>
-            )}
-            {!user.administrator && window.location.pathname === '/users' && <p role="status" className="text-sm">此页面仅对总控管理员开放。</p>}
-            <Button variant="default" className="h-10" onClick={() => setChange(true)} disabled={busy}>
-              <KeyRound size={16} aria-hidden />
-              修改密码
-            </Button>
-          </div>
-        )}
-        {(user || required) && (
-          <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
-            <Button id="logout" variant="ghost" disabled={busy} onClick={() => submit('current')}>
-              <LogOut aria-hidden size={15} />
-              退出当前会话
-            </Button>
-            <Button id="logoutAll" variant="ghost" disabled={busy} onClick={() => submit('all')}>退出全部会话</Button>
-          </div>
-        )}
+        {required && sessionActions}
       </section>
     </main>
   )

@@ -301,12 +301,141 @@ paths:
         '405': *method
         '409': *conflict
         '503': *unavailable
+  /environments:
+    get:
+      operationId: listEnvironments
+      summary: 只列出当前用户可访问的环境及有效角色
+      security:
+        - bearer: []
+        - browser: []
+      responses:
+        '200':
+          description: 没有获权环境时返回空数组
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [requestId, environments]
+                properties:
+                  requestId: {type: string, minLength: 1}
+                  environments:
+                    type: array
+                    items: {$ref: '#/components/schemas/Environment'}
+        '401': *unauthorized
+        '403': *forbidden
+        '405': *method
+        '503': *unavailable
+    post:
+      operationId: createEnvironment
+      summary: 总控管理员创建未绑定环境，不接管实例，不增加显式角色
+      parameters: [*key]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EnvironmentChange'}
+      responses:
+        '201': &environmentChanged
+          description: 返回稳定环境 ID。重送返回原请求结果，不重复应用。去重至少 24 小时。
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EnvironmentResult'}
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '405': *method
+        '409': &environmentConflict
+          description: 环境名称已占用或请求键冲突
+          content: *problem
+        '422': &invalidEnvironment
+          description: 名称去除首尾空白后为空或含控制字符
+          content: *problem
+        '503': *unavailable
+  /environments/{envId}:
+    get:
+      operationId: getEnvironment
+      summary: 按稳定 ID 核对当前授权并返回环境
+      parameters:
+        - &envId
+          name: envId
+          in: path
+          required: true
+          schema: {type: string, minLength: 1}
+      security:
+        - bearer: []
+        - browser: []
+      responses:
+        '200':
+          description: 当前可见环境
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [requestId, environment]
+                properties:
+                  requestId: {type: string, minLength: 1}
+                  environment: {$ref: '#/components/schemas/Environment'}
+        '401': *unauthorized
+        '403': *forbidden
+        '404': &environmentMissing
+          description: 环境不可见或不存在
+          content: *problem
+        '405': *method
+        '503': *unavailable
+    put:
+      operationId: updateEnvironment
+      summary: 总控管理员按原 ID 替换名称和描述，省略描述将清空它
+      parameters: [*envId, *key]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EnvironmentChange'}
+      responses:
+        '200': *environmentChanged
+        '400': *bad
+        '401': *unauthorized
+        '403': *forbidden
+        '404': *environmentMissing
+        '405': *method
+        '409': *environmentConflict
+        '422': *invalidEnvironment
+        '503': *unavailable
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: opaque}
     browser: {type: apiKey, in: cookie, name: ycy_proxy_session}
     csrf: {type: apiKey, in: header, name: X-CSRF-Token}
   schemas:
+    EnvironmentChange:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, description: 名称跨本地和远端统一查重，忽略首尾空白及大小写}
+        description: {type: string, default: ''}
+    EnvironmentResult:
+      type: object
+      additionalProperties: false
+      required: [requestId, environmentId, changed, replayed, deduplicateUntil]
+      properties:
+        requestId: {type: string, minLength: 1}
+        environmentId: {type: string, minLength: 1}
+        changed: {type: boolean}
+        replayed: {type: boolean}
+        deduplicateUntil: {type: string, format: date-time}
+    Environment:
+      type: object
+      additionalProperties: false
+      required: [environmentId, name, description, role, bound]
+      properties:
+        environmentId: {type: string, minLength: 1}
+        name: {type: string, minLength: 1}
+        description: {type: string}
+        role: {type: string, enum: [viewer, editor, administrator]}
+        bound: {type: boolean, description: 是否已绑定实例}
     UserResult:
       type: object
       additionalProperties: false
@@ -388,7 +517,7 @@ components:
           properties:
             code:
               type: string
-              enum: [self_logout_required, restriction_pending, last_administrator, user_not_found, invalid_username, username_taken, idempotency_conflict, administrator_required, invalid_request, invalid_credentials, unauthorized, wrong_password, invalid_password, password_change_required, origin_forbidden, csrf_required, method_not_allowed, session_unavailable, logout_pending]
+              enum: [environment_forbidden, environment_not_found, invalid_environment_name, environment_name_taken, self_logout_required, restriction_pending, last_administrator, user_not_found, invalid_username, username_taken, idempotency_conflict, administrator_required, invalid_request, invalid_credentials, unauthorized, wrong_password, invalid_password, password_change_required, origin_forbidden, csrf_required, method_not_allowed, session_unavailable, logout_pending]
             message: {type: string}
             retryable: {type: boolean}
             nextAction:
@@ -398,4 +527,4 @@ components:
               type: object
               additionalProperties: false
               properties:
-                field: {type: string, enum: [username, Idempotency-Key]}
+                field: {type: string, enum: [name, username, Idempotency-Key]}

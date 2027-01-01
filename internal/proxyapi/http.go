@@ -52,6 +52,8 @@ func problem(w http.ResponseWriter, id string, status int, code, message, next s
 	w.Header().Set("Content-Type", "application/json")
 	details := map[string]string{}
 	switch code {
+	case "invalid_environment_name", "environment_name_taken":
+		details["field"] = "name"
 	case "invalid_username", "username_taken":
 		details["field"] = "username"
 	case "idempotency_conflict":

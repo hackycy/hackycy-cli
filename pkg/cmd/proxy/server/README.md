@@ -8,7 +8,7 @@ ycy proxy server -a ::1 -p 0
 ycy proxy server --state-dir ./server --instance-dir ./instances
 ```
 
-打开启动输出中的 `Console` 地址即可访问内嵌管理台。运行时无需 Node.js。登录后可修改密码、查看本人会话及退出。总控管理员还可进入「用户管理」。环境管理和 Agent 登记尚未开放。
+打开启动输出中的 `Console` 地址即可访问内嵌管理台。运行时无需 Node.js。登录后可修改密码、查看本人会话及退出。总控列出获权环境及当前角色。总控管理员还可创建环境、管理用户并看到全局审计入口。
 
 ## 首次启动与本机重置
 
@@ -46,7 +46,26 @@ ycy proxy server --state-dir ./server --reset-admin admin
 
 无效或过期会话返回 401，尚须改密时访问受保护资源返回 403。收到 503 时保留 `requestId` 并核对结果。若错误码为 `logout_pending`，当前访问已阻断，尚未确认持久撤销。运维人员应保留 `control/logout-<requestId>.json`，恢复审计写入后重启主控并核对补录结果。如果审计和本机记录都未能写入，重启可能使原会话重新生效。请先隔离管理入口，核实并撤销受影响的会话后再开放访问。
 
-浏览器先向同源 `GET /session` 取得 HttpOnly、SameSite=Strict 的 Cookie 和 `csrfToken`。HTTPS 下 Cookie 带 Secure。登录及之后的 POST 同时校验 Origin 和 `X-CSRF-Token`。登录成功后使用替换后的 Cookie 与令牌。浏览器刷新或主控重启后可重新初始化。
+浏览器先向同源 `GET /session` 取得 HttpOnly、SameSite=Strict 的 Cookie 和 `csrfToken`。HTTPS 下 Cookie 带 Secure。登录和所有写请求同时校验 Origin 和 `X-CSRF-Token`。登录成功后使用替换后的 Cookie 与令牌。浏览器刷新或主控重启后可重新初始化。
+
+## 环境与 Hosts 工作区
+
+首次登录并改密后，总控管理员可选「本机接入」或「添加远端」。本机由主控直接管理，远端需要 Agent 主动连接主控。两种引导都只创建逻辑环境。环境可长期未绑定，创建和重启不会自动连接或接管 Caddy。当前已开放 Hosts 工作区导航和环境设置，Host 配置、实例接入、成员管理和完整审计查询由后续功能提供。
+
+选择名称进入 Hosts。环境页头显示名称和当前位置，通过「返回总控」重新选择。每个标签页独立使用地址中的环境 ID。刷新或打开深链时，主控重新核对权限。环境不可见或已不存在时，请从「环境管理」选择获权环境。总控管理员可进入「环境设置」修改名称和描述。离开有输入的表单时，选择留在原页或放弃修改。浏览器刷新、关闭页面时由浏览器提示。
+
+### 脚本选择和维护环境
+
+以下路径以 `/api/v1` 开头。脚本和浏览器受相同的访问限制。总控管理员自动拥有全部环境的管理权限。创建不会附加显式角色。
+
+| 请求 | 请求体与结果 |
+| --- | --- |
+| `GET /environments` | 返回 `environments` 数组，只有当前可见的环境。每项有 `environmentId`、`name`、`description`、`role` 和 `bound`。角色为 `viewer`、`editor` 或 `administrator` |
+| `POST /environments` | 总控管理员发送 `{"name":"华东","description":"测试集群"}`。返回 201 和稳定的环境 ID。名称去除首尾空白后不能为空或含控制字符，本机和远端忽略大小写统一查重 |
+| `GET /environments/{envId}` | 返回 `environment` 及有效角色。只能使用 ID。环境不可见或不存在均返回 404 |
+| `PUT /environments/{envId}` | 总控管理员发送与创建相同的字段替换展示信息。省略描述会清空它。返回 200，ID 和授权保持不变。对可见环境无写权限时返回 403 |
+
+每次写入带独立的 `Idempotency-Key`，格式见下文。成功回执含 `requestId`、`environmentId`、`changed`、`replayed` 和 `deduplicateUntil`。响应丢失或审计中断时，先恢复连接和审计，再用原键、原路径和原内容核对原结果。随后按 ID 查询最新状态。去重至少 24 小时，过期后仍应核实。名称或请求键冲突返回 409，修正被拒的内容后使用新键。
 
 ## 用户管理
 

@@ -113,8 +113,11 @@ func (s *State) start(interactive bool, deliver func(string) error) error {
 	if err := s.initialize(interactive, deliver); err != nil {
 		return err
 	}
-	if _, err := s.db.Exec(sessionSchema + userSchema + userEnvironmentSchema); err != nil {
+	if _, err := s.db.Exec(sessionSchema + userSchema + userEnvironmentSchema + environmentSchema); err != nil {
 		return errDatabase
+	}
+	if err := s.prepareEnvironments(); err != nil {
+		return err
 	}
 	if err := s.resumeLogouts(); err != nil {
 		return err

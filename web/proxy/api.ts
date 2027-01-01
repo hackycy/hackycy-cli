@@ -82,3 +82,35 @@ export function changeUser(csrf: string, { action, userId, username, key }: User
     return request<Receipt>(`users/${userId}`, csrf, undefined, key, 'DELETE')
   return request<Receipt>(`users/${userId}/${action}`, csrf, {}, key)
 }
+
+export interface Environment {
+  environmentId: string
+  name: string
+  description: string
+  role: 'viewer' | 'editor' | 'administrator'
+  bound: boolean
+}
+
+export interface EnvironmentEdit {
+  name: string
+  description: string
+  key: string
+  environmentId?: string
+}
+
+export interface EnvironmentReceipt {
+  requestId: string
+  environmentId: string
+  changed: boolean
+  replayed: boolean
+  deduplicateUntil: string
+}
+
+export const listEnvironments = () => request<{ environments: Environment[] }>('environments')
+
+export function saveEnvironment(csrf: string, { name, description, key, environmentId }: EnvironmentEdit) {
+  const path = environmentId ? `environments/${environmentId}` : 'environments'
+  return request<EnvironmentReceipt>(path, csrf, { name, description }, key, environmentId ? 'PUT' : 'POST')
+}
+
+export const getEnvironment = (id: string) => request<{ environment: Environment }>(`environments/${id}`)

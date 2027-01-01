@@ -69,7 +69,7 @@ func (doc contract) validate(t *testing.T, method, path string, body []byte, w *
 			t.Fatalf("%s %s %s violates OpenAPI contract", method, path, label)
 		}
 	}
-	if method == "POST" && w.Code < 400 {
+	if (method == "POST" || method == "PUT") && w.Code < 400 {
 		check("request", op.RequestBody, body)
 	}
 	status := strconv.Itoa(w.Code)

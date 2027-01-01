@@ -53,6 +53,32 @@ func (change UserChange) fingerprint() []byte {
 	return digest(change.Action + "\x00" + change.Target + "\x00" + change.Username)
 }
 
+// Global keys cannot move between account management and environment
+// creation. An uncommitted emergency restriction also reserves its key.
+func (s *State) checkGlobalKey(tx *sql.Tx, actorID string, keyHash []byte, kind string) (restriction, error) {
+	var conflict bool
+	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM user_requests WHERE actor_id=?1 AND key_hash=?2 AND ?3<>'user')
+ OR EXISTS(SELECT 1 FROM environment_requests WHERE actor_id=?1 AND key_hash=?2 AND scope='' AND ?3<>'environment')`, actorID, keyHash, kind).Scan(&conflict); err != nil {
+		return restriction{}, errDatabase
+	}
+	if conflict {
+		return restriction{}, KeyConflict
+	}
+	var pending restriction
+	s.restrictions.Range(func(_, value any) bool {
+		p := value.(restriction)
+		if p.ActorID == actorID && bytes.Equal(p.KeyHash, keyHash) {
+			pending = p
+			return false
+		}
+		return true
+	})
+	if pending.RequestID != "" && kind != "user" {
+		return restriction{}, KeyConflict
+	}
+	return pending, nil
+}
+
 // Resolve a retry before looking up the current account. A username can now
 // belong to someone else, and a committed deletion has no live target.
 func (s *State) replayUser(tx *sql.Tx, req Request, actor Session, change UserChange) (UserResult, error) {
@@ -64,17 +90,13 @@ func (s *State) replayUser(tx *sql.Tx, req Request, actor Session, change UserCh
  WHERE actor_id=? AND key_hash=?`, s.id.Generation, change.fingerprint(), actor.UserID, change.keyHash).
 		Scan(&r.RequestID, &r.UserID, &reason, &outcome, &r.DeduplicateUntil, &matches)
 	if errors.Is(err, sql.ErrNoRows) {
-		// A restriction awaiting audit still owns its key. Reusing that key
-		// would make it impossible to reconcile the original request on restart.
-		var pending restriction
-		s.restrictions.Range(func(_, value any) bool {
-			p := value.(restriction)
-			if p.ActorID == actor.UserID && bytes.Equal(p.KeyHash, change.keyHash) {
-				pending = p
-				return false
-			}
-			return true
-		})
+		pending, err := s.checkGlobalKey(tx, actor.UserID, change.keyHash, "user")
+		if err == KeyConflict {
+			return UserResult{}, s.deny(tx, req, change.Action, actor, string(KeyConflict), KeyConflict)
+		}
+		if err != nil {
+			return UserResult{}, err
+		}
 		if pending.RequestID != "" {
 			if pending.UserID != change.Target || pending.Action != change.Action {
 				return UserResult{}, s.deny(tx, req, change.Action, actor, "idempotency_conflict", KeyConflict)
@@ -101,6 +123,10 @@ func (s *State) replayUser(tx *sql.Tx, req Request, actor Session, change UserCh
 	return r, nil
 }
 
+func validRequestKey(key string) bool {
+	return len(key) > 0 && len(key) <= 200 && strings.IndexFunc(key, func(r rune) bool { return r < '!' || r > '~' || r == ',' }) < 0
+}
+
 func (s *State) ChangeUser(req Request, change UserChange) (UserResult, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -111,7 +137,7 @@ func (s *State) ChangeUser(req Request, change UserChange) (UserResult, error) {
 	if err != nil {
 		return UserResult{}, err
 	}
-	if change.Key == "" || len(change.Key) > 200 || strings.IndexFunc(change.Key, func(r rune) bool { return r < '!' || r > '~' || r == ',' }) >= 0 {
+	if !validRequestKey(change.Key) {
 		return UserResult{}, s.deny(tx, req, change.Action, actor, "invalid_request", ErrInvalidRequest)
 	}
 	change.keyHash = digest(change.Key)

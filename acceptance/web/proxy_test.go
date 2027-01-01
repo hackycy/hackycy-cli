@@ -88,6 +88,7 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	ready("请使用新密码登录")
 	login(next)
 	ready("总控管理员")
+	ready("环境不存在或无权访问")
 	checkWidth()
 	run(chromedp.Reload())
 	ready("总控管理员")
@@ -225,7 +226,10 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	manage("grant-administrator", "已授予总控权限")
 	manage("revoke-administrator", "已撤销总控权限")
 	manage("grant-administrator", "已授予总控权限")
-	run(chromedp.Navigate(pageURL), chromedp.Click("#logout"))
+	run(chromedp.Navigate(pageURL))
+	hidden := assertEnvironments(t, ctx, pageURL, token)
+	checkWidth()
+	run(chromedp.Click("#logout"))
 	loginLee := func() {
 		ready("登录主控")
 		run(chromedp.SendKeys("#username", name), chromedp.SendKeys("#password", leePassword), chromedp.Click("form button[type=submit]", chromedp.ByQuery))
@@ -243,6 +247,18 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	if shown {
 		t.Fatal("directory still available after loss of access")
 	}
+	ordinary := script("login", "", map[string]string{"username": name, "password": leePassword}, 200)
+	script("environments/"+hidden, ordinary, nil, 404)
+	run(chromedp.Navigate(pageURL + "/environments/" + hidden + "/hosts"))
+	ready("环境不存在或无权访问")
+	run(chromedp.Evaluate(`Boolean(document.querySelector('a[href="/users"],a[href="/audit"],#editEnvironment'))||document.body.innerText.includes("North-new")`, &shown))
+	if shown {
+		t.Fatal("hidden workspace leaked to ordinary user")
+	}
+	run(chromedp.Click(`a[href="/environments"]`, chromedp.ByQuery))
+	ready("暂无获权环境")
+	run(chromedp.Navigate(pageURL + "/users"))
+	ready("此页面仅对总控管理员开放")
 	run(chromedp.Click("#logout"))
 	login(next)
 	ready(id)

@@ -25,6 +25,11 @@ type userServer struct {
 }
 
 type userReply struct {
+	EnvironmentID string
+	Environments  []struct {
+		EnvironmentID, Name, Description string
+		Bound                            bool
+	}
 	RequestID, UserID, TemporaryPassword, Token string
 	Replayed                                    bool
 	Error                                       struct{ Code string }
