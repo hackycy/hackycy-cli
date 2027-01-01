@@ -49,12 +49,17 @@ func TestProxyServerForeground(t *testing.T) {
 		t.Fatalf("unexpected endpoints %s, Agent %s", console, agent)
 	}
 	rejectProxyServer(t, binary, dir, env, "state directory", args...)
-	checkProxyHTTP(t, &http.Client{Timeout: 3 * time.Second}, console.String()+"?token=secret", http.StatusOK)
+	checkProxyConsole(t, console.String())
 	if err := process.command.Process.Signal(os.Interrupt); err != nil {
 		t.Fatal(err)
 	}
 	if err := waitForDiffProcess(t, process); err != nil {
 		t.Fatalf("interrupt: %v, stderr %s", err, process.stderr)
+	}
+	for line := range process.lines {
+		if strings.Contains(line, "secret") {
+			t.Fatal("sensitive value in command output")
+		}
 	}
 	logs := process.stderr.String()
 	if strings.Contains(logs, "secret") || !strings.Contains(logs, "Proxy server started") || !strings.Contains(logs, "Proxy server stopped") {
@@ -79,7 +84,7 @@ func TestProxyServerForeground(t *testing.T) {
 	restartArgs := append(args, "--port", console.Port(), "--caddy-admin", "unix://"+filepath.Join(socketDir, "admin.sock"))
 	restarted := startDiffStandalone(t, binary, dir, env, restartArgs...)
 	second, _ := proxyStartup(t, restarted)
-	checkProxyHTTP(t, &http.Client{Timeout: 3 * time.Second}, second.String(), http.StatusOK)
+	checkProxyConsole(t, second.String())
 	if err := restarted.command.Process.Signal(os.Interrupt); err != nil {
 		t.Fatal(err)
 	}

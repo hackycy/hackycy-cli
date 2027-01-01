@@ -8,7 +8,18 @@ ycy proxy server -a ::1 -p 0
 ycy proxy server --state-dir ./server --instance-dir ./instances
 ```
 
-本阶段可用 GET 或 HEAD 请求入口 `/` 确认主控运行。管理台页面、用户 API 和 Agent 登记协议尚未提供，未开放匿名管理操作。
+打开启动输出中的 `Console` 地址即可访问内嵌管理台。运行时无需 Node.js。当前版本可以检查会话接口的可用性，尚未提供登录、管理操作和 Agent 登记。点击「检查会话」会向同源的 `GET /api/v1/me` 发出请求。接口未注册时返回 JSON 404，页面提示「会话服务暂不可用」。
+
+## 页面与开发模式
+
+管理台只在以下路径响应 GET 和 HEAD。刷新深链会保留地址，页面加载本身不授予访问权限。
+
+- 总控入口 `/`、`/environments`、`/users`、`/audit`
+- 环境 Hosts 列表 `/environments/{envId}/hosts` 和详情 `/environments/{envId}/hosts/{hostId}`。ID 使用字母、数字、下划线和连字符
+
+先运行 `./build/ycy proxy server`，再运行 `pnpm --dir web dev:proxy`，打开 Vite 输出的地址。默认开发端口为 5175，后端为 `http://127.0.0.1:1206`。使用其他回环端口时设置 `YCY_WEB_BACKEND`。
+
+开发与生产共用[页面路径规则](../../../../web/proxy/pages.txt)。用户 API 和 SSE 走同源 `/api/v1`，开发服务器保留浏览器的 Host、Origin、Cookie 与 CSRF 头。浏览器写请求须同源并带 `X-CSRF-Token`。会话绑定的令牌校验随登录接口提供。页面使用 `no-store`，生产构建中的版本化资源可长期缓存。
 
 ## 参数
 

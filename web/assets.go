@@ -15,8 +15,9 @@ import (
 var embedded embed.FS
 
 var applications = map[string]string{
-	"diff": "diff/index.html",
-	"fs":   "fs/index.html",
+	"diff":  "diff/index.html",
+	"fs":    "fs/index.html",
+	"proxy": "proxy/index.html",
 }
 
 var assetContentTypes = map[string]string{

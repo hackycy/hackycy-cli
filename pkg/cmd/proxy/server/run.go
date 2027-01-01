@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hackycy/hackycy-cli/internal/proxyapi"
 	"github.com/hackycy/hackycy-cli/internal/terminal"
 )
 
@@ -101,6 +102,10 @@ func (op *operation) listen(in Input, now time.Time) error {
 			return err
 		}
 	}
+	management, err := NewServerHandler(http.HandlerFunc(proxyapi.NotFound))
+	if err != nil {
+		return err
+	}
 	listener, err := net.Listen("tcp", in.Management.String())
 	if err != nil {
 		return errors.New("could not listen on the management address")
@@ -122,7 +127,7 @@ func (op *operation) listen(in Input, now time.Time) error {
 		op.startup.agent = "mTLS " + agent.Addr().String()
 		op.serve(tls.NewListener(agent, agentConfig), http.NotFoundHandler())
 	}
-	op.serve(listener, managementHandler())
+	op.serve(listener, management)
 	return nil
 }
 

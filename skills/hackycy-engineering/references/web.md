@@ -1,6 +1,6 @@
 # 嵌入式 Web
 
-Vite 将 `diff` 和 `fs` 两个 React 应用构建到 `web/dist/`。`web/assets.go` 嵌入构建结果，并校验每个应用的 `index.html`。生产 Go 二进制同时提供 API 和页面。`make build` 在编译 Go 前准备 Web 及其他嵌入资源。生产资源应进入 Vite asset graph，不手工写入 `web/dist/`。
+Vite 将 `diff`、`fs` 和 `proxy` 三个 React 应用构建到 `web/dist/`。`web/assets.go` 嵌入构建结果，并校验每个应用的 `index.html`。生产 Go 二进制同时提供 API 和页面。`make build` 在编译 Go 前准备 Web 及其他嵌入资源。生产资源应进入 Vite asset graph，不手工写入 `web/dist/`。
 
 修改前端时，阅读 `web/<app>/` 下的应用、实际使用的共享组件、对应 Go HTTP 所有者及相关测试。至少运行 `make check-web`；浏览器流程或 Go/Web 集成变更还需运行 `make acceptance-web`。
 
@@ -14,4 +14,4 @@ Vite 将 `diff` 和 `fs` 两个 React 应用构建到 `web/dist/`。`web/assets.
 
 ## 本地开发
 
-Vite 只提供前端 HMR。`diff` 使用端口 `5173`，默认代理到后端 `6173`。`fs` 使用端口 `5174`，默认代理到后端 `6174`。先单独启动相应的已构建 Go 命令，再运行 `pnpm --dir web dev:<app>`；后端使用其他端口时设置 `YCY_WEB_BACKEND=http://127.0.0.1:<port>`。修改 Go 代码后，需要重新构建并重启后端。实际路由和代理配置以 `web/vite.config.ts` 及命令代码为准。
+Vite 只提供前端 HMR。`diff` 使用端口 `5173`，默认代理到后端 `6173`。`fs` 使用端口 `5174`，默认代理到后端 `6174`。`proxy` 使用端口 `5175`，默认转发到 `ycy proxy server` 的 `1206`，保留同源请求头。先单独启动相应的已构建 Go 命令，再运行 `pnpm --dir web dev:<app>`；后端使用其他端口时设置 `YCY_WEB_BACKEND=http://127.0.0.1:<port>`。修改 Go 代码后，需要重新构建并重启后端。实际路由和代理配置以 `web/vite.config.ts` 及命令代码为准。

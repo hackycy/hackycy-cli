@@ -13,6 +13,7 @@
     "dev": "vite",
     "dev:diff": "vite --mode diff",
     "dev:fs": "vite --mode fs",
+    "dev:proxy": "vite --mode proxy",
     "lint": "eslint --max-warnings=0 .",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

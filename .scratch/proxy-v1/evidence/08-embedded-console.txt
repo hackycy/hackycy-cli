@@ -1,0 +1,95 @@
+Fri Jan  1 11:09:14 UTC 2027
+go version go1.27.5 darwin/arm64
+v26.15.1
+11.24.0
+159.0.8154.113
+
+ RUN  v4.1.11 <repository>/web
+
+ ✓ asset-graph.test.ts > vite asset graph > accepts a complete three-entry graph including dynamic imports and worker assets 8ms
+ ✓ asset-graph.test.ts > vite asset graph > requires the diff shell 4ms
+ ✓ asset-graph.test.ts > vite asset graph > requires the fs shell 4ms
+ ✓ asset-graph.test.ts > vite asset graph > requires the proxy shell 3ms
+ ✓ asset-graph.test.ts > vite asset graph > rejects missing dynamic dependencies of the console 4ms
+ ✓ asset-graph.test.ts > vite asset graph > fails closed for missing manifest output and stale assets 4ms
+ ✓ asset-graph.test.ts > vite asset graph > requires every current Monaco and Pierre worker artifact 0ms
+ ✓ development-proxy.test.ts > development proxy modes > preserves the browser origin, CSRF credentials and streamed user events 885ms
+ ✓ development-proxy.test.ts > development proxy modes > serves diff through its strict port, HMR shell, and reserved proxies 780ms
+ ✓ development-proxy.test.ts > development proxy modes > serves fs through its strict port, HMR shell, and reserved proxies 692ms
+ ✓ development-proxy.test.ts > development proxy modes > serves proxy through its strict port, HMR shell, and reserved proxies 982ms
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  19:09:14
+   Duration  3.52s (transform 44ms, setup 0ms, import 141ms, tests 3.37s, environment 0ms)
+
+=== RUN   TestDiffRouteMatrix
+=== RUN   TestDiffRouteMatrix/GET_/
+=== RUN   TestDiffRouteMatrix/GET_/deep/link
+=== RUN   TestDiffRouteMatrix/GET_/mcp/missing
+=== RUN   TestDiffRouteMatrix/GET_/assets/missing.js
+=== RUN   TestDiffRouteMatrix/POST_/assets/real.js
+=== RUN   TestDiffRouteMatrix/OPTIONS_/anything
+--- PASS: TestDiffRouteMatrix (0.00s)
+    --- PASS: TestDiffRouteMatrix/GET_/ (0.00s)
+    --- PASS: TestDiffRouteMatrix/GET_/deep/link (0.00s)
+    --- PASS: TestDiffRouteMatrix/GET_/mcp/missing (0.00s)
+    --- PASS: TestDiffRouteMatrix/GET_/assets/missing.js (0.00s)
+    --- PASS: TestDiffRouteMatrix/POST_/assets/real.js (0.00s)
+    --- PASS: TestDiffRouteMatrix/OPTIONS_/anything (0.00s)
+=== RUN   TestFSRouteMatrix
+=== RUN   TestFSRouteMatrix/GET_/
+=== RUN   TestFSRouteMatrix/GET_/browse
+=== RUN   TestFSRouteMatrix/GET_/browse/docs/examples
+--- PASS: TestFSRouteMatrix (0.00s)
+    --- PASS: TestFSRouteMatrix/GET_/ (0.00s)
+    --- PASS: TestFSRouteMatrix/GET_/browse (0.00s)
+    --- PASS: TestFSRouteMatrix/GET_/browse/docs/examples (0.00s)
+=== RUN   TestProxyRouteMatrix
+=== RUN   TestProxyRouteMatrix//
+=== RUN   TestProxyRouteMatrix//users
+=== RUN   TestProxyRouteMatrix//audit
+=== RUN   TestProxyRouteMatrix//environments
+=== RUN   TestProxyRouteMatrix//environments/env_A/hosts
+=== RUN   TestProxyRouteMatrix//environments/env_A/hosts/h-42?tab=details
+--- PASS: TestProxyRouteMatrix (0.00s)
+    --- PASS: TestProxyRouteMatrix// (0.00s)
+    --- PASS: TestProxyRouteMatrix//users (0.00s)
+    --- PASS: TestProxyRouteMatrix//audit (0.00s)
+    --- PASS: TestProxyRouteMatrix//environments (0.00s)
+    --- PASS: TestProxyRouteMatrix//environments/env_A/hosts (0.00s)
+    --- PASS: TestProxyRouteMatrix//environments/env_A/hosts/h-42?tab=details (0.00s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/web	2.065s
+=== RUN   TestManagementHandlerPreservesUserProtocol
+--- PASS: TestManagementHandlerPreservesUserProtocol (0.00s)
+=== RUN   TestManagementUserRequestOrigin
+--- PASS: TestManagementUserRequestOrigin (0.00s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	3.208s
+=== RUN   TestProxyServerRequiresEveryEmbeddedShell
+=== RUN   TestProxyServerRequiresEveryEmbeddedShell/diff
+=== RUN   TestProxyServerRequiresEveryEmbeddedShell/fs
+=== RUN   TestProxyServerRequiresEveryEmbeddedShell/proxy
+--- PASS: TestProxyServerRequiresEveryEmbeddedShell (5.40s)
+    --- PASS: TestProxyServerRequiresEveryEmbeddedShell/diff (2.32s)
+    --- PASS: TestProxyServerRequiresEveryEmbeddedShell/fs (1.32s)
+    --- PASS: TestProxyServerRequiresEveryEmbeddedShell/proxy (1.76s)
+=== RUN   TestProxyServerForeground
+--- PASS: TestProxyServerForeground (1.16s)
+=== RUN   TestProxyServerHTTPS
+--- PASS: TestProxyServerHTTPS (1.18s)
+=== RUN   TestProxyServerAgentMTLS
+--- PASS: TestProxyServerAgentMTLS (1.18s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance	10.265s
+=== RUN   TestBrowserAcceptanceLoadsRealServices
+=== RUN   TestBrowserAcceptanceLoadsRealServices/proxy
+--- PASS: TestBrowserAcceptanceLoadsRealServices (3.40s)
+    --- PASS: TestBrowserAcceptanceLoadsRealServices/proxy (2.48s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	5.108s
+      Tests  54 passed (54)
+verified 3 Vite shells and 424 reachable generated assets
+ok  	github.com/hackycy/hackycy-cli/internal/architecture	2.515s
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	10.907s

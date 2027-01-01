@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -130,5 +131,43 @@ func assertRouteError(t *testing.T, response *httptest.ResponseRecorder, status 
 	}
 	if body.Version != 1 || body.Error.Code != code || body.Error.Message != message {
 		t.Fatalf("unexpected route error body: %#v", body)
+	}
+}
+
+func TestProxyRouteMatrix(t *testing.T) {
+	const policy = "default-src 'self'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+	handler, err := NewReadinessHandler("proxy", ReadinessHandlerOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/", "/users", "/audit", "/environments", "/environments/env_A/hosts", "/environments/env_A/hosts/h-42?tab=details"} {
+		t.Run(path, func(t *testing.T) {
+			assertShell(t, routeResponse(handler, http.MethodGet, path), "HACKYCY CLI · 代理管理台", policy)
+			assertHeadShell(t, routeResponse(handler, http.MethodHead, path), policy)
+			assertRouteError(t, routeResponse(handler, http.MethodPost, path), http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Use GET")
+		})
+	}
+
+	page := routeResponse(handler, http.MethodGet, "/")
+	for ext, mime := range map[string]string{"js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8"} {
+		asset := regexp.MustCompile(`(?:src|href)="(/assets/[^"]+\.` + ext + `)"`).FindStringSubmatch(page.Body.String())
+		if asset == nil {
+			t.Fatalf("console has no %s asset", ext)
+		}
+		get := routeResponse(handler, http.MethodGet, asset[1])
+		head := routeResponse(handler, http.MethodHead, asset[1])
+		assertAsset(t, get)
+		assertHeadAsset(t, head)
+		if get.Header().Get("Content-Type") != mime || head.Header().Get("Content-Type") != mime {
+			t.Fatalf("unexpected MIME for %s: GET %v HEAD %v", ext, get.Header(), head.Header())
+		}
+		assertRouteError(t, routeResponse(handler, http.MethodPost, asset[1]), http.StatusNotFound, "NOT_FOUND", "Route not found")
+	}
+	for _, path := range []string{
+		"/api", "/api/v1/me", "/api/v1/me/events", "/api/v1/environments/env_A/events", "/apiary", "/other",
+		"/assets/missing.js", "/proxy/index.html", "/fs/index.html", "/browse", "/environments//hosts",
+		"/environments/env_A/unknown", "/environments/env_A/hosts/missing.js", "/environments/a%2Fb/hosts",
+	} {
+		assertRouteError(t, routeResponse(handler, http.MethodGet, path), http.StatusNotFound, "NOT_FOUND", "Route not found")
 	}
 }

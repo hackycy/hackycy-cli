@@ -29,6 +29,7 @@ var approvedPackageInventory = []string{
 	"internal/gitprocess",
 	"internal/logging",
 	"internal/processprobe",
+	"internal/proxyapi",
 	"internal/sevenzipmanifest",
 	"internal/sevenzipruntime",
 	"internal/terminal",
@@ -443,6 +444,9 @@ func auditDependencyEdge(source, imported string, testOnly bool) []string {
 	if testOnly {
 		return nil
 	}
+	if imported == "web" && !allowedWebassetsConsumer(source) {
+		return []string{source + " is not an approved webassets consumer"}
+	}
 	if source == "cmd/ycy" && imported != "internal/ycycmd" {
 		return []string{source + " imports outside the thin entry boundary: " + imported}
 	}
@@ -792,7 +796,7 @@ func allowedYcycmdImport(imported string) bool {
 }
 
 func allowedWebassetsConsumer(path string) bool {
-	return path == "internal/ycycmd" || path == "pkg/cmd/diff" || path == "pkg/cmd/fs" || path == "tools/web-browser-harness"
+	return path == "internal/ycycmd" || path == "pkg/cmd/diff" || path == "pkg/cmd/fs" || path == "pkg/cmd/proxy/server" || path == "tools/web-browser-harness"
 }
 
 func repositoryRoot(t *testing.T) string {

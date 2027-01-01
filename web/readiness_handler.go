@@ -69,6 +69,8 @@ func NewReadinessHandler(application string, options ReadinessHandlerOptions) (h
 		return diffReadinessHandler(site, options.MCP), nil
 	case "fs":
 		return fsReadinessHandler(site), nil
+	case "proxy":
+		return proxyConsole(site), nil
 	default:
 		return nil, fmt.Errorf("unsupported readiness application %q", application)
 	}
