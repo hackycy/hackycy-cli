@@ -4,7 +4,7 @@ Usage:
   ycy proxy server [flags]
 Flags:
   -a, --address	Management bind address (default 127.0.0.1, HTTPS required off loopback)
-  --agent-listen	Enable a separate Agent mTLS listener at host:port
+  --agent-listen	Enable a separate Agent mTLS listener at IP:port
   --caddy-admin	Caddy admin loopback URL or private unix:///path
   -h, --help	help for server
   --instance-dir	Local Caddy instance directory

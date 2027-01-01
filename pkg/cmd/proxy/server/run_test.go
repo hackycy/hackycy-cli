@@ -72,3 +72,33 @@ func TestStartupFailureReleasesServerResources(t *testing.T) {
 	}
 	reopened.Close()
 }
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(data []byte) (int, error) { return f(data) }
+
+func TestExclusiveState(t *testing.T) {
+	state := filepath.Join(t.TempDir(), "state")
+	checkExclusiveState(t, state, state)
+}
+
+func checkExclusiveState(t *testing.T, first, second string) {
+	t.Helper()
+	instances := filepath.Join(t.TempDir(), "instances")
+	start := func(out io.Writer, state string) error {
+		err, _ := executeServer(t, out, "-p", "0", "--state-dir", state, "--instance-dir", instances)
+		return err
+	}
+	output := writerFunc(func([]byte) (int, error) {
+		if err := start(brokenOutput{}, second); err == nil || !strings.Contains(err.Error(), "state directory already in use") {
+			t.Errorf("duplicate owner: %v", err)
+		}
+		return 0, io.ErrClosedPipe
+	})
+	if err := start(output, first); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("first owner: %v", err)
+	}
+	if err := start(brokenOutput{}, second); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("state directory still busy after close: %v", err)
+	}
+}

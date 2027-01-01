@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"path/filepath"
 	"strconv"
 	"time"
@@ -16,12 +17,11 @@ import (
 )
 
 type Input struct {
-	Address     string
-	Port        int
+	Management  netip.AddrPort
 	StateDir    string
 	InstanceDir string
 	CaddyAdmin  string
-	AgentListen string
+	AgentListen netip.AddrPort
 }
 
 type Options struct {
@@ -37,7 +37,7 @@ func NewCmdServer(factory *cmdutil.Factory, runF func(*Options) error) *cobra.Co
 		runF = runServer
 	}
 	var input Input
-	var port string
+	var address, port, agent string
 	cmd := &cobra.Command{
 		Use:   "server",
 		Short: "Run the proxy control plane in the foreground",
@@ -50,8 +50,7 @@ func NewCmdServer(factory *cmdutil.Factory, runF func(*Options) error) *cobra.Co
 			if err != nil {
 				return errors.New("--port must be between 0 and 65535")
 			}
-			input.Port = int(parsed)
-			if err := input.validateEndpoints(cmd.Flags().Changed("agent-listen")); err != nil {
+			if err := input.parseEndpoints(address, uint16(parsed), agent, cmd.Flags().Changed("agent-listen")); err != nil {
 				return err
 			}
 			if input.StateDir == "" || input.InstanceDir == "" {
@@ -73,11 +72,11 @@ func NewCmdServer(factory *cmdutil.Factory, runF func(*Options) error) *cobra.Co
 		},
 	}
 	flags := cmd.Flags()
-	flags.StringVarP(&input.Address, "address", "a", "127.0.0.1", "Management bind address (default 127.0.0.1, HTTPS required off loopback)")
+	flags.StringVarP(&address, "address", "a", "127.0.0.1", "Management bind address (default 127.0.0.1, HTTPS required off loopback)")
 	flags.StringVarP(&port, "port", "p", "1206", "Management port (default 1206, 0 selects a free port)")
 	flags.StringVar(&input.StateDir, "state-dir", "", "Server state directory")
 	flags.StringVar(&input.InstanceDir, "instance-dir", "", "Local Caddy instance directory")
 	flags.StringVar(&input.CaddyAdmin, "caddy-admin", "http://127.0.0.1:2019", "Caddy admin loopback URL or private unix:///path")
-	flags.StringVar(&input.AgentListen, "agent-listen", "", "Enable a separate Agent mTLS listener at host:port")
+	flags.StringVar(&agent, "agent-listen", "", "Enable a separate Agent mTLS listener at IP:port")
 	return cmd
 }

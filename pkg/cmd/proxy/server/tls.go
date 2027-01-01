@@ -6,7 +6,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
-	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,15 +19,19 @@ var (
 )
 
 func managementTLS(input Input, now time.Time) (*tls.Config, string, error) {
-	if net.ParseIP(input.Address).IsLoopback() {
-		return nil, input.Address, nil
+	if input.Management.Addr().IsLoopback() {
+		return nil, input.Management.Addr().String(), nil
 	}
-	return serverTLS(filepath.Join(input.StateDir, "https"), input.Address, nil, now)
+	return serverTLS(filepath.Join(input.StateDir, "https"), input.Management.Addr(), nil, now)
 }
 
 func agentTLS(input Input, now time.Time) (*tls.Config, error) {
 	dir := filepath.Join(input.StateDir, "agent")
-	data, err := os.ReadFile(filepath.Join(dir, "ca.pem"))
+	caPath := filepath.Join(dir, "ca.pem")
+	if !regularCertificateFile(caPath) {
+		return nil, errAgentTLS
+	}
+	data, err := os.ReadFile(caPath)
 	if err != nil {
 		return nil, errAgentTLS
 	}
@@ -41,8 +45,7 @@ func agentTLS(input Input, now time.Time) (*tls.Config, error) {
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(ca)
-	host, _, _ := net.SplitHostPort(input.AgentListen)
-	config, _, err := serverTLS(dir, host, roots, now)
+	config, _, err := serverTLS(dir, input.AgentListen.Addr(), roots, now)
 	if err != nil {
 		return nil, errAgentTLS
 	}
@@ -51,12 +54,12 @@ func agentTLS(input Input, now time.Time) (*tls.Config, error) {
 	return config, nil
 }
 
-func serverTLS(dir, host string, roots *x509.CertPool, now time.Time) (*tls.Config, string, error) {
-	keyPath := filepath.Join(dir, "key.pem")
-	if !privateKey(keyPath) {
+func serverTLS(dir string, address netip.Addr, roots *x509.CertPool, now time.Time) (*tls.Config, string, error) {
+	keyPath, certPath := filepath.Join(dir, "key.pem"), filepath.Join(dir, "cert.pem")
+	if !privateKey(keyPath) || !regularCertificateFile(certPath) {
 		return nil, "", errHTTPS
 	}
-	pair, err := tls.LoadX509KeyPair(filepath.Join(dir, "cert.pem"), keyPath)
+	pair, err := tls.LoadX509KeyPair(certPath, keyPath)
 	if err != nil {
 		return nil, "", errHTTPS
 	}
@@ -64,7 +67,8 @@ func serverTLS(dir, host string, roots *x509.CertPool, now time.Time) (*tls.Conf
 	if err != nil || leaf.IsCA || (leaf.KeyUsage != 0 && leaf.KeyUsage&x509.KeyUsageDigitalSignature == 0) {
 		return nil, "", errHTTPS
 	}
-	if net.ParseIP(host).IsUnspecified() {
+	host := address.String()
+	if address.IsUnspecified() {
 		host = consoleHost(leaf)
 	}
 	if host == "" {
@@ -110,4 +114,10 @@ func consoleHost(cert *x509.Certificate) string {
 		}
 	}
 	return ""
+}
+
+// Never block startup waiting for a writer to a named pipe.
+func regularCertificateFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }

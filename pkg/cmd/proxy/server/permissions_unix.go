@@ -18,8 +18,13 @@ func privatePath(path string, kind os.FileMode) bool {
 }
 
 func protectedSocket(path string) bool {
-	return filepath.IsAbs(path) && filepath.Clean(path) == path &&
-		privatePath(filepath.Dir(path), os.ModeDir) && privatePath(path, os.ModeSocket)
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path || !privatePath(filepath.Dir(path), os.ModeDir) {
+		return false
+	}
+	// A missing socket is an offline Caddy. Any future dial must recheck the
+	// socket itself, since it may have been replaced since startup.
+	_, err := os.Lstat(path)
+	return os.IsNotExist(err) || privatePath(path, os.ModeSocket)
 }
 
 func secureDirectory(path string, _ bool) bool {

@@ -34,7 +34,7 @@ func runServer(opts *Options) error {
 		return errors.Join(err, op.Close())
 	}
 	opts.Logger.Info("Proxy server started", map[string]any{"bind": op.startup.bind, "agent": op.startup.agent})
-	if err := op.Wait(opts.Context); err != nil {
+	if err := op.Wait(); err != nil {
 		return err
 	}
 	opts.Logger.Info("Proxy server stopped", nil)
@@ -60,18 +60,26 @@ type operation struct {
 	lock      *os.File
 	startup   startup
 	servers   []*http.Server
-	done      chan error
+	ctx       context.Context
+	stop      context.CancelCauseFunc
+	workers   sync.WaitGroup
 	closeOnce sync.Once
 	closeErr  error
 }
 
 func start(opts *Options) (*operation, error) {
 	in := opts.Input
-	lock, err := lockState(in.StateDir)
+	stateDir, ok := prepareDirectory(in.StateDir)
+	if !ok {
+		return nil, errors.New("proxy state directory must be private and writable")
+	}
+	in.StateDir = stateDir
+	lock, err := lockState(stateDir)
 	if err != nil {
 		return nil, err
 	}
-	op := &operation{lock: lock, done: make(chan error, 2)}
+	ctx, stop := context.WithCancelCause(opts.Context)
+	op := &operation{lock: lock, ctx: ctx, stop: stop}
 	if err := op.listen(in, opts.Now()); err != nil {
 		return nil, errors.Join(err, op.Close())
 	}
@@ -79,7 +87,7 @@ func start(opts *Options) (*operation, error) {
 }
 
 func (op *operation) listen(in Input, now time.Time) error {
-	if !prepareDirectory(in.InstanceDir) {
+	if !writableInstanceDirectory(in.InstanceDir) {
 		return errors.New("proxy instance directory must be private and writable")
 	}
 	config, host, err := managementTLS(in, now)
@@ -87,13 +95,13 @@ func (op *operation) listen(in Input, now time.Time) error {
 		return err
 	}
 	var agentConfig *tls.Config
-	if in.AgentListen != "" {
+	if in.AgentListen.IsValid() {
 		agentConfig, err = agentTLS(in, now)
 		if err != nil {
 			return err
 		}
 	}
-	listener, err := net.Listen("tcp", net.JoinHostPort(in.Address, strconv.Itoa(in.Port)))
+	listener, err := net.Listen("tcp", in.Management.String())
 	if err != nil {
 		return errors.New("could not listen on the management address")
 	}
@@ -106,7 +114,7 @@ func (op *operation) listen(in Input, now time.Time) error {
 	}
 	op.startup = startup{bind: bind, console: scheme + "://" + net.JoinHostPort(host, strconv.Itoa(port)) + "/", agent: "disabled"}
 	if agentConfig != nil {
-		agent, err := net.Listen("tcp", in.AgentListen)
+		agent, err := net.Listen("tcp", in.AgentListen.String())
 		if err != nil {
 			listener.Close()
 			return errors.New("could not bind the Agent listener")
@@ -118,6 +126,8 @@ func (op *operation) listen(in Input, now time.Time) error {
 	return nil
 }
 
+var errListener = errors.New("proxy listener stopped unexpectedly")
+
 func (op *operation) serve(listener net.Listener, handler http.Handler) {
 	server := &http.Server{
 		Handler:           handler,
@@ -126,34 +136,27 @@ func (op *operation) serve(listener net.Listener, handler http.Handler) {
 		ErrorLog: log.New(io.Discard, "", 0),
 	}
 	op.servers = append(op.servers, server)
-	go func() {
-		err := server.Serve(listener)
-		if errors.Is(err, http.ErrServerClosed) {
-			err = nil
-		} else if err != nil {
-			err = errors.New("proxy listener stopped unexpectedly")
+	op.workers.Go(func() {
+		if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+			op.stop(errListener)
 		}
-		op.done <- err
-	}()
+	})
 }
 
-func (op *operation) Wait(ctx context.Context) error {
-	select {
-	case <-ctx.Done():
-		return op.Close()
-	case err := <-op.done:
-		op.done <- err
-		return op.Close()
-	}
+func (op *operation) Wait() error {
+	<-op.ctx.Done()
+	return op.Close()
 }
 
 func (op *operation) Close() error {
 	op.closeOnce.Do(func() {
+		op.stop(nil)
 		for _, server := range op.servers {
 			op.closeErr = errors.Join(op.closeErr, server.Close())
 		}
-		for range op.servers {
-			op.closeErr = errors.Join(op.closeErr, <-op.done)
+		op.workers.Wait()
+		if errors.Is(context.Cause(op.ctx), errListener) {
+			op.closeErr = errors.Join(op.closeErr, errListener)
 		}
 		if op.lock.Close() != nil {
 			op.closeErr = errors.Join(op.closeErr, errors.New("could not close proxy state lock"))

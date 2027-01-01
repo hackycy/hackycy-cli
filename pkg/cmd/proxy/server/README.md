@@ -23,7 +23,7 @@ ycy proxy server --state-dir ./server --instance-dir ./instances
 
 平台状态目录沿用 fs 的约定。Linux 优先使用 `XDG_STATE_HOME`，否则使用 `~/.local/state`。macOS 使用 `~/Library/Application Support`。Windows 优先使用 `LOCALAPPDATA`，否则使用用户目录下的 `AppData/Local`。
 
-主控创建缺少的目录。Unix 上已有目录须归运行用户所有且权限为 `0700`。Unix Socket 写作 `unix:///绝对路径/admin.sock`，要求已有套接字及其直接父目录均归运行用户所有，套接字仅限本人访问，父目录权限为 `0700`。不接受普通文件或套接字符号链接。Windows 请使用回环地址。
+主控创建缺少的目录。Unix 上已有目录须归运行用户所有且权限为 `0700`。Unix Socket 写作 `unix:///绝对路径/admin.sock`，要求直接父目录归运行用户所有且权限为 `0700`。若 Caddy 尚未创建套接字，主控仍可启动。已有套接字须归运行用户所有且仅限本人访问。不接受普通文件或套接字符号链接。Windows 请使用回环地址。
 
 ## 证书装载
 

@@ -1,32 +1,38 @@
 package server_test
 
 import (
+	"net/netip"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
-	"github.com/hackycy/hackycy-cli/internal/sevenzipruntime"
 	"github.com/hackycy/hackycy-cli/pkg/cmd/factory"
 	"github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server"
 )
 
 func TestServerOptions(t *testing.T) {
-	root, err := sevenzipruntime.StateRoot()
-	if err != nil {
-		t.Fatal(err)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	root := filepath.Join(home, "custom-state")
+	t.Setenv("XDG_STATE_HOME", root)
+	t.Setenv("LOCALAPPDATA", root)
+	if runtime.GOOS == "darwin" {
+		root = filepath.Join(home, "Library", "Application Support")
 	}
 	for _, tc := range []struct {
 		args []string
 		want server.Input
 	}{
 		{[]string{}, server.Input{
-			Address: "127.0.0.1", Port: 1206, CaddyAdmin: "http://127.0.0.1:2019",
+			Management: netip.MustParseAddrPort("127.0.0.1:1206"), CaddyAdmin: "http://127.0.0.1:2019",
 			StateDir:    filepath.Join(root, "ycy", "proxy", "server"),
 			InstanceDir: filepath.Join(root, "ycy", "proxy", "instances"),
 		}},
 		{[]string{"-a", "::1", "-p", "0", "--agent-listen", "127.0.0.1:8443", "--state-dir", "state",
 			"--instance-dir", "local", "--caddy-admin", "http://[::1]:2019"}, server.Input{
-			Address: "::1", Port: 0, AgentListen: "127.0.0.1:8443",
+			Management: netip.MustParseAddrPort("[::1]:0"), AgentListen: netip.MustParseAddrPort("127.0.0.1:8443"),
 			StateDir: "state", InstanceDir: "local", CaddyAdmin: "http://[::1]:2019",
 		}},
 	} {

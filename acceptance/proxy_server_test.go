@@ -25,13 +25,21 @@ import (
 	"time"
 )
 
+func proxyFixture(t *testing.T) (string, string, []string) {
+	t.Helper()
+	dir := t.TempDir()
+	env := environmentWith(map[string]string{
+		"HOME": dir, "USERPROFILE": dir, "XDG_STATE_HOME": dir, "LOCALAPPDATA": dir,
+		"YCY_LOG_LEVEL": "info", "YCY_LOG_FORMAT": "text",
+	})
+	return buildDiffStandaloneBinary(t), dir, env
+}
+
 func TestProxyServerForeground(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("signal fixture uses Unix process delivery")
 	}
-	binary := buildDiffStandaloneBinary(t)
-	dir := t.TempDir()
-	env := environmentWith(map[string]string{"HOME": dir, "XDG_STATE_HOME": dir})
+	binary, dir, env := proxyFixture(t)
 	args := []string{"proxy", "server", "--port", "0", "--log-format=json", "--state-dir", "secret-state",
 		"--instance-dir", "secret-instances", "--caddy-admin", "http://127.0.0.1:1"}
 	rejectProxyServer(t, binary, dir, env, "--caddy-admin", append(args, "--caddy-admin", "http://user:secret@127.0.0.1:2019")...)
@@ -63,7 +71,13 @@ func TestProxyServerForeground(t *testing.T) {
 	}
 	reopened.Close()
 
-	restarted := startDiffStandalone(t, binary, dir, env, append(args, "--port", console.Port())...)
+	// The management entry remains available while Caddy has no socket.
+	socketDir := filepath.Join(dir, "caddy")
+	if err := os.Mkdir(socketDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	restartArgs := append(args, "--port", console.Port(), "--caddy-admin", "unix://"+filepath.Join(socketDir, "admin.sock"))
+	restarted := startDiffStandalone(t, binary, dir, env, restartArgs...)
 	second, _ := proxyStartup(t, restarted)
 	checkProxyHTTP(t, &http.Client{Timeout: 3 * time.Second}, second.String(), http.StatusOK)
 	if err := restarted.command.Process.Signal(os.Interrupt); err != nil {
@@ -138,9 +152,7 @@ func TestProxyServerHTTPS(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("signal fixture uses Unix process delivery")
 	}
-	binary := buildDiffStandaloneBinary(t)
-	dir := t.TempDir()
-	env := environmentWith(map[string]string{"HOME": dir, "XDG_STATE_HOME": dir})
+	binary, dir, env := proxyFixture(t)
 	args := []string{"proxy", "server", "-a", "0.0.0.0", "-p", "0", "--state-dir", "secret-state", "--quiet"}
 	rejectProxyServer(t, binary, dir, env, "HTTPS", args...)
 	certDir := filepath.Join(dir, "secret-state", "https")
@@ -178,9 +190,7 @@ func TestProxyServerAgentMTLS(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("signal fixture uses Unix process delivery")
 	}
-	binary := buildDiffStandaloneBinary(t)
-	dir := t.TempDir()
-	env := environmentWith(map[string]string{"HOME": dir, "XDG_STATE_HOME": dir})
+	binary, dir, env := proxyFixture(t)
 	args := []string{"proxy", "server", "--state-dir", "state", "-p", "0", "--agent-listen", "127.0.0.1:0"}
 	rejectProxyServer(t, binary, dir, env, "Agent mTLS", args...)
 	agent := filepath.Join(dir, "state", "agent")
@@ -277,8 +287,7 @@ func TestProxyServerExitPreservesCaddy(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("requires Unix socket permissions and SIGTERM")
 	}
-	binary := buildDiffStandaloneBinary(t)
-	dir := t.TempDir()
+	binary, dir, env := proxyFixture(t)
 	if err := os.Chmod(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +301,6 @@ func TestProxyServerExitPreservesCaddy(t *testing.T) {
 	}
 	admin := caddyClient("admin.sock")
 	before := readCaddyRoot(t, admin, "before", config)
-	env := environmentWith(map[string]string{"HOME": dir, "XDG_STATE_HOME": dir})
 	process := startDiffStandalone(t, binary, dir, env, "proxy", "server", "-p", "0",
 		"--caddy-admin", "unix://"+filepath.Join(dir, "admin.sock"))
 	console, _ := proxyStartup(t, process)

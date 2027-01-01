@@ -1,18 +1,22 @@
-Fri Jan  1 10:25:00 UTC 2027
+Fri Jan  1 10:34:31 UTC 2027
 go version go1.27.5 darwin/arm64
+=== RUN   TestProxyServerRequiresWritableInstanceDirectory
+--- PASS: TestProxyServerRequiresWritableInstanceDirectory (7.48s)
 === RUN   TestProxyServerForeground
---- PASS: TestProxyServerForeground (1.21s)
+--- PASS: TestProxyServerForeground (2.50s)
 === RUN   TestProxyServerHTTPS
---- PASS: TestProxyServerHTTPS (1.14s)
+--- PASS: TestProxyServerHTTPS (1.92s)
 === RUN   TestProxyServerAgentMTLS
---- PASS: TestProxyServerAgentMTLS (1.14s)
+--- PASS: TestProxyServerAgentMTLS (2.00s)
 === RUN   TestProxyServerExitPreservesCaddy
-    proxy_server_test.go:289: pid=40703 cwd=<temporary-directory> admin=unix/admin.sock caddy run --config current.json
-    proxy_server_test.go:294: before GET /config/ -> 200 ETag="/config/ 8524d3af90baa6de" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"local":{"listen":["127.0.0.1:59192"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:59193"}]}]}]}}}}}
-    proxy_server_test.go:300: running client -> 127.0.0.1:59192 -> 200 V10 GET /probe?step=running
-    proxy_server_test.go:307: after client -> 127.0.0.1:59192 -> 200 V10 GET /probe?step=after
-    proxy_server_test.go:308: after GET /config/ -> 200 ETag="/config/ 8524d3af90baa6de" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"local":{"listen":["127.0.0.1:59192"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:59193"}]}]}]}}}}}
-    caddy_conditional_write_test.go:163: Caddy pid=40703 stopped: signal: killed
---- PASS: TestProxyServerExitPreservesCaddy (1.20s)
+    proxy_server_test.go:298: pid=46584 cwd=<temporary-directory> admin=unix/admin.sock caddy run --config current.json
+    proxy_server_test.go:303: before GET /config/ -> 200 ETag="/config/ 2caafc75093f0cda" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"local":{"listen":["127.0.0.1:61266"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:61267"}]}]}]}}}}}
+    proxy_server_test.go:308: running client -> 127.0.0.1:61266 -> 200 V10 GET /probe?step=running
+    proxy_server_test.go:315: after client -> 127.0.0.1:61266 -> 200 V10 GET /probe?step=after
+    proxy_server_test.go:316: after GET /config/ -> 200 ETag="/config/ 2caafc75093f0cda" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"local":{"listen":["127.0.0.1:61266"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:61267"}]}]}]}}}}}
+    caddy_conditional_write_test.go:163: Caddy pid=46584 stopped: signal: killed
+--- PASS: TestProxyServerExitPreservesCaddy (1.30s)
+=== RUN   TestProxyServerRefusesCertificatePipes
+--- PASS: TestProxyServerRefusesCertificatePipes (1.18s)
 PASS
-ok  	github.com/hackycy/hackycy-cli/acceptance	5.181s
+ok  	github.com/hackycy/hackycy-cli/acceptance	16.663s

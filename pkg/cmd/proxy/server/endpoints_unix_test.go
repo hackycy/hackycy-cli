@@ -64,3 +64,18 @@ func TestStartupRejectsReadOnlyInstanceDirectory(t *testing.T) {
 		t.Fatalf("read-only instance directory: %v", err)
 	}
 }
+
+func TestDirectoryAliasSharesStateLock(t *testing.T) {
+	dir := t.TempDir()
+	realState := filepath.Join(dir, "state")
+	child := filepath.Join(realState, "child")
+	if err := os.MkdirAll(child, 0700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(child, link); err != nil {
+		t.Fatal(err)
+	}
+	alias := link + "/.."
+	checkExclusiveState(t, alias, realState)
+}
