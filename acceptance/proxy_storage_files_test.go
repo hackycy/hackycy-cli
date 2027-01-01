@@ -23,9 +23,7 @@ func TestProxyStoragePrivateFiles(t *testing.T) {
 	writer := startStorageWorker(t, dir, "private-files")
 	writer.expect(t, "backup-ready")
 	checkStoragePermissions(t, dir, ".writer.lock", "server.db", "server.db-wal", "server.db-shm", "backup.db")
-	_, err := writer.in.Write([]byte{'g'})
-	mustStore(t, err)
-	writer.finish(t, 0)
+	writer.resumeAndFinish(t)
 }
 
 func TestProxyStorageInterruptedReplacement(t *testing.T) {

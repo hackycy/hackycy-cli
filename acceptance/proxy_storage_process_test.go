@@ -167,9 +167,7 @@ func TestProxyStorageDirectoryExclusion(t *testing.T) {
 					owner = startStorageWorker(t, dir, role)
 					owner.expect(t, "locked")
 				}
-				_, err := owner.in.Write([]byte{'g'})
-				mustStore(t, err)
-				owner.finish(t, 0)
+				owner.resumeAndFinish(t)
 				request := fmt.Sprintf("pid-%d", owner.cmd.Process.Pid)
 				if role == "server" {
 					want += fmt.Sprintf(",%d:%s", version, request)
@@ -189,6 +187,13 @@ func TestProxyStorageDirectoryExclusion(t *testing.T) {
 	}
 }
 
+func (w *storageWorker) resumeAndFinish(t *testing.T) {
+	t.Helper()
+	_, err := w.in.Write([]byte{'g'})
+	mustStore(t, err)
+	w.finish(t, 0)
+}
+
 func (w *storageWorker) finish(t *testing.T, want int) {
 	t.Helper()
 	output, err := io.ReadAll(w.out)
@@ -205,9 +210,9 @@ func lockStorageDirectory(t *testing.T) *os.File {
 	t.Helper()
 	file, err := os.OpenFile(".writer.lock", os.O_CREATE|os.O_RDWR, 0o600)
 	mustStore(t, err)
-	busy, err := storageLockBusy(file)
+	acquired, err := tryLockStorageFile(file)
 	mustStore(t, err)
-	if busy {
+	if !acquired {
 		mustStore(t, file.Close())
 		fmt.Println("writer-busy")
 		t.FailNow()

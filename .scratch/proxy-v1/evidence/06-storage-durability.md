@@ -20,7 +20,7 @@ go test -tags=acceptance -count=1 -v -run '^TestProxyStorage' ./acceptance
 go test -count=1 -v ./internal/windowsacl
 ```
 
-[原始记录](06-storage-durability.txt)始于 2027-01-01 09:59:01 UTC。先在 macOS 上用 `CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go test -c -tags=acceptance -o <binary> ./acceptance` 构建六个目标，用 `go version -m <binary>` 核对构建设置。将测试二进制单独放到对应环境，以 `<binary> -test.run '^TestProxyStorage' -test.v` 运行。每次使用新目录，测试结束自动清理。记录包括环境、进程、故障点和读回值，去除行尾空白。复测时 PID、赢家、时间和副本摘要可变。
+[原始记录](06-storage-durability.txt)始于 2027-01-01 09:59:01 UTC，测试行号对应提交 `0e3ed7e`。先在 macOS 上用 `CGO_ENABLED=0 GOOS=<os> GOARCH=<arch> go test -c -tags=acceptance -o <binary> ./acceptance` 构建六个目标，用 `go version -m <binary>` 核对构建设置。将测试二进制单独放到对应环境，以 `<binary> -test.run '^TestProxyStorage' -test.v` 运行。每次使用新目录，测试结束自动清理。记录包括环境、进程、故障点和读回值，去除行尾空白。复测时 PID、赢家、时间和副本摘要可变。
 
 | 目标 | 执行环境与结果 |
 | --- | --- |

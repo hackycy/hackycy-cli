@@ -12,12 +12,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func storageLockBusy(file *os.File) (bool, error) {
-	err := unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+func tryLockStorageFile(file *os.File) (acquired bool, err error) {
+	err = unix.Flock(int(file.Fd()), unix.LOCK_EX|unix.LOCK_NB)
 	if errors.Is(err, unix.EWOULDBLOCK) {
-		return true, nil
+		return false, nil
 	}
-	return false, err
+	return err == nil, err
 }
 
 func checkStoragePermissions(t *testing.T, dir string, files ...string) {
@@ -55,9 +55,7 @@ func TestProxyStorageUmaskControl(t *testing.T) {
 		mustStore(t, err)
 		t.Logf("umask=0022 %s mode=%04o", name, info.Mode().Perm())
 	}
-	_, err := worker.in.Write([]byte{'g'})
-	mustStore(t, err)
-	worker.finish(t, 0)
+	worker.resumeAndFinish(t)
 }
 
 func replaceStorageFile(t *testing.T, from, to string) {
