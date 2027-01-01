@@ -1,0 +1,107 @@
+Fri Jan  1 11:48:42 UTC 2027
+go version go1.27.5 darwin/arm64
+ProductName:		macOS
+ProductVersion:		26.5.1
+BuildVersion:		25F80
+CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run ^TestProxyAdministrator ./acceptance
+=== RUN   TestProxyAdministratorBackground
+    proxy_administrator_test.go:33: . mode=0700
+    proxy_administrator_test.go:33: identity.json mode=0600
+    proxy_administrator_test.go:33: emergency.json mode=0600
+    proxy_administrator_test.go:33: initial-admin-password mode=0600
+    proxy_administrator_test.go:34: . mode=0700
+    proxy_administrator_test.go:34: master.key mode=0600
+    proxy_administrator_test.go:34: server.db mode=0600
+    proxy_administrator_test.go:34: initialization.json mode=0600
+    proxy_administrator_test.go:34: run.json mode=0600
+    proxy_administrator_test.go:33: . mode=0700
+    proxy_administrator_test.go:33: identity.json mode=0600
+    proxy_administrator_test.go:33: emergency.json mode=0600
+    proxy_administrator_test.go:33: initial-admin-password mode=0600
+    proxy_administrator_test.go:34: . mode=0700
+    proxy_administrator_test.go:34: master.key mode=0600
+    proxy_administrator_test.go:34: server.db mode=0600
+    proxy_administrator_test.go:34: initialization.json mode=0600
+    proxy_administrator_test.go:34: run.json mode=0600
+--- PASS: TestProxyAdministratorBackground (1.72s)
+=== RUN   TestProxyAdministratorTerminal
+--- PASS: TestProxyAdministratorTerminal (1.63s)
+=== RUN   TestProxyAdministratorRunEvidence
+--- PASS: TestProxyAdministratorRunEvidence (1.67s)
+=== RUN   TestProxyAdministratorResume
+=== RUN   TestProxyAdministratorResume/staged
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=true
+=== RUN   TestProxyAdministratorResume/identity-published
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=true
+=== RUN   TestProxyAdministratorResume/registered
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=true
+=== RUN   TestProxyAdministratorResume/file-published
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=true
+=== RUN   TestProxyAdministratorResume/account-created
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=true
+=== RUN   TestProxyAdministratorResume/delivery-claimed
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=false
+=== RUN   TestProxyAdministratorResume/presented
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=false
+=== RUN   TestProxyAdministratorResume/marked
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=false
+=== RUN   TestProxyAdministratorResume/complete
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=false
+=== RUN   TestProxyAdministratorResume/run-committed
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=false
+=== RUN   TestProxyAdministratorResume/run-published
+    proxy_administrator_unix_test.go:132: original credential retained, terminal delivery on resume=false
+--- PASS: TestProxyAdministratorResume (5.48s)
+    --- PASS: TestProxyAdministratorResume/staged (0.88s)
+    --- PASS: TestProxyAdministratorResume/identity-published (0.32s)
+    --- PASS: TestProxyAdministratorResume/registered (0.35s)
+    --- PASS: TestProxyAdministratorResume/file-published (0.35s)
+    --- PASS: TestProxyAdministratorResume/account-created (0.32s)
+    --- PASS: TestProxyAdministratorResume/delivery-claimed (0.38s)
+    --- PASS: TestProxyAdministratorResume/presented (0.40s)
+    --- PASS: TestProxyAdministratorResume/marked (0.45s)
+    --- PASS: TestProxyAdministratorResume/complete (0.39s)
+    --- PASS: TestProxyAdministratorResume/run-committed (0.41s)
+    --- PASS: TestProxyAdministratorResume/run-published (0.43s)
+=== RUN   TestProxyAdministratorRefusesInconsistentState
+=== RUN   TestProxyAdministratorRefusesInconsistentState/identity.json
+=== RUN   TestProxyAdministratorRefusesInconsistentState/control/initialization.json
+=== RUN   TestProxyAdministratorRefusesInconsistentState/control/run.json
+=== RUN   TestProxyAdministratorRefusesInconsistentState/control/master.key
+=== RUN   TestProxyAdministratorRefusesInconsistentState/control/server.db
+=== RUN   TestProxyAdministratorRefusesInconsistentState/control
+=== RUN   TestProxyAdministratorRefusesInconsistentState/wrong-key
+=== RUN   TestProxyAdministratorRefusesInconsistentState/incomplete
+=== RUN   TestProxyAdministratorRefusesInconsistentState/no-admin
+=== RUN   TestProxyAdministratorRefusesInconsistentState/no-identity
+=== RUN   TestProxyAdministratorRefusesInconsistentState/untrusted-authorization
+=== RUN   TestProxyAdministratorRefusesInconsistentState/lost-delivery
+=== RUN   TestProxyAdministratorRefusesInconsistentState/wrong-delivery
+=== RUN   TestProxyAdministratorRefusesInconsistentState/unknown-state
+=== RUN   TestProxyAdministratorRefusesInconsistentState/emergency
+--- PASS: TestProxyAdministratorRefusesInconsistentState (7.22s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/identity.json (0.93s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/control/initialization.json (0.35s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/control/run.json (0.35s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/control/master.key (0.37s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/control/server.db (0.34s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/control (0.40s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/wrong-key (0.40s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/incomplete (0.50s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/no-admin (0.52s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/no-identity (0.40s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/untrusted-authorization (0.45s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/lost-delivery (0.48s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/wrong-delivery (0.52s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/unknown-state (0.03s)
+    --- PASS: TestProxyAdministratorRefusesInconsistentState/emergency (0.36s)
+=== RUN   TestProxyAdministratorLocalReset
+=== RUN   TestProxyAdministratorLocalReset/account-created
+=== RUN   TestProxyAdministratorLocalReset/complete
+--- PASS: TestProxyAdministratorLocalReset (2.68s)
+    --- PASS: TestProxyAdministratorLocalReset/account-created (1.09s)
+    --- PASS: TestProxyAdministratorLocalReset/complete (0.50s)
+=== RUN   TestProxyAdministratorResetRefusals
+--- PASS: TestProxyAdministratorResetRefusals (2.14s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance	23.460s

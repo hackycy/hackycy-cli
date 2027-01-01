@@ -9,6 +9,7 @@ Flags:
   -h, --help	help for server
   --instance-dir	Local Caddy instance directory
   -p, --port	Management port (default 1206, 0 selects a free port)
+  --reset-admin	Reset an existing administrator on a local terminal and exit
   --state-dir	Server state directory
   --log-format	Diagnostic format: text or json
   --log-level	Log level: debug, info, warn, or error

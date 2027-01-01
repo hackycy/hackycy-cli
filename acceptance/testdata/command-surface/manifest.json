@@ -1814,6 +1814,12 @@
           "scope": "inherited"
         },
         {
+          "name": "reset-admin",
+          "type": "string",
+          "default": "",
+          "scope": "local"
+        },
+        {
           "name": "state-dir",
           "type": "string",
           "default": "",

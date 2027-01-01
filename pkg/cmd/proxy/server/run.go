@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/hackycy/hackycy-cli/internal/proxyapi"
+	"github.com/hackycy/hackycy-cli/internal/proxystate"
 	"github.com/hackycy/hackycy-cli/internal/terminal"
 )
 
@@ -21,16 +22,16 @@ func runServer(opts *Options) error {
 	if opts.Context.Err() != nil {
 		return nil
 	}
-	op, err := start(opts)
+	run := opts.Terminal.Open(opts.Context)
+	defer run.Close()
+	op, err := start(opts, run)
 	if err != nil {
 		return err
 	}
 	defer op.Close()
-	if opts.Context.Err() != nil {
+	if opts.Input.ResetAdmin != "" || opts.Context.Err() != nil {
 		return op.Close()
 	}
-	run := opts.Terminal.Open(opts.Context)
-	defer run.Close()
 	if err := run.ResultCheckpoint("proxy-startup", op.startup.document()); err != nil {
 		return errors.Join(err, op.Close())
 	}
@@ -59,6 +60,7 @@ func (s startup) document() terminal.PresentationDocument {
 
 type operation struct {
 	lock      *os.File
+	state     *proxystate.State
 	startup   startup
 	servers   []*http.Server
 	ctx       context.Context
@@ -68,7 +70,12 @@ type operation struct {
 	closeErr  error
 }
 
-func start(opts *Options) (*operation, error) {
+func interactive(opts *Options) bool {
+	caps := opts.Terminal.Capabilities()
+	return caps.Interaction != terminal.Automation && caps.Stdout.Terminal
+}
+
+func start(opts *Options, run terminal.ExperienceRun) (*operation, error) {
 	in := opts.Input
 	stateDir, ok := prepareDirectory(in.StateDir)
 	if !ok {
@@ -81,23 +88,38 @@ func start(opts *Options) (*operation, error) {
 	}
 	ctx, stop := context.WithCancelCause(opts.Context)
 	op := &operation{lock: lock, ctx: ctx, stop: stop}
-	if err := op.listen(in, opts.Now()); err != nil {
+	if in.ResetAdmin != "" {
+		err = proxystate.ResetAdministrator(stateDir, opts.Now, in.ResetAdmin, interactive(opts), func(password string) error {
+			return run.ResultCheckpoint("proxy-reset", terminal.PresentationDocument{Blocks: []terminal.PresentationBlock{
+				{Role: terminal.VisualRoleActive, Text: "Temporary admin password: " + password},
+			}})
+		})
+	} else {
+		err = op.listen(in, opts.Now, func(password string) error {
+			text := "Initial admin password file: <state-dir>/" + proxystate.PasswordFile
+			if interactive(opts) {
+				text = "Initial admin password: " + password
+			}
+			return run.ResultCheckpoint("proxy-initial", terminal.PresentationDocument{Blocks: []terminal.PresentationBlock{{Role: terminal.VisualRoleActive, Text: text}}})
+		})
+	}
+	if err != nil {
 		return nil, errors.Join(err, op.Close())
 	}
 	return op, nil
 }
 
-func (op *operation) listen(in Input, now time.Time) error {
+func (op *operation) listen(in Input, now func() time.Time, deliver func(string) error) error {
 	if !writableInstanceDirectory(in.InstanceDir) {
 		return errors.New("proxy instance directory must be private and writable")
 	}
-	config, host, err := managementTLS(in, now)
+	config, host, err := managementTLS(in, now())
 	if err != nil {
 		return err
 	}
 	var agentConfig *tls.Config
 	if in.AgentListen.IsValid() {
-		agentConfig, err = agentTLS(in, now)
+		agentConfig, err = agentTLS(in, now())
 		if err != nil {
 			return err
 		}
@@ -118,13 +140,27 @@ func (op *operation) listen(in Input, now time.Time) error {
 		scheme = "https"
 	}
 	op.startup = startup{bind: bind, console: scheme + "://" + net.JoinHostPort(host, strconv.Itoa(port)) + "/", agent: "disabled"}
+	var agent net.Listener
 	if agentConfig != nil {
-		agent, err := net.Listen("tcp", in.AgentListen.String())
+		agent, err = net.Listen("tcp", in.AgentListen.String())
 		if err != nil {
 			listener.Close()
 			return errors.New("could not bind the Agent listener")
 		}
 		op.startup.agent = "mTLS " + agent.Addr().String()
+	}
+	op.state, err = proxystate.Open(in.StateDir, now)
+	if err == nil {
+		err = op.state.Start(deliver)
+	}
+	if err != nil {
+		listener.Close()
+		if agent != nil {
+			agent.Close()
+		}
+		return err
+	}
+	if agent != nil {
 		op.serve(tls.NewListener(agent, agentConfig), http.NotFoundHandler())
 	}
 	op.serve(listener, management)
@@ -162,6 +198,9 @@ func (op *operation) Close() error {
 		op.workers.Wait()
 		if errors.Is(context.Cause(op.ctx), errListener) {
 			op.closeErr = errors.Join(op.closeErr, errListener)
+		}
+		if op.state != nil {
+			op.closeErr = errors.Join(op.closeErr, op.state.Close())
 		}
 		if op.lock.Close() != nil {
 			op.closeErr = errors.Join(op.closeErr, errors.New("could not close proxy state lock"))

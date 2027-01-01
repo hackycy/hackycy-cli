@@ -30,6 +30,7 @@ var approvedPackageInventory = []string{
 	"internal/logging",
 	"internal/processprobe",
 	"internal/proxyapi",
+	"internal/proxystate",
 	"internal/sevenzipmanifest",
 	"internal/sevenzipruntime",
 	"internal/terminal",

@@ -68,7 +68,7 @@ func TestStartupRejectsReadOnlyInstanceDirectory(t *testing.T) {
 func TestDirectoryAliasSharesStateLock(t *testing.T) {
 	dir := t.TempDir()
 	realState := filepath.Join(dir, "state")
-	child := filepath.Join(realState, "child")
+	child := filepath.Join(realState, "https") // Pre-provisioned TLS directory in an otherwise fresh state.
 	if err := os.MkdirAll(child, 0700); err != nil {
 		t.Fatal(err)
 	}

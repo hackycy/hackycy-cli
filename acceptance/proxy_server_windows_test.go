@@ -62,3 +62,11 @@ func broadProxyDACL(t *testing.T, path string) {
 		t.Fatal(err)
 	}
 }
+
+func checkControlPermissions(t *testing.T, dir string, files ...string) {
+	t.Helper()
+	mustStore(t, windowsacl.VerifyPrivateDirectory(dir))
+	for _, file := range files {
+		mustStore(t, windowsacl.VerifyPrivatePath(filepath.Join(dir, file)))
+	}
+}

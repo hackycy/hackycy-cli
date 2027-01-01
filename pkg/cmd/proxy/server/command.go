@@ -22,6 +22,7 @@ type Input struct {
 	InstanceDir string
 	CaddyAdmin  string
 	AgentListen netip.AddrPort
+	ResetAdmin  string
 }
 
 type Options struct {
@@ -45,6 +46,9 @@ func NewCmdServer(factory *cmdutil.Factory, runF func(*Options) error) *cobra.Co
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if factory == nil || factory.Terminal == nil || factory.Logging == nil || factory.Now == nil {
 				return errors.New("proxy server Factory is incomplete")
+			}
+			if cmd.Flags().Changed("reset-admin") && input.ResetAdmin == "" {
+				return errors.New("--reset-admin requires a username")
 			}
 			parsed, err := strconv.ParseUint(port, 10, 16)
 			if err != nil {
@@ -74,6 +78,7 @@ func NewCmdServer(factory *cmdutil.Factory, runF func(*Options) error) *cobra.Co
 	flags := cmd.Flags()
 	flags.StringVarP(&address, "address", "a", "127.0.0.1", "Management bind address (default 127.0.0.1, HTTPS required off loopback)")
 	flags.StringVarP(&port, "port", "p", "1206", "Management port (default 1206, 0 selects a free port)")
+	flags.StringVar(&input.ResetAdmin, "reset-admin", "", "Reset an existing administrator on a local terminal and exit")
 	flags.StringVar(&input.StateDir, "state-dir", "", "Server state directory")
 	flags.StringVar(&input.InstanceDir, "instance-dir", "", "Local Caddy instance directory")
 	flags.StringVar(&input.CaddyAdmin, "caddy-admin", "http://127.0.0.1:2019", "Caddy admin loopback URL or private unix:///path")
