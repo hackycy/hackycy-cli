@@ -28,32 +28,32 @@
 )
 ```
 
-- [完整记录](03-caddy-certificate-selection.txt)只清理了行尾空白。2027-01-01 05:05:52 UTC 起，macOS 26.5.1、Darwin 25.5.0 arm64、Go 1.27.5。Caddy 发行包 SHA-512 校验通过，二进制 SHA-256 为 `151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd`，版本 `v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=`，136 个标准模块。Pebble 和 pebble-challtestsrv 均为 v2.10.3。
-- 可将两个变量指向自备二进制绝对路径，DNS 工具须与 Pebble 同目录。缺 Caddy 跳过整组，缺 Pebble 跳过三个自动签发分支。复测核对构建、全部[六个分支](03-caddy-certificate-selection.txt#L418)与逐项观测。`borrows-wildcard` 两项的 PASS 表示复现了标为 `UNSUPPORTED` 的失败。新构建若行为变化，应重判并另留记录。
+- [完整记录](03-caddy-certificate-selection.txt)只清理了行尾空白。2027-01-01 05:15:02 UTC 起，macOS 26.5.1、Darwin 25.5.0 arm64、Go 1.27.5。Caddy 发行包 SHA-512 校验通过，二进制 SHA-256 为 `151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd`，版本 `v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=`，136 个标准模块。Pebble 和 pebble-challtestsrv 均为 v2.10.3。
+- 可将两个变量指向自备二进制绝对路径，DNS 工具须与 Pebble 同目录。缺 Caddy 跳过整组，缺 Pebble 跳过三个自动签发分支。复测核对构建、全部[六个分支](03-caddy-certificate-selection.txt#L410)与逐项观测。`borrows-wildcard` 两项的 PASS 表示复现了标为 `UNSUPPORTED` 的失败。新构建若行为变化，应重判并另留记录。
 - 每个分支使用独立临时目录、HOME、XDG 目录、回环监听、Unix 管理套接字和两个记录请求的后端。以 `caddy run --config current.json` 加载已有通配证书及仅 HTTP 精确名。变更携根 ETag 整版写入并核对完整读回。测试显式配置路由和证书自动管理，关闭隐式 HTTPS 配置及配置自动保存。
 - 实验域为 `selection.test`。DNS 工具仅供 Pebble 解析到 127.0.0.1。Caddy 的 ACME 主、测试地址均指向本次 Pebble，只用 HTTP-01。禁用授权复用、随机等待及随机拒绝有效 nonce，保持真实验证。回环转发器按挑战路径暂停同一轮请求，记录摘要，放行时保留名称和路径、改用 Caddy 的 HTTP 端口。Pebble 签发 30 秒证书，Caddy 每秒检查，续期窗口比例 0.75。
-- **本机选证**直拨实例并指定 SNI。**入口信任**由同机另一客户端按域名发起连接，拨号固定到该回环监听，信任本次已有自签叶证书和 Pebble 根，核对名称、有效期、链及叶证书。两端都新建连接，不恢复 TLS 会话。自动证书另按序列号向 Pebble 核对 Valid 和证书原文。下文指纹为叶证书 DER 的 SHA-256 前 12 位。
+- **本机选证**直拨实例并指定 SNI。**入口信任**由同机另一客户端按域名发起连接，拨号固定到该回环监听，信任本次已有自签叶证书和 Pebble 根，核对名称、有效期、链及叶证书。两端都新建连接，不恢复 TLS 会话。放行挑战后每 100 毫秒重新握手，首次签发的正向分支不允许出现通配证书，续期只允许旧精确证书过渡到新精确证书。自动证书另按序列号向 Pebble 核对 Valid 和证书原文。下文指纹为叶证书 DER 的 SHA-256 前 12 位。
 - **业务**发送 `GET /Docs/a%2Fb?x=2&x=1`，不跟随跳转。检查响应、Location 和两个后端的请求增量。转发时还核对节点、方法及原始请求目标。下表名称均省略 `.selection.test`，计数顺序为精确、通配。除明确写出的 308 外，所有收到的 HTTP 响应均无 Location。握手失败时没有 HTTP 响应，无法验证入口信任。
 
 ## 精确名与通配符
 
 | 组合与期望 | 本机 SNI 与入口实测 | 业务实测及判定 |
 | --- | --- | --- |
-| [仅 HTTP 的 plain](03-caddy-certificate-selection.txt#L142) 只允许明文业务，精确 SNI 用 `drop` | plain 两次 TLS 握手均收到对端 internal error。未占用的 other 两次均为通配证书 5ff99f5ce537，入口信任 | plain HTTP 200（1,0），HTTPS（0,0）。other HTTPS 200（0,1）。通过 |
-| [默认选证，自动 RSA](03-caddy-certificate-selection.txt#L219) 待签发不得借证 | app 待签发时两端均为通配证书 a75c6af286f1，入口信任。签发后换为精确证书 e841e67e9c76，入口信任 | 等待时 HTTP 308（0,0），HTTPS 已经 200（1,0）。签发后 HTTPS 200（1,0）。**待签发隔离失败** |
-| [精确 SNI 筛选 ECDSA，自动 P-256](03-caddy-certificate-selection.txt#L267) 期望同上 | app 待签发时两端均为通配证书 4c3fff955498，入口信任。签发后换为精确证书 be7dab464bfa，入口信任 | 等待时 HTTP 308（0,0），HTTPS 已经 200（1,0）。签发后 HTTPS 200（1,0）。**待签发隔离失败** |
+| [仅 HTTP 的 plain](03-caddy-certificate-selection.txt#L142) 只允许明文业务，精确 SNI 用 `drop` | plain 两次 TLS 握手均收到对端 internal error。未占用的 other 两次均为通配证书 7a9206a68784，入口信任 | plain HTTP 200（1,0），HTTPS（0,0）。other HTTPS 200（0,1）。通过 |
+| [默认选证，自动 RSA](03-caddy-certificate-selection.txt#L217) 待签发不得借证 | app 待签发时两端均为通配证书 5e277204fd97，入口信任。签发后换为精确证书 abf57cc28c56，入口信任 | 等待时 HTTP 308（0,0），HTTPS 已经 200（1,0）。签发后 HTTPS 200（1,0）。**待签发隔离失败** |
+| [精确 SNI 筛选 ECDSA，自动 P-256](03-caddy-certificate-selection.txt#L263) 期望同上 | app 待签发时两端均为通配证书 1a9f02630f64，入口信任。签发后换为精确证书 6d42a18d7379，入口信任 | 等待时 HTTP 308（0,0），HTTPS 已经 200（1,0）。签发后 HTTPS 200（1,0）。**待签发隔离失败** |
 
 ### 精确 SNI 筛选 RSA，自动 RSA-2048
 
-[同一实例](03-caddy-certificate-selection.txt#L282) PID 7718，HTTP 57485、HTTPS 57486。已有证书只有 ECDSA 的 `*.selection.test`。加精确项后保留 `certificates.automate`，为 app 单独设置 `certificate_selection.public_key_algorithm=rsa`。other 始终作为未占用的代表名。
+[同一实例](03-caddy-certificate-selection.txt#L278) PID 17472，HTTP 62428、HTTPS 62429。已有证书只有 ECDSA 的 `*.selection.test`。加精确项后保留 `certificates.automate`，为 app 单独设置 `certificate_selection.public_key_algorithm=rsa`。other 始终作为未占用的代表名。
 
 | 时点与期望 | 本机 SNI 与入口实测 | 业务实测及判定 |
 | --- | --- | --- |
-| [新增前](03-caddy-certificate-selection.txt#L285) 验证原覆盖 | app 两端均为通配证书 662ecd94d4e9，入口信任 | HTTPS 200（0,1） |
-| [暂停首次验证](03-caddy-certificate-selection.txt#L319) 不借证、不降级 | app 两次 TLS 握手均收到对端 internal error。other 两端仍为 662ecd94d4e9，入口信任 | app HTTPS（0,0），HTTP 由精确规则返回 308 到 `https://app.selection.test:57486/Docs/a%2Fb?x=2&x=1`（0,0）。other HTTPS 200（0,1）。通过 |
-| [放行并签发](03-caddy-certificate-selection.txt#L329) 选自己的证书 | Pebble 和两端均为 800baaa52848，仅含 app 精确 SAN，入口信任，到期 05:06:23 UTC | HTTPS 200（1,0），HTTP 保持相同 308（0,0）。通过 |
-| [关闭强制跳转](03-caddy-certificate-selection.txt#L358) 双协议转发 | app 两端仍为 800baaa52848，other 两端仍为 662ecd94d4e9，入口均信任 | app HTTP 和 HTTPS 各 200（1,0），other HTTPS 200（0,1）。通过 |
-| [停用后保留自动管理](03-caddy-certificate-selection.txt#L391) 验证和续期继续，禁止新业务 | 05:05:55.010 读回停用。05:06:02.412 收到另一挑战，暂停时两端仍为旧精确证书。放行后 05:06:02.943 核实新证书 67c8b9ced853，到期推至 05:06:31。两端一致，入口信任 | 精确名在停用后和续期后 HTTP、HTTPS 均为 404，挑战暂停时 HTTPS 也是 404。整段两后端计数不变。随后 other 仍选原通配证书，入口信任，HTTPS 200（0,1）。通过 |
+| [新增前](03-caddy-certificate-selection.txt#L281) 验证原覆盖 | app 两端均为通配证书 66be938aad15，入口信任 | HTTPS 200（0,1） |
+| [暂停首次验证](03-caddy-certificate-selection.txt#L313) 不借证、不降级 | app 两次 TLS 握手均收到对端 internal error。other 两端仍为 66be938aad15，入口信任 | app HTTPS（0,0），HTTP 由精确规则返回 308 到 `https://app.selection.test:62429/Docs/a%2Fb?x=2&x=1`（0,0）。other HTTPS 200（0,1）。通过 |
+| [放行并签发](03-caddy-certificate-selection.txt#L323) 选自己的证书 | Pebble 和两端均为 87eb4eefcd29，仅含 app 精确 SAN，入口信任，到期 05:15:33 UTC | HTTPS 200（1,0），HTTP 保持相同 308（0,0）。通过 |
+| [关闭强制跳转](03-caddy-certificate-selection.txt#L350) 双协议转发 | app 两端仍为 87eb4eefcd29，other 两端仍为 66be938aad15，入口均信任 | app HTTP 和 HTTPS 各 200（1,0），other HTTPS 200（0,1）。通过 |
+| [停用后保留自动管理](03-caddy-certificate-selection.txt#L381) 验证和续期继续，禁止新业务 | 05:15:05.182 读回停用。05:15:12.514 收到另一挑战，暂停时两端仍为旧精确证书。放行后 05:15:13.047 核实新证书 1043dcdedac4，到期推至 05:15:41。两端一致，入口信任 | 精确名在停用后、挑战暂停时和续期后 HTTP、HTTPS 均为 404。整段两后端计数不变。随后 other 仍选原通配证书，入口信任，HTTPS 200（0,1）。通过 |
 
 ## 协议和端口
 
@@ -61,10 +61,10 @@
 
 | 操作 | 实测结果 |
 | --- | --- |
-| [端口对照](03-caddy-certificate-selection.txt#L155) 正常请求 other，再在 Host 声明 `:8443` | HTTP 57366 正常返回 308 至 `https://other.selection.test:57367/Docs/a%2Fb?x=2&x=1`。冲突时 plain 的 HTTP 转发、other 的 HTTP 跳转及 HTTPS 转发均改为 421。HTTPS 仍在本机和入口出示 dcf64d3b3f18，入口信任 |
-| [SNI 与 Host 不同](03-caddy-certificate-selection.txt#L168) 用 other 握手，声明 plain | 两端选 dcf64d3b3f18，入口信任 other，HTTP 421 |
-| [错投监听](03-caddy-certificate-selection.txt#L173) 明文到 57380，TLS 到 57379 | 前者 400，无 TLS。后者本机收到非 TLS 记录，域名客户端报告 HTTPS 请求收到明文 HTTP 响应，没有可验证证书或成功的 HTTPS 响应 |
-| [绝对形式](03-caddy-certificate-selection.txt#L181) 明文声明 https，TLS 声明 http，端口均正确 | 均为 421。明文无 TLS，TLS 两端均选 771e81072031，入口信任 |
+| [端口对照](03-caddy-certificate-selection.txt#L155) 正常请求 other，再在 Host 声明 `:8443` | HTTP 62313 正常返回 308 至 `https://other.selection.test:62314/Docs/a%2Fb?x=2&x=1`。冲突时 plain 的 HTTP 转发、other 的 HTTP 跳转及 HTTPS 转发均改为 421。HTTPS 仍在本机和入口出示 be774ba68d88，入口信任 |
+| [SNI 与 Host 不同](03-caddy-certificate-selection.txt#L168) 用 other 握手，声明 plain | 两端选 be774ba68d88，入口信任 other，HTTP 421 |
+| [错投监听](03-caddy-certificate-selection.txt#L173) 明文到 62327，TLS 到 62326 | 前者 400，无 TLS。后者本机收到非 TLS 记录，域名客户端报告 HTTPS 请求收到明文 HTTP 响应，没有可验证证书或成功的 HTTPS 响应 |
+| [绝对形式](03-caddy-certificate-selection.txt#L181) 明文声明 https，TLS 声明 http，端口均正确 | 均为 421。明文无 TLS，TLS 两端均选 5eafa663e7ee，入口信任 |
 
 ## 交接范围
 

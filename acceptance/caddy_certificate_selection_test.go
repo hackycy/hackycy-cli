@@ -37,22 +37,22 @@ func TestCaddyCertificateSelection(t *testing.T) {
 		site := startSelectionSite(t, binary)
 		site.https(t, "other.selection.test", site.wildcard, 200, "wildcard")
 		site.http(t, "plain.selection.test", 200, "exact", "")
-		site.https(t, "plain.selection.test", nil, 0, "")
+		site.https(t, "plain.selection.test", nil, noHTTPResponse, "")
 	})
 	t.Run("port", func(t *testing.T) {
 		site := startSelectionSite(t, binary)
 		const name = "other.selection.test"
-		site.request(t, "http", site.clear, "plain.selection.test", "plain.selection.test:8443", nil, 421, "", "")
-		site.request(t, "https", site.secure, name, name+":8443", site.wildcard, 421, "", "")
+		site.request(t, "http", site.clear, "plain.selection.test", "plain.selection.test:8443", selectionResult{status: 421})
+		site.request(t, "https", site.secure, name, name+":8443", selectionResult{status: 421, cert: site.wildcard})
 		site.http(t, name, 308, "", "https://"+name+":"+portOf(site.secure)+selectionURI)
-		site.request(t, "http", site.clear, name, name+":8443", nil, 421, "", "")
-		site.request(t, "https", site.secure, name, "plain.selection.test:"+portOf(site.secure), site.wildcard, 421, "", "")
+		site.request(t, "http", site.clear, name, name+":8443", selectionResult{status: 421})
+		site.request(t, "https", site.secure, name, "plain.selection.test:"+portOf(site.secure), selectionResult{status: 421, cert: site.wildcard})
 	})
 	t.Run("protocol", func(t *testing.T) {
 		site := startSelectionSite(t, binary)
 		const name = "other.selection.test"
-		site.request(t, "http", site.secure, name, name+":"+portOf(site.secure), nil, 400, "", "")
-		site.request(t, "https", site.clear, name, name+":"+portOf(site.clear), nil, 0, "", "")
+		site.request(t, "http", site.secure, name, name+":"+portOf(site.secure), selectionResult{status: 400})
+		site.request(t, "https", site.clear, name, name+":"+portOf(site.clear), selectionResult{status: noHTTPResponse})
 		site.conflictingScheme(t, site.clear, "https", nil)
 		site.conflictingScheme(t, site.secure, "http", site.wildcard)
 	})
@@ -68,7 +68,7 @@ func TestCaddyCertificateSelection(t *testing.T) {
 			site.https(t, autoName, site.wildcard, 200, "exact")
 			t.Log("UNSUPPORTED: pending exact SNI used wildcard certificate")
 			release()
-			issued := ca.waitCertificate(t, site, nil)
+			issued := ca.waitCertificate(t, site, site.wildcard)
 			site.https(t, autoName, issued, 200, "exact")
 			if policy == "same-algorithm" && issued.PublicKeyAlgorithm != site.wildcard.PublicKeyAlgorithm {
 				t.Fatal("expected two ECDSA certificates")
@@ -83,7 +83,7 @@ func TestCaddyCertificateSelection(t *testing.T) {
 		release := ca.waitPending(t, time.Time{})
 		site.http(t, autoName, 308, "", "https://"+autoName+":"+portOf(site.secure)+selectionURI)
 		site.https(t, "other.selection.test", site.wildcard, 200, "wildcard")
-		site.https(t, autoName, nil, 0, "")
+		site.https(t, autoName, nil, noHTTPResponse, "")
 		release()
 		issued := ca.waitCertificate(t, site, nil)
 		if issued.PublicKeyAlgorithm != x509.RSA || site.wildcard.PublicKeyAlgorithm != x509.ECDSA {
@@ -102,6 +102,7 @@ func TestCaddyCertificateSelection(t *testing.T) {
 		site.http(t, autoName, 404, "", "")
 		site.https(t, autoName, issued, 404, "")
 		resume := ca.waitPending(t, disabled)
+		site.http(t, autoName, 404, "", "")
 		site.https(t, autoName, issued, 404, "")
 		resume()
 		renewed := ca.waitCertificate(t, site, issued)
@@ -191,31 +192,39 @@ func (s *selectionSite) config(step string) string {
 		}
 	}
 	const guard = `{"match":[{"vars_regexp":{"{http.request.orig_uri}":{"pattern":"(?i)^%s://"}}},{"not":[{"vars":{"{http.request.port}":["{http.request.local.port}"]}}]}],"handle":[{"handler":"static_response","status_code":421}]}`
+	clear := fmt.Sprintf(`{"listen":[%q],"automatic_https":{"disable":true},"routes":[%s,%s
+        {"match":[{"host":["plain.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":%q}]}]},
+        {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
+            "headers":{"Location":["https://{http.request.host}:%s{http.request.uri}"]}}]}
+    ]}`, s.clear, fmt.Sprintf(guard, "https"), clearRoute, s.exactAddr, portOf(s.secure))
+	secure := fmt.Sprintf(`{"listen":[%q],"automatic_https":{"disable":true},"protocols":["h1"],
+        "strict_sni_host":true,"tls_connection_policies":[{"match":{"sni":["plain.selection.test"]},"drop":true},%s{}],
+        "routes":[%s,%s
+            {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":%q}]}]}
+        ]
+    }`, s.secure, selection, fmt.Sprintf(guard, "http"), secureRoute, s.wildAddr)
 	return fmt.Sprintf(`{
         "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
         "apps":{
-            "tls":{"automation":{"renew_interval":"1s"%[7]s},"certificates":{%[8]s"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}},
-            "http":{"servers":{
-                "clear":{"listen":[%[1]q],"automatic_https":{"disable":true},"routes":[%[5]s,%[11]s
-                    {"match":[{"host":["plain.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":%[3]q}]}]},
-                    {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"static_response","status_code":308,
-                        "headers":{"Location":["https://{http.request.host}:%[6]s{http.request.uri}"]}}]}
-                ]},
-                "secure":{"listen":[%[2]q],"automatic_https":{"disable":true},"protocols":["h1"],
-                    "strict_sni_host":true,"tls_connection_policies":[{"match":{"sni":["plain.selection.test"]},"drop":true},%[10]s{}],
-                    "routes":[%[12]s,%[9]s
-                        {"match":[{"host":["*.selection.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":%[4]q}]}]}
-                    ]}
-            }}
+            "tls":{"automation":{"renew_interval":"1s"%s},"certificates":{%s"load_files":[{"certificate":"wildcard/cert.pem","key":"wildcard/key.pem"}]}},
+            "http":{"servers":{"clear":%s,"secure":%s}}
         }
-    }`, s.clear, s.secure, s.exactAddr, s.wildAddr, fmt.Sprintf(guard, "https"), portOf(s.secure), automation, automate, secureRoute, selection, clearRoute, fmt.Sprintf(guard, "http"))
+    }`, automation, automate, clear, secure)
 }
 
+type selectionResult struct {
+	cert     *x509.Certificate
+	status   int
+	backend  string
+	location string
+}
+
+const noHTTPResponse = 0
 const selectionURI = "/Docs/a%2Fb?x=2&x=1"
 
 func (s *selectionSite) http(t *testing.T, host string, status int, backend, location string) {
 	t.Helper()
-	s.request(t, "http", s.clear, host, host+":"+portOf(s.clear), nil, status, backend, location)
+	s.request(t, "http", s.clear, host, host+":"+portOf(s.clear), selectionResult{status: status, backend: backend, location: location})
 }
 
 func portOf(addr string) string {
@@ -225,7 +234,7 @@ func portOf(addr string) string {
 
 func (s *selectionSite) https(t *testing.T, host string, cert *x509.Certificate, status int, backend string) {
 	t.Helper()
-	s.request(t, "https", s.secure, host, host+":"+portOf(s.secure), cert, status, backend, "")
+	s.request(t, "https", s.secure, host, host+":"+portOf(s.secure), selectionResult{cert: cert, status: status, backend: backend})
 }
 
 func (s *selectionSite) handshake(addr, host string) (*x509.Certificate, error) {
@@ -241,27 +250,44 @@ func (s *selectionSite) handshake(addr, host string) (*x509.Certificate, error) 
 	return state.PeerCertificates[0], nil
 }
 
-func (s *selectionSite) request(t *testing.T, scheme, addr, host, authority string, cert *x509.Certificate, status int, backend, location string) {
+func (s *selectionSite) verifyLocal(t *testing.T, addr, host string, cert *x509.Certificate) {
+	t.Helper()
+	leaf, err := s.handshake(addr, host)
+	if err != nil {
+		t.Logf("local %s SNI=%s error=%v", addr, host, err)
+		var header tls.RecordHeaderError
+		if addr == s.clear {
+			if !errors.As(err, &header) || string(header.RecordHeader[:]) != "HTTP/" {
+				t.Fatal(err)
+			}
+		} else if cert != nil || !strings.Contains(err.Error(), "remote error: tls: internal error") {
+			t.Fatalf("unexpected local handshake: %v", err)
+		}
+	} else {
+		t.Logf("local %s SNI=%s leaf=%x SAN=%s key=%s issuer=%q validity=%s to %s", addr, host, sha256.Sum256(leaf.Raw), leaf.DNSNames, leaf.PublicKeyAlgorithm, leaf.Issuer, leaf.NotBefore, leaf.NotAfter)
+		if cert == nil || !leaf.Equal(cert) {
+			t.Fatal("unexpected local certificate")
+		}
+	}
+}
+
+func verifySelectionEntry(t *testing.T, state *tls.ConnectionState, host string, cert *x509.Certificate) {
+	t.Helper()
+	if state == nil || len(state.PeerCertificates) == 0 {
+		t.Fatal("missing entry certificate")
+	}
+	leaf := state.PeerCertificates[0]
+	t.Logf("entry SNI=%s leaf=%x verified=%t resumed=%t", state.ServerName, sha256.Sum256(leaf.Raw), len(state.VerifiedChains) > 0, state.DidResume)
+	if state.ServerName != host || state.DidResume || len(state.VerifiedChains) == 0 || cert == nil || !leaf.Equal(cert) {
+		t.Fatal("unexpected entry certificate")
+	}
+}
+
+func (s *selectionSite) request(t *testing.T, scheme, addr, host, authority string, want selectionResult) {
 	t.Helper()
 	beforeExact, beforeWild := s.exactHits.Load(), s.wildHits.Load()
 	if scheme == "https" {
-		leaf, err := s.handshake(addr, host)
-		if err != nil {
-			t.Logf("local %s SNI=%s error=%v", addr, host, err)
-			var header tls.RecordHeaderError
-			if addr == s.clear {
-				if !errors.As(err, &header) || string(header.RecordHeader[:]) != "HTTP/" {
-					t.Fatal(err)
-				}
-			} else if cert != nil || !strings.Contains(err.Error(), "remote error: tls: internal error") {
-				t.Fatalf("unexpected local handshake: %v", err)
-			}
-		} else {
-			t.Logf("local %s SNI=%s leaf=%x SAN=%s key=%s issuer=%q validity=%s to %s", addr, host, sha256.Sum256(leaf.Raw), leaf.DNSNames, leaf.PublicKeyAlgorithm, leaf.Issuer, leaf.NotBefore, leaf.NotAfter)
-			if cert == nil || !leaf.Equal(cert) {
-				t.Fatal("unexpected local certificate")
-			}
-		}
+		s.verifyLocal(t, addr, host, want.cert)
 	}
 	client := caddyClient("")
 	tr := client.Transport.(*http.Transport)
@@ -275,38 +301,48 @@ func (s *selectionSite) request(t *testing.T, scheme, addr, host, authority stri
 	}
 	req.Host = authority
 	resp, err := client.Do(req)
+	if err == nil {
+		defer resp.Body.Close()
+	}
 	exact, wild := s.exactHits.Load()-beforeExact, s.wildHits.Load()-beforeWild
 	t.Logf("%s entry %s -> %s Host=%s backend delta exact=%d wildcard=%d", time.Now().UTC(), req.URL, addr, authority, exact, wild)
-	if (exact != 0 || wild != 0) && backend == "" || backend == "exact" && (exact != 1 || wild != 0) || backend == "wildcard" && (exact != 0 || wild != 1) {
-		t.Fatalf("expected backend %q", backend)
+	var wantExact, wantWild int64
+	switch want.backend {
+	case "exact":
+		wantExact = 1
+	case "wildcard":
+		wantWild = 1
+	case "":
+	default:
+		t.Fatalf("unknown backend %q", want.backend)
+	}
+	if exact != wantExact || wild != wantWild {
+		t.Fatalf("expected backend %q", want.backend)
 	}
 	if err != nil {
 		t.Logf("entry TLS: %v", err)
 		if addr == s.clear && scheme == "https" && errors.Is(err, http.ErrSchemeMismatch) {
 			return
 		}
-		if status != 0 || !strings.Contains(err.Error(), "remote error: tls: internal error") {
+		if want.status != noHTTPResponse || !strings.Contains(err.Error(), "remote error: tls: internal error") {
 			t.Fatal(err)
 		}
 		return
 	}
-	defer resp.Body.Close()
-	if resp.TLS != nil {
-		state := resp.TLS
-		leaf := state.PeerCertificates[0]
-		t.Logf("entry SNI=%s leaf=%x verified=%t resumed=%t", state.ServerName, sha256.Sum256(leaf.Raw), len(state.VerifiedChains) > 0, state.DidResume)
-		if state.DidResume || len(state.VerifiedChains) == 0 || cert == nil || !leaf.Equal(cert) {
-			t.Fatal("unexpected entry certificate")
-		}
+	if scheme == "https" {
+		verifySelectionEntry(t, resp.TLS, host, want.cert)
 	}
-	if host == autoName && status == 308 && resp.Header.Get("X-T03-Owner") != "exact" {
+	if host == autoName && want.status == 308 && resp.Header.Get("X-T03-Owner") != "exact" {
 		t.Fatal("missing exact redirect")
 	}
 	body, err := io.ReadAll(resp.Body)
 	t.Logf("response=%d Location=%q redirect-owner=%q body=%q", resp.StatusCode, resp.Header.Values("Location"), resp.Header.Get("X-T03-Owner"), body)
-	if err != nil || resp.StatusCode != status || resp.Header.Get("Location") != location || len(resp.Header.Values("Location")) > 1 || (location == "" && len(resp.Header.Values("Location")) != 0) ||
-		backend != "" && string(body) != backend+" GET "+selectionURI {
-		t.Fatalf("want status=%d backend=%q Location=%q, read error=%v", status, backend, location, err)
+	locations := resp.Header.Values("Location")
+	if (want.location == "" && len(locations) != 0) || (want.location != "" && (len(locations) != 1 || locations[0] != want.location)) {
+		t.Fatalf("want Location %q", want.location)
+	}
+	if err != nil || resp.StatusCode != want.status || want.backend != "" && string(body) != want.backend+" GET "+selectionURI {
+		t.Fatalf("want status=%d backend=%q, read error=%v", want.status, want.backend, err)
 	}
 }
 
@@ -442,7 +478,15 @@ func (ca *selectionCA) waitCertificate(t *testing.T, s *selectionSite, previous 
 	deadline := time.Now().Add(40 * time.Second)
 	for {
 		leaf, err := s.handshake(s.secure, autoName)
-		if err == nil && len(leaf.DNSNames) == 1 && leaf.DNSNames[0] == autoName && (previous == nil || !previous.Equal(leaf)) {
+		// Until issuance only the explicitly observed previous leaf is allowed.
+		// With no previous leaf, the isolated name must keep rejecting TLS.
+		if err != nil && (previous != nil || !strings.Contains(err.Error(), "remote error: tls: internal error")) {
+			t.Fatalf("unexpected handshake while waiting for %s: %v", autoName, err)
+		}
+		if err == nil && (previous == nil || !previous.Equal(leaf)) {
+			if len(leaf.DNSNames) != 1 || leaf.DNSNames[0] != autoName {
+				t.Fatalf("unexpected certificate while waiting for %s: SAN=%s leaf=%x", autoName, leaf.DNSNames, sha256.Sum256(leaf.Raw))
+			}
 			resp, err := ca.client.Get(ca.admin + "/cert-status-by-serial/" + leaf.SerialNumber.Text(16))
 			if err != nil {
 				t.Fatal(err)
@@ -476,21 +520,14 @@ func (s *selectionSite) conflictingScheme(t *testing.T, addr, declared string, c
 	if cert == nil {
 		conn, err = net.DialTimeout("tcp", addr, 3*time.Second)
 	} else {
-		leaf, err := s.handshake(addr, name)
-		if err != nil || !leaf.Equal(cert) {
-			t.Fatalf("wrong local certificate: %v", err)
-		}
-		t.Logf("local %s SNI=%s leaf=%x", addr, name, sha256.Sum256(leaf.Raw))
+		s.verifyLocal(t, addr, name, cert)
 		entry, err := tls.DialWithDialer(&net.Dialer{Timeout: 3 * time.Second}, "tcp", addr, &tls.Config{ServerName: name, RootCAs: s.roots})
 		if err != nil {
 			t.Fatal(err)
 		}
 		conn = entry
 		state := entry.ConnectionState()
-		if state.DidResume || len(state.VerifiedChains) == 0 || !state.PeerCertificates[0].Equal(cert) {
-			t.Fatal("wrong entry certificate")
-		}
-		t.Logf("entry SNI=%s verified leaf=%x", state.ServerName, sha256.Sum256(state.PeerCertificates[0].Raw))
+		verifySelectionEntry(t, &state, name, cert)
 	}
 	if err != nil {
 		t.Fatal(err)
