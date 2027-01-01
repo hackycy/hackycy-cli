@@ -1,0 +1,276 @@
+=== RUN   TestCaddyForwardingErrorEvidence
+    caddy_forwarding_error_evidence_test.go:34: 2027-01-01T06:00:18Z darwin/arm64 go1.27.5 binary sha256=151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd
+    caddy_forwarding_error_evidence_test.go:34: caddy version: v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
+    caddy_forwarding_error_evidence_test.go:34: caddy list-modules: admin.api.load
+        admin.api.metrics
+        admin.api.pki
+        admin.api.reverse_proxy
+        caddy.adapters.caddyfile
+        caddy.config_loaders.http
+        caddy.filesystems
+        caddy.listeners.http_redirect
+        caddy.listeners.proxy_protocol
+        caddy.listeners.tls
+        caddy.logging.cores.mock
+        caddy.logging.encoders.append
+        caddy.logging.encoders.console
+        caddy.logging.encoders.filter
+        caddy.logging.encoders.filter.cookie
+        caddy.logging.encoders.filter.delete
+        caddy.logging.encoders.filter.hash
+        caddy.logging.encoders.filter.ip_mask
+        caddy.logging.encoders.filter.multi_regexp
+        caddy.logging.encoders.filter.query
+        caddy.logging.encoders.filter.regexp
+        caddy.logging.encoders.filter.rename
+        caddy.logging.encoders.filter.replace
+        caddy.logging.encoders.filter.set_cookie
+        caddy.logging.encoders.journald
+        caddy.logging.encoders.json
+        caddy.logging.writers.discard
+        caddy.logging.writers.file
+        caddy.logging.writers.net
+        caddy.logging.writers.stderr
+        caddy.logging.writers.stdout
+        caddy.network_proxy.none
+        caddy.network_proxy.url
+        caddy.storage.file_system
+        events
+        http
+        http.authentication.hashes.argon2id
+        http.authentication.hashes.bcrypt
+        http.authentication.providers.http_basic
+        http.encoders.gzip
+        http.encoders.zstd
+        http.handlers.acme_server
+        http.handlers.authentication
+        http.handlers.copy_response
+        http.handlers.copy_response_headers
+        http.handlers.encode
+        http.handlers.error
+        http.handlers.file_server
+        http.handlers.headers
+        http.handlers.intercept
+        http.handlers.invoke
+        http.handlers.log_append
+        http.handlers.map
+        http.handlers.metrics
+        http.handlers.push
+        http.handlers.request_body
+        http.handlers.reverse_proxy
+        http.handlers.rewrite
+        http.handlers.static_response
+        http.handlers.subroute
+        http.handlers.templates
+        http.handlers.timeouts
+        http.handlers.tracing
+        http.handlers.vars
+        http.ip_sources.static
+        http.matchers.client_ip
+        http.matchers.expression
+        http.matchers.file
+        http.matchers.header
+        http.matchers.header_regexp
+        http.matchers.host
+        http.matchers.method
+        http.matchers.not
+        http.matchers.path
+        http.matchers.path_regexp
+        http.matchers.protocol
+        http.matchers.query
+        http.matchers.remote_ip
+        http.matchers.tls
+        http.matchers.url_pattern
+        http.matchers.vars
+        http.matchers.vars_regexp
+        http.precompressed.br
+        http.precompressed.gzip
+        http.precompressed.zstd
+        http.reverse_proxy.selection_policies.client_ip_hash
+        http.reverse_proxy.selection_policies.cookie
+        http.reverse_proxy.selection_policies.first
+        http.reverse_proxy.selection_policies.header
+        http.reverse_proxy.selection_policies.ip_hash
+        http.reverse_proxy.selection_policies.least_conn
+        http.reverse_proxy.selection_policies.query
+        http.reverse_proxy.selection_policies.random
+        http.reverse_proxy.selection_policies.random_choose
+        http.reverse_proxy.selection_policies.round_robin
+        http.reverse_proxy.selection_policies.uri_hash
+        http.reverse_proxy.selection_policies.weighted_round_robin
+        http.reverse_proxy.transport.fastcgi
+        http.reverse_proxy.transport.http
+        http.reverse_proxy.upstreams.a
+        http.reverse_proxy.upstreams.multi
+        http.reverse_proxy.upstreams.srv
+        pki
+        tls
+        tls.ca_pool.source.combined
+        tls.ca_pool.source.file
+        tls.ca_pool.source.http
+        tls.ca_pool.source.inline
+        tls.ca_pool.source.pki_intermediate
+        tls.ca_pool.source.pki_root
+        tls.ca_pool.source.storage
+        tls.ca_pool.source.system
+        tls.certificates.automate
+        tls.certificates.load_files
+        tls.certificates.load_folders
+        tls.certificates.load_pem
+        tls.certificates.load_storage
+        tls.client_auth.verifier.leaf
+        tls.ech.publishers.dns
+        tls.get_certificate.http
+        tls.get_certificate.tailscale
+        tls.handshake_match.local_ip
+        tls.handshake_match.not
+        tls.handshake_match.remote_ip
+        tls.handshake_match.sni
+        tls.handshake_match.sni_regexp
+        tls.issuance.acme
+        tls.issuance.internal
+        tls.issuance.zerossl
+        tls.leaf_cert_loader.file
+        tls.leaf_cert_loader.folder
+        tls.leaf_cert_loader.pem
+        tls.leaf_cert_loader.storage
+        tls.permission.http
+        tls.stek.distributed
+        tls.stek.standard
+
+          Standard modules: 136
+=== RUN   TestCaddyForwardingErrorEvidence/websocket
+    caddy_forwarding_error_evidence_test.go:53: pid=45660 cwd=/tmp/TestCaddyForwardingErrorEvidencewebsocket2157102077/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_forwarding_error_evidence_test.go:53: initial GET /config/ -> 200 ETag="/config/ b91cb0607c42e7af" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"shop":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62379"],"logs":{},"routes":[{"handle":[{"defaults":["http"],"destinations":["{request_class}"],"handler":"map","mappings":[{"input":"websocket","outputs":["websocket"]}],"source":"{http.request.header.Upgrade}"},{"early":true,"handler":"log_append","key":"class","value":"{request_class}"},{"handler":"log_append","key":"position","value":"orders"},{"handler":"log_append","key":"target","value":"live"},{"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},{"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},{"handler":"rewrite","strip_path_prefix":"/orders"},{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62378"}]}],"match":[{"host":["shop.forwarding.test"],"path":["/orders/*"]}],"terminal":true},{"handle":[{"defaults":["http"],"destinations":["{request_class}"],"handler":"map","mappings":[{"input":"websocket","outputs":["websocket"]}],"source":"{http.request.header.Upgrade}"},{"early":true,"handler":"log_append","key":"class","value":"{request_class}"},{"handler":"log_append","key":"position","value":"catalog"},{"handler":"log_append","key":"target","value":"live"},{"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},{"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},{"handler":"rewrite","strip_path_prefix":"/catalog"},{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62378"}]}],"match":[{"host":["shop.forwarding.test"],"path":["/catalog/*"]}],"terminal":true}]}}}},"logging":{"logs":{"default":{"exclude":["http.log"]},"events":{"encoder":{"fields":{"request":{"filter":"delete"},"resp_headers":{"filter":"delete"}},"format":"filter","wrap":{"format":"json"}},"include":["http.log"],"writer":{"output":"stdout"}}}}}
+    caddy_forwarding_error_evidence_test.go:54: 2027-01-01T06:00:18.833081Z client position=orders WebSocket 101 echo=verified
+    caddy_forwarding_error_evidence_test.go:57: reload start=2027-01-01T06:00:18.833131Z
+    caddy_forwarding_error_evidence_test.go:57: V11 POST /config/ If-Match="/config/ b91cb0607c42e7af" {
+         "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+         "logging":{"logs":{
+          "default":{"exclude":["http.log"]},
+          "events":{"include":["http.log"],"writer":{"output":"stdout"},
+           "encoder":{"format":"filter","wrap":{"format":"json"},"fields":{"request":{"filter":"delete"},"resp_headers":{"filter":"delete"}}}}
+         }},
+         "apps":{"http":{"servers":{"shop":{"listen":["127.0.0.1:62379"],"automatic_https":{"disable":true},"logs":{},"routes":[{"match":[{"host":["shop.forwarding.test"],"path":["/orders/*"]}],"terminal":true,"handle":[
+         {"handler":"map","source":"{http.request.header.Upgrade}","destinations":["{request_class}"],
+          "mappings":[{"input":"websocket","outputs":["websocket"]}],"defaults":["http"]},
+         {"handler":"log_append","key":"class","value":"{request_class}","early":true},
+         {"handler":"log_append","key":"position","value":"orders"},
+         {"handler":"log_append","key":"target","value":"live"},
+         {"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},
+         {"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},
+         {"handler":"rewrite","strip_path_prefix":"/orders"},
+         {"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62384"}]} ]},{"match":[{"host":["shop.forwarding.test"],"path":["/catalog/*"]}],"terminal":true,"handle":[
+         {"handler":"map","source":"{http.request.header.Upgrade}","destinations":["{request_class}"],
+          "mappings":[{"input":"websocket","outputs":["websocket"]}],"defaults":["http"]},
+         {"handler":"log_append","key":"class","value":"{request_class}","early":true},
+         {"handler":"log_append","key":"position","value":"catalog"},
+         {"handler":"log_append","key":"target","value":"live"},
+         {"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},
+         {"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},
+         {"handler":"rewrite","strip_path_prefix":"/catalog"},
+         {"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62378"}]} ]}]}}}}
+         }
+    caddy_forwarding_error_evidence_test.go:57: V11 POST -> 200
+    caddy_forwarding_error_evidence_test.go:57: reload completed=2027-01-01T06:00:18.839974Z
+    caddy_forwarding_error_evidence_test.go:57: V11 GET /config/ -> 200 ETag="/config/ 3c820fdf022e88ef" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"shop":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62379"],"logs":{},"routes":[{"handle":[{"defaults":["http"],"destinations":["{request_class}"],"handler":"map","mappings":[{"input":"websocket","outputs":["websocket"]}],"source":"{http.request.header.Upgrade}"},{"early":true,"handler":"log_append","key":"class","value":"{request_class}"},{"handler":"log_append","key":"position","value":"orders"},{"handler":"log_append","key":"target","value":"live"},{"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},{"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},{"handler":"rewrite","strip_path_prefix":"/orders"},{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62384"}]}],"match":[{"host":["shop.forwarding.test"],"path":["/orders/*"]}],"terminal":true},{"handle":[{"defaults":["http"],"destinations":["{request_class}"],"handler":"map","mappings":[{"input":"websocket","outputs":["websocket"]}],"source":"{http.request.header.Upgrade}"},{"early":true,"handler":"log_append","key":"class","value":"{request_class}"},{"handler":"log_append","key":"position","value":"catalog"},{"handler":"log_append","key":"target","value":"live"},{"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},{"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},{"handler":"rewrite","strip_path_prefix":"/catalog"},{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62378"}]}],"match":[{"host":["shop.forwarding.test"],"path":["/catalog/*"]}],"terminal":true}]}}}},"logging":{"logs":{"default":{"exclude":["http.log"]},"events":{"encoder":{"fields":{"request":{"filter":"delete"},"resp_headers":{"filter":"delete"}},"format":"filter","wrap":{"format":"json"}},"include":["http.log"],"writer":{"output":"stdout"}}}}}
+    caddy_forwarding_error_evidence_test.go:62: ts=1798783218.839907 host=shop position=orders target=live node="127.0.0.1:62378" class=websocket status=101 upstream_status=101 source=backend stage=upgrade err_id="" elapsed=0.007187s
+    caddy_forwarding_error_evidence_test.go:63: 2027-01-01T06:00:18.840423Z host=shop position=orders target=live node=127.0.0.1:62378 class=established-websocket stage=close-on-reload client=EOF
+    caddy_forwarding_error_evidence_test.go:65: ts=1798783218.840741 host=shop position=orders target=live node="127.0.0.1:62384" class=websocket status=502 upstream_status=0 source=proxy stage=connect err_id="4cvt3guuv" elapsed=0.000154s
+    caddy_forwarding_error_evidence_test.go:66: 2027-01-01T06:00:18.841174Z client position=catalog WebSocket 101 echo=verified
+    caddy_forwarding_error_evidence_test.go:67: ts=1798783218.841260 host=shop position=catalog target=live node="127.0.0.1:62378" class=websocket status=101 upstream_status=101 source=backend stage=upgrade err_id="" elapsed=0.000369s
+    caddy_forwarding_error_evidence_test.go:71: host=shop position=orders class=websocket consecutive_connect_errors=1
+    caddy_conditional_write_test.go:163: Caddy pid=45660 stopped: signal: killed
+=== RUN   TestCaddyForwardingErrorEvidence/shared-trust
+    caddy_forwarding_error_evidence_test.go:76: node=one addr=127.0.0.1:62389 CA_SHA256=aae5bf4621ddc2473876e2925565ecfe5579bb39236f2f3cac196555f0a9419d leaf_SHA256=8e50fa6961854788cd1920dc9de84d2dc669051bfaecd2cad2da1df232781503
+    caddy_forwarding_error_evidence_test.go:76: node=two addr=127.0.0.1:62390 CA_SHA256=bcb5c9b0d27175605da511c54708625edffe14826d89269e0890318f97070e40 leaf_SHA256=fc8991a2d8c212ff6bb96ee21f04e9290bb5ab910b606f2b725bb0ae2eae968b
+    caddy_forwarding_error_evidence_test.go:93: pid=45661 cwd=/tmp/TestCaddyForwardingErrorEvidenceshared-trust1473282522/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_forwarding_error_evidence_test.go:93: initial GET /config/ -> 200 ETag="/config/ 0a3c92a99c2dc1e9" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"shop":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62391"],"logs":{},"routes":[{"handle":[{"defaults":["http"],"destinations":["{request_class}"],"handler":"map","mappings":[{"input":"websocket","outputs":["websocket"]}],"source":"{http.request.header.Upgrade}"},{"early":true,"handler":"log_append","key":"class","value":"{request_class}"},{"handler":"log_append","key":"position","value":"orders"},{"handler":"log_append","key":"target","value":"shared"},{"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},{"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},{"handler":"rewrite","strip_path_prefix":"/orders"},{"handler":"reverse_proxy","load_balancing":{"selection_policy":{"policy":"uri_hash"}},"transport":{"keep_alive":{"enabled":false},"protocol":"http","tls":{"ca":{"pem_files":["V10.pem"],"provider":"file"},"server_name":"service.forwarding.test"},"versions":["1.1"]},"upstreams":[{"dial":"127.0.0.1:62389"},{"dial":"127.0.0.1:62390"}]}],"match":[{"host":["shop.forwarding.test"],"path":["/orders/*"]}],"terminal":true},{"handle":[{"defaults":["http"],"destinations":["{request_class}"],"handler":"map","mappings":[{"input":"websocket","outputs":["websocket"]}],"source":"{http.request.header.Upgrade}"},{"early":true,"handler":"log_append","key":"class","value":"{request_class}"},{"handler":"log_append","key":"position","value":"catalog"},{"handler":"log_append","key":"target","value":"shared"},{"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},{"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},{"handler":"rewrite","strip_path_prefix":"/catalog"},{"handler":"reverse_proxy","load_balancing":{"selection_policy":{"policy":"uri_hash"}},"transport":{"keep_alive":{"enabled":false},"protocol":"http","tls":{"ca":{"pem_files":["V10.pem"],"provider":"file"},"server_name":"service.forwarding.test"},"versions":["1.1"]},"upstreams":[{"dial":"127.0.0.1:62389"},{"dial":"127.0.0.1:62390"}]}],"match":[{"host":["shop.forwarding.test"],"path":["/catalog/*"]}],"terminal":true}]}}}},"logging":{"logs":{"default":{"exclude":["http.log"]},"events":{"encoder":{"fields":{"request":{"filter":"delete"},"resp_headers":{"filter":"delete"}},"format":"filter","wrap":{"format":"json"}},"include":["http.log"],"writer":{"output":"stdout"}}}}}
+    caddy_forwarding_error_evidence_test.go:94: ts=1798783218.872213 host=shop position=orders target=shared node="127.0.0.1:62389" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.001046s
+    caddy_forwarding_error_evidence_test.go:95: ts=1798783218.873003 host=shop position=catalog target=shared node="127.0.0.1:62389" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.000602s
+    caddy_forwarding_error_evidence_test.go:95: ts=1798783218.876141 host=shop position=catalog target=shared node="127.0.0.1:62389" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.002972s
+    caddy_forwarding_error_evidence_test.go:95: ts=1798783218.876896 host=shop position=catalog target=shared node="127.0.0.1:62389" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.000572s
+    caddy_forwarding_error_evidence_test.go:95: ts=1798783218.877598 host=shop position=catalog target=shared node="127.0.0.1:62389" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.000560s
+    caddy_forwarding_error_evidence_test.go:95: ts=1798783218.878375 host=shop position=catalog target=shared node="127.0.0.1:62389" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.000627s
+    caddy_forwarding_error_evidence_test.go:95: ts=1798783218.879045 host=shop position=catalog target=shared node="127.0.0.1:62389" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.000524s
+    caddy_forwarding_error_evidence_test.go:95: ts=1798783218.879699 host=shop position=catalog target=shared node="127.0.0.1:62390" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.000513s
+    caddy_forwarding_error_evidence_test.go:97: calibration complete, V10 controls begin
+    caddy_forwarding_error_evidence_test.go:99: ts=1798783218.880415 host=shop position=orders target=shared node="127.0.0.1:62389" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.000546s
+    caddy_forwarding_error_evidence_test.go:99: node=one fresh_SNI=1 other_SNI=0 backend_requests=1
+    caddy_forwarding_error_evidence_test.go:100: ts=1798783218.881113 host=shop position=catalog target=shared node="127.0.0.1:62390" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.000531s
+    caddy_forwarding_error_evidence_test.go:100: node=two fresh_SNI=1 other_SNI=0 backend_requests=1
+    caddy_forwarding_error_evidence_test.go:102: reload start=2027-01-01T06:00:18.881161Z
+    caddy_forwarding_error_evidence_test.go:102: V11 POST /config/ If-Match="/config/ 0a3c92a99c2dc1e9" {
+         "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+         "logging":{"logs":{
+          "default":{"exclude":["http.log"]},
+          "events":{"include":["http.log"],"writer":{"output":"stdout"},
+           "encoder":{"format":"filter","wrap":{"format":"json"},"fields":{"request":{"filter":"delete"},"resp_headers":{"filter":"delete"}}}}
+         }},
+         "apps":{"http":{"servers":{"shop":{"listen":["127.0.0.1:62391"],"automatic_https":{"disable":true},"logs":{},"routes":[{"match":[{"host":["shop.forwarding.test"],"path":["/orders/*"]}],"terminal":true,"handle":[
+         {"handler":"map","source":"{http.request.header.Upgrade}","destinations":["{request_class}"],
+          "mappings":[{"input":"websocket","outputs":["websocket"]}],"defaults":["http"]},
+         {"handler":"log_append","key":"class","value":"{request_class}","early":true},
+         {"handler":"log_append","key":"position","value":"orders"},
+         {"handler":"log_append","key":"target","value":"shared"},
+         {"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},
+         {"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},
+         {"handler":"rewrite","strip_path_prefix":"/orders"},
+         {"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62389"},{"dial":"127.0.0.1:62390"}],
+                        "load_balancing":{"selection_policy":{"policy":"uri_hash"}},
+                        "transport":{"protocol":"http","versions":["1.1"],"keep_alive":{"enabled":false},
+                        "tls":{"server_name":"service.forwarding.test","ca":{"provider":"file","pem_files":["V11.pem"]}}}} ]},{"match":[{"host":["shop.forwarding.test"],"path":["/catalog/*"]}],"terminal":true,"handle":[
+         {"handler":"map","source":"{http.request.header.Upgrade}","destinations":["{request_class}"],
+          "mappings":[{"input":"websocket","outputs":["websocket"]}],"defaults":["http"]},
+         {"handler":"log_append","key":"class","value":"{request_class}","early":true},
+         {"handler":"log_append","key":"position","value":"catalog"},
+         {"handler":"log_append","key":"target","value":"shared"},
+         {"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},
+         {"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},
+         {"handler":"rewrite","strip_path_prefix":"/catalog"},
+         {"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62389"},{"dial":"127.0.0.1:62390"}],
+                        "load_balancing":{"selection_policy":{"policy":"uri_hash"}},
+                        "transport":{"protocol":"http","versions":["1.1"],"keep_alive":{"enabled":false},
+                        "tls":{"server_name":"service.forwarding.test","ca":{"provider":"file","pem_files":["V11.pem"]}}}} ]}]}}}}
+         }
+    caddy_forwarding_error_evidence_test.go:102: V11 POST -> 200
+    caddy_forwarding_error_evidence_test.go:102: reload completed=2027-01-01T06:00:18.881951Z
+    caddy_forwarding_error_evidence_test.go:102: V11 GET /config/ -> 200 ETag="/config/ 63d806cab748e36a" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"shop":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62391"],"logs":{},"routes":[{"handle":[{"defaults":["http"],"destinations":["{request_class}"],"handler":"map","mappings":[{"input":"websocket","outputs":["websocket"]}],"source":"{http.request.header.Upgrade}"},{"early":true,"handler":"log_append","key":"class","value":"{request_class}"},{"handler":"log_append","key":"position","value":"orders"},{"handler":"log_append","key":"target","value":"shared"},{"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},{"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},{"handler":"rewrite","strip_path_prefix":"/orders"},{"handler":"reverse_proxy","load_balancing":{"selection_policy":{"policy":"uri_hash"}},"transport":{"keep_alive":{"enabled":false},"protocol":"http","tls":{"ca":{"pem_files":["V11.pem"],"provider":"file"},"server_name":"service.forwarding.test"},"versions":["1.1"]},"upstreams":[{"dial":"127.0.0.1:62389"},{"dial":"127.0.0.1:62390"}]}],"match":[{"host":["shop.forwarding.test"],"path":["/orders/*"]}],"terminal":true},{"handle":[{"defaults":["http"],"destinations":["{request_class}"],"handler":"map","mappings":[{"input":"websocket","outputs":["websocket"]}],"source":"{http.request.header.Upgrade}"},{"early":true,"handler":"log_append","key":"class","value":"{request_class}"},{"handler":"log_append","key":"position","value":"catalog"},{"handler":"log_append","key":"target","value":"shared"},{"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},{"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},{"handler":"rewrite","strip_path_prefix":"/catalog"},{"handler":"reverse_proxy","load_balancing":{"selection_policy":{"policy":"uri_hash"}},"transport":{"keep_alive":{"enabled":false},"protocol":"http","tls":{"ca":{"pem_files":["V11.pem"],"provider":"file"},"server_name":"service.forwarding.test"},"versions":["1.1"]},"upstreams":[{"dial":"127.0.0.1:62389"},{"dial":"127.0.0.1:62390"}]}],"match":[{"host":["shop.forwarding.test"],"path":["/catalog/*"]}],"terminal":true}]}}}},"logging":{"logs":{"default":{"exclude":["http.log"]},"events":{"encoder":{"fields":{"request":{"filter":"delete"},"resp_headers":{"filter":"delete"}},"format":"filter","wrap":{"format":"json"}},"include":["http.log"],"writer":{"output":"stdout"}}}}}
+    caddy_forwarding_error_evidence_test.go:109: ts=1798783218.882829 host=shop position=catalog target=shared node="127.0.0.1:62390" class=http status=200 upstream_status=200 source=backend stage=response err_id="" elapsed=0.000530s
+    caddy_forwarding_error_evidence_test.go:109: node=two fresh_SNI=1 other_SNI=0 backend_requests=1
+    caddy_forwarding_error_evidence_test.go:111: ts=1798783218.883384 host=shop position=orders target=shared node="127.0.0.1:62389" class=http status=502 upstream_status=0 source=proxy stage=tls-unknown-authority err_id="j82xkq33t" elapsed=0.000418s
+    caddy_forwarding_error_evidence_test.go:111: node=one fresh_SNI=1 other_SNI=0 backend_requests=0
+    caddy_forwarding_error_evidence_test.go:111: ts=1798783218.883931 host=shop position=orders target=shared node="127.0.0.1:62389" class=http status=502 upstream_status=0 source=proxy stage=tls-unknown-authority err_id="qthvw8y46" elapsed=0.000400s
+    caddy_forwarding_error_evidence_test.go:111: node=one fresh_SNI=1 other_SNI=0 backend_requests=0
+    caddy_forwarding_error_evidence_test.go:116: direct TLS node=one leaf_SHA256=8e50fa6961854788cd1920dc9de84d2dc669051bfaecd2cad2da1df232781503 bundle=V10 bundle_SHA256=f4f2b898aec14ffb444195cb24401305b68337035d0cdc9118877456485cac72 trusted=true
+    caddy_forwarding_error_evidence_test.go:117: direct TLS node=one leaf_SHA256=8e50fa6961854788cd1920dc9de84d2dc669051bfaecd2cad2da1df232781503 bundle=V11 bundle_SHA256=2d0a41365442853b0ec15659fe8ec514ff450cefc80da9087457dc909e677cec trusted=false
+    caddy_forwarding_error_evidence_test.go:118: direct TLS node=two leaf_SHA256=fc8991a2d8c212ff6bb96ee21f04e9290bb5ab910b606f2b725bb0ae2eae968b bundle=V10 bundle_SHA256=f4f2b898aec14ffb444195cb24401305b68337035d0cdc9118877456485cac72 trusted=true
+    caddy_forwarding_error_evidence_test.go:119: direct TLS node=two leaf_SHA256=fc8991a2d8c212ff6bb96ee21f04e9290bb5ab910b606f2b725bb0ae2eae968b bundle=V11 bundle_SHA256=2d0a41365442853b0ec15659fe8ec514ff450cefc80da9087457dc909e677cec trusted=true
+    caddy_forwarding_error_evidence_test.go:128: host=shop position=orders target=shared class=http consecutive_tls_errors=2 changed_field=transport.tls.ca.pem_files V10->V11 removed=CA-one
+    caddy_forwarding_error_evidence_test.go:129: withheld orders control: catalog only, orders attribution=unknown
+    caddy_conditional_write_test.go:163: Caddy pid=45661 stopped: signal: killed
+=== RUN   TestCaddyForwardingErrorEvidence/sources
+    caddy_forwarding_error_evidence_test.go:152: pid=45662 cwd=/tmp/TestCaddyForwardingErrorEvidencesources1602778684/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_forwarding_error_evidence_test.go:152: initial GET /config/ -> 200 ETag="/config/ 80a67e325c6a2149" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"shop":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62425"],"logs":{},"routes":[{"handle":[{"defaults":["http"],"destinations":["{request_class}"],"handler":"map","mappings":[{"input":"websocket","outputs":["websocket"]}],"source":"{http.request.header.Upgrade}"},{"early":true,"handler":"log_append","key":"class","value":"{request_class}"},{"handler":"log_append","key":"position","value":"orders"},{"handler":"log_append","key":"target","value":"single"},{"handler":"log_append","key":"node","value":"{http.reverse_proxy.upstream.hostport}"},{"handler":"log_append","key":"backend","value":"{http.reverse_proxy.status_code}"},{"handler":"rewrite","strip_path_prefix":"/orders"},{"handler":"reverse_proxy","health_checks":{"passive":{"fail_duration":"30s","max_fails":3}},"transport":{"protocol":"http","response_header_timeout":"250ms"},"upstreams":[{"dial":"127.0.0.1:62424"}]}],"match":[{"host":["shop.forwarding.test"],"path":["/orders/*"]}],"terminal":true}]}}}},"logging":{"logs":{"default":{"exclude":["http.log"]},"events":{"encoder":{"fields":{"request":{"filter":"delete"},"resp_headers":{"filter":"delete"}},"format":"filter","wrap":{"format":"json"}},"include":["http.log"],"writer":{"output":"stdout"}}}}}
+    caddy_forwarding_error_evidence_test.go:160: ts=1798783218.911613 host=shop position=orders target=single node="127.0.0.1:62424" class=http status=502 upstream_status=502 source=backend stage=response err_id="" elapsed=0.000277s
+    caddy_forwarding_error_evidence_test.go:160: ts=1798783218.911948 host=shop position=orders target=single node="127.0.0.1:62424" class=http status=503 upstream_status=503 source=backend stage=response err_id="" elapsed=0.000100s
+    caddy_forwarding_error_evidence_test.go:160: ts=1798783218.912189 host=shop position=orders target=single node="127.0.0.1:62424" class=http status=504 upstream_status=504 source=backend stage=response err_id="" elapsed=0.000085s
+    caddy_forwarding_error_evidence_test.go:162: business 502/503/504: all payloads byte-identical
+    caddy_forwarding_error_evidence_test.go:166: ts=1798783219.164011 host=shop position=orders target=single node="127.0.0.1:62424" class=http status=504 upstream_status=0 source=proxy stage=response-timeout err_id="k86cqvf92" elapsed=0.251586s
+    caddy_forwarding_error_evidence_test.go:172: ts=1798783219.165205 host=shop position=orders target=single node="127.0.0.1:62424" class=http status=502 upstream_status=0 source=proxy stage=connect err_id="yrvi3eyj4" elapsed=0.000357s
+    caddy_forwarding_error_evidence_test.go:172: ts=1798783219.165812 host=shop position=orders target=single node="127.0.0.1:62424" class=http status=502 upstream_status=0 source=proxy stage=connect err_id="zu3jfasxx" elapsed=0.000219s
+    caddy_forwarding_error_evidence_test.go:177: ts=1798783219.166210 host=shop position=orders target=single node="" class=http status=503 upstream_status=0 source=proxy stage=selection err_id="i34fym26n" elapsed=0.000064s
+    caddy_forwarding_error_evidence_test.go:184: withheld backend status and error event: status=502 source=unknown stage=unknown
+    caddy_forwarding_error_evidence_test.go:184: withheld backend status and error event: status=503 source=unknown stage=unknown
+    caddy_forwarding_error_evidence_test.go:184: withheld backend status and error event: status=504 source=unknown stage=unknown
+    caddy_forwarding_error_evidence_test.go:184: withheld backend status and error event: status=504 source=unknown stage=unknown
+    caddy_forwarding_error_evidence_test.go:184: withheld backend status and error event: status=502 source=unknown stage=unknown
+    caddy_forwarding_error_evidence_test.go:184: withheld backend status and error event: status=502 source=unknown stage=unknown
+    caddy_forwarding_error_evidence_test.go:184: withheld backend status and error event: status=503 source=unknown stage=unknown
+    caddy_conditional_write_test.go:163: Caddy pid=45662 stopped: signal: killed
+--- PASS: TestCaddyForwardingErrorEvidence (0.43s)
+    --- PASS: TestCaddyForwardingErrorEvidence/websocket (0.04s)
+    --- PASS: TestCaddyForwardingErrorEvidence/shared-trust (0.04s)
+    --- PASS: TestCaddyForwardingErrorEvidence/sources (0.28s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance	0.873s
