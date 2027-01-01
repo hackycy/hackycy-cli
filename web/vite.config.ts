@@ -8,10 +8,13 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
+const userAPIPrefix = '/api'
+const userAPI = new RegExp(`^${userAPIPrefix}(?:[/?]|$)`)
+
 export const developmentApps = {
   diff: { entry: '/diff/index.html', port: 5173, proxy: ['/api', '/mcp'] },
   fs: { entry: '/fs/index.html', port: 5174, proxy: ['/api', '/files', '/thumbnails'] },
-  proxy: { entry: '/proxy/index.html', port: 5175, proxy: ['/api'] },
+  proxy: { entry: '/proxy/index.html', port: 5175, proxy: [userAPIPrefix] },
 } as const
 
 type AppMode = keyof typeof developmentApps
@@ -39,12 +42,13 @@ function proxyDevelopmentShell(): Plugin {
     name: 'ycy-proxy-development-shell',
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
-        const path = request.url?.split('?', 1)[0] ?? ''
-        if (isReservedRoute('proxy', path))
+        const url = request.url ?? ''
+        if (userAPI.test(url))
           return next()
 
         response.setHeader('Referrer-Policy', 'no-referrer')
         response.setHeader('X-Content-Type-Options', 'nosniff')
+        const path = url.split('?', 1)[0] ?? ''
         if (!proxyPage.test(path)) {
           // Let Vite transform source modules and serve HMR, never another HTML entry.
           if (/^\/(?:@|__|node_modules\/|(?:shared|proxy)\/.+\.(?:tsx?|css)$)/.test(path) && !path.endsWith('.html'))
@@ -93,7 +97,11 @@ function developmentShellPlugin(mode: AppMode): Plugin {
           next()
           return
         }
-        if (url.pathname.startsWith('/diff/') || url.pathname.startsWith('/fs/') || url.pathname.startsWith('/proxy/')) {
+        if (url.pathname === developmentApps.proxy.entry || (mode === 'fs' && url.pathname.startsWith('/proxy/'))) {
+          response.writeHead(404).end()
+          return
+        }
+        if (url.pathname.startsWith('/diff/') || url.pathname.startsWith('/fs/')) {
           if (!url.pathname.startsWith(app.entry.slice(0, app.entry.lastIndexOf('/') + 1))) {
             response.statusCode = 404
             response.end()
@@ -119,13 +127,13 @@ export default defineConfig(({ mode, command }) => {
     ? { '^/api/(?:directory|canvas/images|open-containing-folder)(?:\\?|$)': { target: backend } }
     : {}
   if (isProxy) {
-    proxy['^/api(?:/|[?]|$)'] = {
+    proxy[userAPI.source] = {
       target: backend,
       changeOrigin: false,
       configure(proxy) {
         // Vite logs the original URL on a failed connection, including the query.
         proxy.on('error', (_error, request) => {
-          request.url = '/api'
+          request.url = userAPIPrefix
         })
       },
     }

@@ -1,3 +1,4 @@
+import type { Server } from 'node:http'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
@@ -14,9 +15,9 @@ interface DevelopmentApp {
 }
 
 const apps: DevelopmentApp[] = [
-  { mode: 'diff', defaultPort: 5173, shellPaths: ['/', '/deep/link'], title: 'HACKYCY CLI — DIFF SERVER', proxyPaths: ['/api/fixture', '/mcp/fixture'] },
+  { mode: 'diff', defaultPort: 5173, shellPaths: ['/', '/deep/link', '/proxy/deep/link'], title: 'HACKYCY CLI — DIFF SERVER', proxyPaths: ['/api/fixture', '/mcp/fixture'] },
   { mode: 'fs', defaultPort: 5174, shellPaths: ['/', '/browse/documents'], title: 'HACKYCY CLI - FILE BROWSER', proxyPaths: ['/api/fixture', '/files/fixture', '/thumbnails/fixture'] },
-  { mode: 'proxy', defaultPort: 5175, shellPaths: ['/', '/users', '/audit', '/environments', '/environments/env_A/hosts', '/environments/env_A/hosts/h-42?tab=details'], title: 'HACKYCY CLI · 代理管理台', proxyPaths: ['/api', '/api/v1/me'] },
+  { mode: 'proxy', defaultPort: 5175, shellPaths: ['/', '/users', '/audit', '/environments', '/environments/env_A/hosts', '/environments/env_A/hosts/h-42?tab=details'], title: 'HACKYCY CLI · 代理管理台', proxyPaths: ['/api', '/api?test=1', '/api/v1/me'] },
 ]
 
 describe.sequential('development proxy modes', () => {
@@ -39,12 +40,7 @@ describe.sequential('development proxy modes', () => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream' })
       res.write(`id: ${req.headers['last-event-id']}\ndata: ${req.url}\n\n`)
     })
-    backend.listen(0, '127.0.0.1')
-    await once(backend, 'listening')
-    const address = backend.address()
-    if (!address || typeof address === 'string')
-      throw new Error('development proxy backend did not expose a TCP address')
-    const vite = startVite('proxy', `http://127.0.0.1:${address.port}`, port)
+    const { vite } = await startWithBackend('proxy', backend, port)
     let output = ''
     for (const stream of [vite.stdout, vite.stderr]) {
       stream.on('data', (chunk) => {
@@ -95,13 +91,7 @@ describe.sequential('development proxy modes', () => {
         response.setHeader('Content-Type', 'application/json')
         response.end(JSON.stringify({ host: request.headers.host, path: request.url, origin: request.headers.origin ?? null }))
       })
-      backend.listen(0, '127.0.0.1')
-      await once(backend, 'listening')
-      const address = backend.address()
-      if (!address || typeof address === 'string')
-        throw new Error('development proxy backend did not expose a TCP address')
-      const backendURL = `http://127.0.0.1:${address.port}`
-      const vite = startVite(app.mode, backendURL, port)
+      const { vite, backendURL } = await startWithBackend(app.mode, backend, port)
 
       try {
         await waitForServer(port)
@@ -113,7 +103,12 @@ describe.sequential('development proxy modes', () => {
           const response = await request(port, path)
           expect(response.status).toBe(200)
           expect(response.headers.get('content-type')).toContain('text/html')
+          const head = await request(port, path, { method: 'HEAD' })
+          expect(head.status, path).toBe(200)
+          expect(head.headers.get('content-type')).toContain('text/html')
+          expect(await head.text()).toBe('')
           if (app.mode === 'proxy') {
+            expect(head.headers.get('cache-control')).toBe('no-store')
             expect(response.headers.get('cache-control')).toBe('no-store')
             expect(response.headers.get('content-security-policy')).toContain('connect-src \'self\'')
             expect(response.headers.get('referrer-policy')).toBe('no-referrer')
@@ -127,14 +122,10 @@ describe.sequential('development proxy modes', () => {
         for (const path of app.proxyPaths) {
           const response = await request(port, path)
           expect(response.status).toBe(200)
-          await expect(response.json()).resolves.toEqual({ host: `127.0.0.1:${app.mode === 'proxy' ? port : address.port}`, path, origin: null })
+          await expect(response.json()).resolves.toEqual({ host: app.mode === 'proxy' ? `127.0.0.1:${port}` : new URL(backendURL).host, path, origin: null })
         }
 
         if (app.mode === 'proxy') {
-          const head = await request(port, '/environments/env_A/hosts', { method: 'HEAD' })
-          expect(head.status).toBe(200)
-          expect(head.headers.get('cache-control')).toBe('no-store')
-          expect(await head.text()).toBe('')
           expect((await request(port, '/', { method: 'POST' })).status).toBe(405)
           for (const path of ['/proxy/', '/fs/', '/dist/proxy/index.html', '/unknown', '/apiary', '/environments/env_A/unknown', '/environments/env_A/hosts/missing.js', '/environments/a%2Fb/hosts'])
             expect((await request(port, path)).status, path).toBe(404)
@@ -150,6 +141,16 @@ describe.sequential('development proxy modes', () => {
     }, 30_000)
   }
 })
+
+async function startWithBackend(mode: DevelopmentApp['mode'], backend: Server, port: number) {
+  backend.listen(0, '127.0.0.1')
+  await once(backend, 'listening')
+  const address = backend.address()
+  if (!address || typeof address === 'string')
+    throw new Error('development proxy backend did not expose a TCP address')
+  const backendURL = `http://127.0.0.1:${address.port}`
+  return { vite: startVite(mode, backendURL, port), backendURL }
+}
 
 function startVite(mode: DevelopmentApp['mode'], backend: string, port: number) {
   return spawn(process.execPath, [resolve(import.meta.dirname, 'node_modules/vite/bin/vite.js'), '--mode', mode, '--host', '127.0.0.1', '--port', String(port)], {
