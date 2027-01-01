@@ -296,10 +296,10 @@ func TestCaddyRecoveryWriter(t *testing.T) {
 			record = bytes.Replace(record, []byte("instance=A"), []byte("instance=B"), 1)
 		}
 		writeRecoveryFile(t, "committed", record)
-		return
-	}
-	admin := caddyClient("admin.sock")
-	if step == "lost-recorded" || step == "lost-unknown" {
+	case "switch", "restore":
+		postCaddyRoot(t, caddyClient("admin.sock"), step, tag, string(config), http.StatusOK)
+	case "lost-recorded", "lost-unknown":
+		admin := caddyClient("admin.sock")
 		// The witness drains Caddy's complete response, but the writer
 		// only receives EOF. Only one case preserves local execution proof.
 		witness := admin.Transport
@@ -326,9 +326,9 @@ func TestCaddyRecoveryWriter(t *testing.T) {
 			t.Fatalf("expected receipt loss after completed POST, got %v", err)
 		}
 		t.Logf("writer: %v, result unknown", err)
-		return
+	default:
+		t.Fatalf("unknown recovery writer step %q", step)
 	}
-	postCaddyRoot(t, admin, step, tag, string(config), http.StatusOK)
 }
 
 type recoveryTransport func(*http.Request) (*http.Response, error)
