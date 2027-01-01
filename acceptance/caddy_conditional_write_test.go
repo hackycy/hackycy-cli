@@ -25,7 +25,8 @@ import (
 
 const caddyRoot = "http://localhost/config/"
 
-func TestCaddyConditionalRootWrite(t *testing.T) {
+func caddyBinary(t *testing.T) string {
+	t.Helper()
 	binary, ok := os.LookupEnv("YCY_CADDY_BIN")
 	if !ok {
 		t.Skip("set YCY_CADDY_BIN to the absolute path of a Caddy binary")
@@ -33,20 +34,22 @@ func TestCaddyConditionalRootWrite(t *testing.T) {
 	if !filepath.IsAbs(binary) {
 		t.Fatal("YCY_CADDY_BIN must be an absolute path")
 	}
+	return binary
+}
 
+func TestCaddyConditionalRootWrite(t *testing.T) {
+	binary := caddyBinary(t)
 	dir := t.TempDir()
 	t.Chdir(dir) // Keep the Unix socket name short even under a long TMPDIR.
 	v10BackendAddr := caddyBackend(t, "V10")
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	frontend := listener.Addr().String()
-	if err := listener.Close(); err != nil {
-		t.Fatal(err)
-	}
+	frontend := caddyFrontend(t)
 	initial := caddyConfig("V10", frontend, v10BackendAddr)
-	startCaddy(t, binary, dir, initial, frontend)
+	logCaddyBuild(t, binary, dir)
+	if err := os.WriteFile("current.json", []byte(initial), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("current.json=%s", initial)
+	runManagedCaddy(t, binary, dir, frontend)
 
 	// A lost admin endpoint must not mask the independent forwarding result.
 	verify := func(client *http.Client, step, config, backend string) string {
@@ -102,47 +105,70 @@ func TestCaddyConditionalRootWrite(t *testing.T) {
 	t.Logf("same ETag before and after A -> V10 -> A: %t", retained == restored)
 }
 
-func startCaddy(t *testing.T, binary, dir, initial, frontend string) {
+func caddyFrontend(t *testing.T) string {
 	t.Helper()
-	command := func(args ...string) *exec.Cmd {
-		cmd := exec.CommandContext(t.Context(), binary, args...)
-		cmd.Env = []string{"HOME=" + dir, "XDG_DATA_HOME=" + dir, "XDG_CONFIG_HOME=" + dir}
-		return cmd
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
+	frontend := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return frontend
+}
+
+func caddyCommand(ctx context.Context, binary, dir string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, binary, args...)
+	cmd.Dir = dir
+	cmd.Env = []string{"HOME=" + dir, "XDG_DATA_HOME=" + dir, "XDG_CONFIG_HOME=" + dir}
+	return cmd
+}
+
+func logCaddyBuild(t *testing.T, binary, dir string) {
+	t.Helper()
 	executable, err := os.ReadFile(binary)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("%s %s/%s %s binary sha256=%x", time.Now().UTC().Format(time.RFC3339), runtime.GOOS, runtime.GOARCH, runtime.Version(), sha256.Sum256(executable))
 	for _, arg := range []string{"version", "list-modules"} {
-		out, err := command(arg).Output()
+		out, err := caddyCommand(t.Context(), binary, dir, arg).Output()
 		if err != nil {
 			t.Fatalf("caddy %s: %v", arg, err)
 		}
 		t.Logf("caddy %s: %s", arg, strings.TrimSpace(string(out)))
 	}
-	if err := os.WriteFile("current.json", []byte(initial), 0600); err != nil {
-		t.Fatal(err)
-	}
+}
+
+// Start with exactly the files left by the writer, including after a crash.
+func runManagedCaddy(t *testing.T, binary, dir, frontend string) func() {
+	t.Helper()
 	var logs bytes.Buffer
-	cmd := command("run", "--config", "current.json")
+	cmd := caddyCommand(t.Context(), binary, dir, "run", "--config", "current.json")
 	cmd.Stderr = &logs
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		_ = cmd.Wait() // t.Context is cancelled before cleanup.
+	stop := func() {
+		if cmd.ProcessState != nil {
+			return
+		}
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		t.Logf("Caddy pid=%d stopped: %s", cmd.Process.Pid, cmd.ProcessState)
 		if t.Failed() {
 			t.Logf("caddy stderr: %s", &logs)
 		}
-	})
-	t.Logf("pid=%d cwd=%s admin=unix/admin.sock current.json=%s", cmd.Process.Pid, dir, initial)
+	}
+	t.Cleanup(stop)
+	t.Logf("pid=%d cwd=%s admin=unix/admin.sock caddy run --config current.json", cmd.Process.Pid, dir)
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		conn, err := net.DialTimeout("tcp", frontend, 100*time.Millisecond)
 		if err == nil {
 			conn.Close()
-			return
+			return stop
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("Caddy did not start listening: %v", err)
@@ -220,17 +246,23 @@ func readCaddyRoot(t *testing.T, client *http.Client, step, want string) string 
 // Only the original, quoted condition from the root is usable.
 var rootETag = regexp.MustCompile(`^"/config/ [^"[:space:]]+"$`)
 
-func postCaddyRoot(t *testing.T, client *http.Client, step, tag, config string, want int) string {
+func caddyRootRequest(t *testing.T, tag, config string) *http.Request {
 	t.Helper()
-	if t.Failed() {
-		t.FailNow() // Still collect both observations after a failure, but never write again.
-	}
 	req, err := http.NewRequest(http.MethodPost, caddyRoot, strings.NewReader(config))
 	if err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("If-Match", tag)
+	return req
+}
+
+func postCaddyRoot(t *testing.T, client *http.Client, step, tag, config string, want int) string {
+	t.Helper()
+	if t.Failed() {
+		t.FailNow() // Still collect both observations after a failure, but never write again.
+	}
+	req := caddyRootRequest(t, tag, config)
 	t.Logf("%s POST /config/ If-Match=%s %s", step, tag, config)
 	resp, err := client.Do(req)
 	if err != nil {

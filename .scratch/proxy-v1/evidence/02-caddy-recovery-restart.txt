@@ -1,0 +1,674 @@
+=== RUN   TestCaddyRecoveryRestart
+    caddy_recovery_restart_test.go:30: 2027-01-01T03:20:56Z darwin/arm64 go1.27.5 binary sha256=151fe2febcc0e7baf8a88d2e206953b813975aca3b0e35dd5573d826972caecd
+    caddy_recovery_restart_test.go:30: caddy version: v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
+    caddy_recovery_restart_test.go:30: caddy list-modules: admin.api.load
+        admin.api.metrics
+        admin.api.pki
+        admin.api.reverse_proxy
+        caddy.adapters.caddyfile
+        caddy.config_loaders.http
+        caddy.filesystems
+        caddy.listeners.http_redirect
+        caddy.listeners.proxy_protocol
+        caddy.listeners.tls
+        caddy.logging.cores.mock
+        caddy.logging.encoders.append
+        caddy.logging.encoders.console
+        caddy.logging.encoders.filter
+        caddy.logging.encoders.filter.cookie
+        caddy.logging.encoders.filter.delete
+        caddy.logging.encoders.filter.hash
+        caddy.logging.encoders.filter.ip_mask
+        caddy.logging.encoders.filter.multi_regexp
+        caddy.logging.encoders.filter.query
+        caddy.logging.encoders.filter.regexp
+        caddy.logging.encoders.filter.rename
+        caddy.logging.encoders.filter.replace
+        caddy.logging.encoders.filter.set_cookie
+        caddy.logging.encoders.journald
+        caddy.logging.encoders.json
+        caddy.logging.writers.discard
+        caddy.logging.writers.file
+        caddy.logging.writers.net
+        caddy.logging.writers.stderr
+        caddy.logging.writers.stdout
+        caddy.network_proxy.none
+        caddy.network_proxy.url
+        caddy.storage.file_system
+        events
+        http
+        http.authentication.hashes.argon2id
+        http.authentication.hashes.bcrypt
+        http.authentication.providers.http_basic
+        http.encoders.gzip
+        http.encoders.zstd
+        http.handlers.acme_server
+        http.handlers.authentication
+        http.handlers.copy_response
+        http.handlers.copy_response_headers
+        http.handlers.encode
+        http.handlers.error
+        http.handlers.file_server
+        http.handlers.headers
+        http.handlers.intercept
+        http.handlers.invoke
+        http.handlers.log_append
+        http.handlers.map
+        http.handlers.metrics
+        http.handlers.push
+        http.handlers.request_body
+        http.handlers.reverse_proxy
+        http.handlers.rewrite
+        http.handlers.static_response
+        http.handlers.subroute
+        http.handlers.templates
+        http.handlers.timeouts
+        http.handlers.tracing
+        http.handlers.vars
+        http.ip_sources.static
+        http.matchers.client_ip
+        http.matchers.expression
+        http.matchers.file
+        http.matchers.header
+        http.matchers.header_regexp
+        http.matchers.host
+        http.matchers.method
+        http.matchers.not
+        http.matchers.path
+        http.matchers.path_regexp
+        http.matchers.protocol
+        http.matchers.query
+        http.matchers.remote_ip
+        http.matchers.tls
+        http.matchers.url_pattern
+        http.matchers.vars
+        http.matchers.vars_regexp
+        http.precompressed.br
+        http.precompressed.gzip
+        http.precompressed.zstd
+        http.reverse_proxy.selection_policies.client_ip_hash
+        http.reverse_proxy.selection_policies.cookie
+        http.reverse_proxy.selection_policies.first
+        http.reverse_proxy.selection_policies.header
+        http.reverse_proxy.selection_policies.ip_hash
+        http.reverse_proxy.selection_policies.least_conn
+        http.reverse_proxy.selection_policies.query
+        http.reverse_proxy.selection_policies.random
+        http.reverse_proxy.selection_policies.random_choose
+        http.reverse_proxy.selection_policies.round_robin
+        http.reverse_proxy.selection_policies.uri_hash
+        http.reverse_proxy.selection_policies.weighted_round_robin
+        http.reverse_proxy.transport.fastcgi
+        http.reverse_proxy.transport.http
+        http.reverse_proxy.upstreams.a
+        http.reverse_proxy.upstreams.multi
+        http.reverse_proxy.upstreams.srv
+        pki
+        tls
+        tls.ca_pool.source.combined
+        tls.ca_pool.source.file
+        tls.ca_pool.source.http
+        tls.ca_pool.source.inline
+        tls.ca_pool.source.pki_intermediate
+        tls.ca_pool.source.pki_root
+        tls.ca_pool.source.storage
+        tls.ca_pool.source.system
+        tls.certificates.automate
+        tls.certificates.load_files
+        tls.certificates.load_folders
+        tls.certificates.load_pem
+        tls.certificates.load_storage
+        tls.client_auth.verifier.leaf
+        tls.ech.publishers.dns
+        tls.get_certificate.http
+        tls.get_certificate.tailscale
+        tls.handshake_match.local_ip
+        tls.handshake_match.not
+        tls.handshake_match.remote_ip
+        tls.handshake_match.sni
+        tls.handshake_match.sni_regexp
+        tls.issuance.acme
+        tls.issuance.internal
+        tls.issuance.zerossl
+        tls.leaf_cert_loader.file
+        tls.leaf_cert_loader.folder
+        tls.leaf_cert_loader.pem
+        tls.leaf_cert_loader.storage
+        tls.permission.http
+        tls.stek.distributed
+        tls.stek.standard
+
+          Standard modules: 136
+=== RUN   TestCaddyRecoveryRestart/restore
+    caddy_recovery_restart_test.go:34: 2027-01-01T03:20:56.786186Z instance=A
+    caddy_recovery_restart_test.go:34: V10 backend=127.0.0.1:62450 instance=A revision=V10 config=161a6ff3a1a56a4a60c4e96a88a4df5faa8a48d624c54c8531cbfa138d157547 leaf=cc0c851a73a39041e074b17b36c1dd1518617a3e530d9f18d5e877f6e5ef5d08
+    caddy_recovery_restart_test.go:34: V11 backend=127.0.0.1:62451 instance=A revision=V11 config=4630e9d6cca6d320c8e03703ad8bf3e2f42d5be7ce2ce7975f5fdfa69fb1bc5d leaf=24a7861089a7b204d95e14ca63b4a3075cb33290aed126d00b32aba4edf0e1b0
+    caddy_recovery_restart_test.go:34: pid=72681 cwd=/tmp/TestCaddyRecoveryRestartrestore493748250/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:34: baseline GET /config/ -> 200 ETag="/config/ a025f7766546ec37" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62449"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62450"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:34: baseline client -> 127.0.0.1:62449 SNI=recovery.test leaf SHA256=cc0c851a73a39041e074b17b36c1dd1518617a3e530d9f18d5e877f6e5ef5d08 -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:34: switch writer pid=72682 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ a025f7766546ec37" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62449"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62451"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:34: switched GET /config/ -> 200 ETag="/config/ 44c3161cd5958b57" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62449"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62451"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:34: switched client -> 127.0.0.1:62449 SNI=recovery.test leaf SHA256=24a7861089a7b204d95e14ca63b4a3075cb33290aed126d00b32aba4edf0e1b0 -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:35: restore writer pid=72683 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: restore POST /config/ If-Match="/config/ 44c3161cd5958b57" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}},
+                            "http":{"servers":{"V10":{
+                                "listen":["127.0.0.1:62449"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62450"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: restore POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:55: restored GET /config/ -> 200 ETag="/config/ a025f7766546ec37" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62449"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62450"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:55: restored client -> 127.0.0.1:62449 SNI=recovery.test leaf SHA256=cc0c851a73a39041e074b17b36c1dd1518617a3e530d9f18d5e877f6e5ef5d08 -> 200 V10 GET /probe?step=restored
+    caddy_conditional_write_test.go:159: Caddy pid=72681 stopped: signal: killed
+    caddy_recovery_restart_test.go:58: current.json=V10 SHA256=161a6ff3a1a56a4a60c4e96a88a4df5faa8a48d624c54c8531cbfa138d157547 committed=instance=A revision=V10 config=161a6ff3a1a56a4a60c4e96a88a4df5faa8a48d624c54c8531cbfa138d157547 leaf=cc0c851a73a39041e074b17b36c1dd1518617a3e530d9f18d5e877f6e5ef5d08
+    caddy_recovery_restart_test.go:59: pid=72684 cwd=/tmp/TestCaddyRecoveryRestartrestore493748250/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:60: restarted GET /config/ -> 200 ETag="/config/ a025f7766546ec37" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62449"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62450"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:60: restarted client -> 127.0.0.1:62449 SNI=recovery.test leaf SHA256=cc0c851a73a39041e074b17b36c1dd1518617a3e530d9f18d5e877f6e5ef5d08 -> 200 V10 GET /probe?step=restarted
+    caddy_conditional_write_test.go:159: Caddy pid=72684 stopped: signal: killed
+=== RUN   TestCaddyRecoveryRestart/lost-recorded
+    caddy_recovery_restart_test.go:34: 2027-01-01T03:20:56.882062Z instance=A
+    caddy_recovery_restart_test.go:34: V10 backend=127.0.0.1:62465 instance=A revision=V10 config=c83868fb1ab64f259010fd305d0e48ae063adfe84e5f9b14c404d8b6b3fa751b leaf=e35c4fa7109ef590ffcbb3bdd190a9ff47bd305066ad2b70bbf12675b1603b28
+    caddy_recovery_restart_test.go:34: V11 backend=127.0.0.1:62466 instance=A revision=V11 config=9f0107afa45f0d1788811f5ebc2ce2a84c15f4454b85f0b2ac8258e2c14b047f leaf=1e7610fcb4c8930bd91084ae37db5da452a7968f147226ff47bb0c19478a864c
+    caddy_recovery_restart_test.go:34: pid=72685 cwd=/tmp/TestCaddyRecoveryRestartlost-recorded4130029576/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:34: baseline GET /config/ -> 200 ETag="/config/ 200b71c37cb4a70b" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62464"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62465"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:34: baseline client -> 127.0.0.1:62464 SNI=recovery.test leaf SHA256=e35c4fa7109ef590ffcbb3bdd190a9ff47bd305066ad2b70bbf12675b1603b28 -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:34: switch writer pid=72686 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 200b71c37cb4a70b" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62464"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62466"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:34: switched GET /config/ -> 200 ETag="/config/ 17894d7c141376f3" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62464"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62466"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:34: switched client -> 127.0.0.1:62464 SNI=recovery.test leaf SHA256=1e7610fcb4c8930bd91084ae37db5da452a7968f147226ff47bb0c19478a864c -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:35: lost-recorded writer pid=72687 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:315: witness: POST /config/ If-Match="/config/ 17894d7c141376f3" -> 200, dropping response
+            caddy_recovery_restart_test.go:327: writer: Post "http://localhost/config/": EOF, result unknown
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:47: execution record: POST /config/ If-Match="/config/ 17894d7c141376f3" target=c83868fb1ab64f259010fd305d0e48ae063adfe84e5f9b14c404d8b6b3fa751b status=200
+    caddy_recovery_restart_test.go:55: restored GET /config/ -> 200 ETag="/config/ 200b71c37cb4a70b" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62464"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62465"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:55: restored client -> 127.0.0.1:62464 SNI=recovery.test leaf SHA256=e35c4fa7109ef590ffcbb3bdd190a9ff47bd305066ad2b70bbf12675b1603b28 -> 200 V10 GET /probe?step=restored
+    caddy_conditional_write_test.go:159: Caddy pid=72685 stopped: signal: killed
+    caddy_recovery_restart_test.go:58: current.json=V10 SHA256=c83868fb1ab64f259010fd305d0e48ae063adfe84e5f9b14c404d8b6b3fa751b committed=instance=A revision=V10 config=c83868fb1ab64f259010fd305d0e48ae063adfe84e5f9b14c404d8b6b3fa751b leaf=e35c4fa7109ef590ffcbb3bdd190a9ff47bd305066ad2b70bbf12675b1603b28
+    caddy_recovery_restart_test.go:59: pid=72689 cwd=/tmp/TestCaddyRecoveryRestartlost-recorded4130029576/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:60: restarted GET /config/ -> 200 ETag="/config/ 200b71c37cb4a70b" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62464"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62465"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:60: restarted client -> 127.0.0.1:62464 SNI=recovery.test leaf SHA256=e35c4fa7109ef590ffcbb3bdd190a9ff47bd305066ad2b70bbf12675b1603b28 -> 200 V10 GET /probe?step=restarted
+    caddy_conditional_write_test.go:159: Caddy pid=72689 stopped: signal: killed
+=== RUN   TestCaddyRecoveryRestart/lost-unknown
+    caddy_recovery_restart_test.go:34: 2027-01-01T03:20:56.983165Z instance=A
+    caddy_recovery_restart_test.go:34: V10 backend=127.0.0.1:62484 instance=A revision=V10 config=79538e0d745710e03a147b2e5aa811876fce3d658e9c0c4bfe0251b8475c5fd7 leaf=86551a18defa04250800c023ff9a1ef0ab0906c9860ee275d8e62b3a4a93d1ef
+    caddy_recovery_restart_test.go:34: V11 backend=127.0.0.1:62485 instance=A revision=V11 config=d91625162400e6ef0e4b6fa8a4a11142d6726cca2a762e26f0af93be5ec76936 leaf=65ca640acb063fab35e543f88346f649aa9dce50105bda78ef9c4b0ca05d08d1
+    caddy_recovery_restart_test.go:34: pid=72690 cwd=/tmp/TestCaddyRecoveryRestartlost-unknown2136331264/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:34: baseline GET /config/ -> 200 ETag="/config/ 6926917b5d42ecfe" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62483"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62484"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:34: baseline client -> 127.0.0.1:62483 SNI=recovery.test leaf SHA256=86551a18defa04250800c023ff9a1ef0ab0906c9860ee275d8e62b3a4a93d1ef -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:34: switch writer pid=72691 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 6926917b5d42ecfe" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62483"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62485"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:34: switched GET /config/ -> 200 ETag="/config/ 620a8f64c3c9a54c" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62483"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62485"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:34: switched client -> 127.0.0.1:62483 SNI=recovery.test leaf SHA256=65ca640acb063fab35e543f88346f649aa9dce50105bda78ef9c4b0ca05d08d1 -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:35: lost-unknown writer pid=72694 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:315: witness: POST /config/ If-Match="/config/ 620a8f64c3c9a54c" -> 200, dropping response
+            caddy_recovery_restart_test.go:327: writer: Post "http://localhost/config/": EOF, result unknown
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:40: no local execution record, defer observation until restart
+    caddy_conditional_write_test.go:159: Caddy pid=72690 stopped: signal: killed
+    caddy_recovery_restart_test.go:58: current.json=V10 SHA256=79538e0d745710e03a147b2e5aa811876fce3d658e9c0c4bfe0251b8475c5fd7 committed=instance=A revision=V10 config=79538e0d745710e03a147b2e5aa811876fce3d658e9c0c4bfe0251b8475c5fd7 leaf=86551a18defa04250800c023ff9a1ef0ab0906c9860ee275d8e62b3a4a93d1ef
+    caddy_recovery_restart_test.go:59: pid=72697 cwd=/tmp/TestCaddyRecoveryRestartlost-unknown2136331264/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:60: restarted GET /config/ -> 200 ETag="/config/ 6926917b5d42ecfe" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62483"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62484"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:60: restarted client -> 127.0.0.1:62483 SNI=recovery.test leaf SHA256=86551a18defa04250800c023ff9a1ef0ab0906c9860ee275d8e62b3a4a93d1ef -> 200 V10 GET /probe?step=restarted
+    caddy_recovery_restart_test.go:62: V10 restart confirmed, restore execution unknown
+    caddy_conditional_write_test.go:159: Caddy pid=72697 stopped: signal: killed
+=== RUN   TestCaddyRecoveryRestart/before-rename
+    caddy_recovery_restart_test.go:69: 2027-01-01T03:20:57.078273Z instance=A
+    caddy_recovery_restart_test.go:69: V10 backend=127.0.0.1:62497 instance=A revision=V10 config=28c21cb7b8f6eedcadd53f4e5fccd5994a1cee801038227caa27ed0363e23ce1 leaf=b4bcd6dd959d791e0cf6179d49570fbde4d7c6e99b0af8164cf08f3e204b21ff
+    caddy_recovery_restart_test.go:69: V11 backend=127.0.0.1:62498 instance=A revision=V11 config=e8143b1e438ce2f031ca7c021b80fd78cd785a4e88b918b0c477f7cd18758515 leaf=8b2f524dd847976f84d50daa7f37cabf401f3cc49c66248369469cdae555305c
+    caddy_recovery_restart_test.go:69: pid=72699 cwd=/tmp/TestCaddyRecoveryRestartbefore-rename3270126071/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:69: baseline GET /config/ -> 200 ETag="/config/ ed24a16353f0c411" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62496"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62497"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: baseline client -> 127.0.0.1:62496 SNI=recovery.test leaf SHA256=b4bcd6dd959d791e0cf6179d49570fbde4d7c6e99b0af8164cf08f3e204b21ff -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:69: switch writer pid=72702 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ ed24a16353f0c411" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62496"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62498"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:69: switched GET /config/ -> 200 ETag="/config/ e8062074bd4cc8f8" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62496"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62498"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: switched client -> 127.0.0.1:62496 SNI=recovery.test leaf SHA256=8b2f524dd847976f84d50daa7f37cabf401f3cc49c66248369469cdae555305c -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:70: before-rename writer pid=72704 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:71: writer-gone GET /config/ -> 200 ETag="/config/ e8062074bd4cc8f8" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62496"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62498"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:71: writer-gone client -> 127.0.0.1:62496 SNI=recovery.test leaf SHA256=8b2f524dd847976f84d50daa7f37cabf401f3cc49c66248369469cdae555305c -> 200 V11 GET /probe?step=writer-gone
+    caddy_conditional_write_test.go:159: Caddy pid=72699 stopped: signal: killed
+    caddy_recovery_restart_test.go:91: current.json=V10 SHA256=28c21cb7b8f6eedcadd53f4e5fccd5994a1cee801038227caa27ed0363e23ce1 committed=instance=A revision=V10 config=28c21cb7b8f6eedcadd53f4e5fccd5994a1cee801038227caa27ed0363e23ce1 leaf=b4bcd6dd959d791e0cf6179d49570fbde4d7c6e99b0af8164cf08f3e204b21ff
+    caddy_recovery_restart_test.go:94: pid=72705 cwd=/tmp/TestCaddyRecoveryRestartbefore-rename3270126071/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:95: restarted GET /config/ -> 200 ETag="/config/ ed24a16353f0c411" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62496"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62497"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:95: restarted client -> 127.0.0.1:62496 SNI=recovery.test leaf SHA256=b4bcd6dd959d791e0cf6179d49570fbde4d7c6e99b0af8164cf08f3e204b21ff -> 200 V10 GET /probe?step=restarted
+    caddy_conditional_write_test.go:159: Caddy pid=72705 stopped: signal: killed
+=== RUN   TestCaddyRecoveryRestart/after-rename
+    caddy_recovery_restart_test.go:69: 2027-01-01T03:20:57.1765Z instance=A
+    caddy_recovery_restart_test.go:69: V10 backend=127.0.0.1:62511 instance=A revision=V10 config=1cb594ef2a1877259c5cd5dfdcaaf61237c3b632bc0a9c2ee98591a13f5500b8 leaf=ab92eac5a6df04572b4740193b708a928399b6279dd3b6c9160d2794a820f40a
+    caddy_recovery_restart_test.go:69: V11 backend=127.0.0.1:62512 instance=A revision=V11 config=a1471456a655918f5ddc2014365e0d3e37ee62dbbf2c026bc20d5f41df184cd5 leaf=373fd546208cb2fdd86cc3113d6cf546ab005cdd25947454046f06c07fc19a76
+    caddy_recovery_restart_test.go:69: pid=72706 cwd=/tmp/TestCaddyRecoveryRestartafter-rename1242737913/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:69: baseline GET /config/ -> 200 ETag="/config/ 56f5e5d0370f6cfe" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62510"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62511"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: baseline client -> 127.0.0.1:62510 SNI=recovery.test leaf SHA256=ab92eac5a6df04572b4740193b708a928399b6279dd3b6c9160d2794a820f40a -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:69: switch writer pid=72707 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 56f5e5d0370f6cfe" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62510"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62512"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:69: switched GET /config/ -> 200 ETag="/config/ 4557e7b015b02a78" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62510"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62512"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: switched client -> 127.0.0.1:62510 SNI=recovery.test leaf SHA256=373fd546208cb2fdd86cc3113d6cf546ab005cdd25947454046f06c07fc19a76 -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:70: after-rename writer pid=72710 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:71: writer-gone GET /config/ -> 200 ETag="/config/ 4557e7b015b02a78" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62510"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62512"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:71: writer-gone client -> 127.0.0.1:62510 SNI=recovery.test leaf SHA256=373fd546208cb2fdd86cc3113d6cf546ab005cdd25947454046f06c07fc19a76 -> 200 V11 GET /probe?step=writer-gone
+    caddy_conditional_write_test.go:159: Caddy pid=72706 stopped: signal: killed
+    caddy_recovery_restart_test.go:91: current.json=V11 SHA256=a1471456a655918f5ddc2014365e0d3e37ee62dbbf2c026bc20d5f41df184cd5 committed=instance=A revision=V10 config=1cb594ef2a1877259c5cd5dfdcaaf61237c3b632bc0a9c2ee98591a13f5500b8 leaf=ab92eac5a6df04572b4740193b708a928399b6279dd3b6c9160d2794a820f40a
+    caddy_recovery_restart_test.go:91: deployment must reject inconsistent commit, testing bare Caddy separately
+    caddy_recovery_restart_test.go:94: pid=72714 cwd=/tmp/TestCaddyRecoveryRestartafter-rename1242737913/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:95: restarted GET /config/ -> 200 ETag="/config/ 4557e7b015b02a78" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62510"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62512"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:95: restarted client -> 127.0.0.1:62510 SNI=recovery.test leaf SHA256=373fd546208cb2fdd86cc3113d6cf546ab005cdd25947454046f06c07fc19a76 -> 200 V11 GET /probe?step=restarted
+    caddy_conditional_write_test.go:159: Caddy pid=72714 stopped: signal: killed
+=== RUN   TestCaddyRecoveryRestart/committed
+    caddy_recovery_restart_test.go:69: 2027-01-01T03:20:57.268793Z instance=A
+    caddy_recovery_restart_test.go:69: V10 backend=127.0.0.1:62525 instance=A revision=V10 config=a5483017594d07a10a7549a4723f9fb9d828443ff1ece0917a6f62cbcb81a56e leaf=3a8389bf6282f9257b5ae70dc5fa68b7c87412e60bde0fd0255c201e0472de7f
+    caddy_recovery_restart_test.go:69: V11 backend=127.0.0.1:62526 instance=A revision=V11 config=fc08ddaa0c911adc88c1b812aa9f2f42d833c9a7da85360a40d28cbcaa126728 leaf=f5c78fa88baacfe602714320d3e938d1a39c05c083eedd461113121746522ffb
+    caddy_recovery_restart_test.go:69: pid=72717 cwd=/tmp/TestCaddyRecoveryRestartcommitted2523440493/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:69: baseline GET /config/ -> 200 ETag="/config/ 22e95bccc2718f1d" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62524"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62525"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: baseline client -> 127.0.0.1:62524 SNI=recovery.test leaf SHA256=3a8389bf6282f9257b5ae70dc5fa68b7c87412e60bde0fd0255c201e0472de7f -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:69: switch writer pid=72719 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 22e95bccc2718f1d" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62524"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62526"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:69: switched GET /config/ -> 200 ETag="/config/ 8675af67ec567adb" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62524"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62526"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: switched client -> 127.0.0.1:62524 SNI=recovery.test leaf SHA256=f5c78fa88baacfe602714320d3e938d1a39c05c083eedd461113121746522ffb -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:70: committed writer pid=72720 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:71: writer-gone GET /config/ -> 200 ETag="/config/ 8675af67ec567adb" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62524"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62526"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:71: writer-gone client -> 127.0.0.1:62524 SNI=recovery.test leaf SHA256=f5c78fa88baacfe602714320d3e938d1a39c05c083eedd461113121746522ffb -> 200 V11 GET /probe?step=writer-gone
+    caddy_conditional_write_test.go:159: Caddy pid=72717 stopped: signal: killed
+    caddy_recovery_restart_test.go:91: current.json=V11 SHA256=fc08ddaa0c911adc88c1b812aa9f2f42d833c9a7da85360a40d28cbcaa126728 committed=instance=A revision=V11 config=fc08ddaa0c911adc88c1b812aa9f2f42d833c9a7da85360a40d28cbcaa126728 leaf=f5c78fa88baacfe602714320d3e938d1a39c05c083eedd461113121746522ffb
+    caddy_recovery_restart_test.go:94: pid=72721 cwd=/tmp/TestCaddyRecoveryRestartcommitted2523440493/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:95: restarted GET /config/ -> 200 ETag="/config/ 8675af67ec567adb" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62524"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62526"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:95: restarted client -> 127.0.0.1:62524 SNI=recovery.test leaf SHA256=f5c78fa88baacfe602714320d3e938d1a39c05c083eedd461113121746522ffb -> 200 V11 GET /probe?step=restarted
+    caddy_conditional_write_test.go:159: Caddy pid=72721 stopped: signal: killed
+=== RUN   TestCaddyRecoveryRestart/unwritable
+    caddy_recovery_restart_test.go:69: 2027-01-01T03:20:57.362429Z instance=A
+    caddy_recovery_restart_test.go:69: V10 backend=127.0.0.1:62539 instance=A revision=V10 config=b4890210c15e72cfc3691f0c9314040f4ed89a20db54215b3f151ddd6fee0b0f leaf=ad1453b79b973b8b0554d9179231e5955cc08505a211bfd74edefa40375fe5b3
+    caddy_recovery_restart_test.go:69: V11 backend=127.0.0.1:62540 instance=A revision=V11 config=9c691381569cce599a5587ee27f2888fe575584d8868a4c833bda17d20142e6d leaf=522226ef48b8f249d6e97ed46fda344ac8c16a24bb54a346d3a77048f340da54
+    caddy_recovery_restart_test.go:69: pid=72722 cwd=/tmp/TestCaddyRecoveryRestartunwritable1757270590/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:69: baseline GET /config/ -> 200 ETag="/config/ 57d40ef5be4e8efe" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62538"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62539"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: baseline client -> 127.0.0.1:62538 SNI=recovery.test leaf SHA256=ad1453b79b973b8b0554d9179231e5955cc08505a211bfd74edefa40375fe5b3 -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:69: switch writer pid=72723 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 57d40ef5be4e8efe" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62538"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62540"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:69: switched GET /config/ -> 200 ETag="/config/ 97cc56371f858c5c" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62538"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62540"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: switched client -> 127.0.0.1:62538 SNI=recovery.test leaf SHA256=522226ef48b8f249d6e97ed46fda344ac8c16a24bb54a346d3a77048f340da54 -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:70: unwritable writer pid=72724 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:277: cannot update startup file: open next.json: permission denied
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:71: writer-gone GET /config/ -> 200 ETag="/config/ 97cc56371f858c5c" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62538"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62540"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:71: writer-gone client -> 127.0.0.1:62538 SNI=recovery.test leaf SHA256=522226ef48b8f249d6e97ed46fda344ac8c16a24bb54a346d3a77048f340da54 -> 200 V11 GET /probe?step=writer-gone
+    caddy_conditional_write_test.go:159: Caddy pid=72722 stopped: signal: killed
+    caddy_recovery_restart_test.go:91: current.json=V10 SHA256=b4890210c15e72cfc3691f0c9314040f4ed89a20db54215b3f151ddd6fee0b0f committed=instance=A revision=V10 config=b4890210c15e72cfc3691f0c9314040f4ed89a20db54215b3f151ddd6fee0b0f leaf=ad1453b79b973b8b0554d9179231e5955cc08505a211bfd74edefa40375fe5b3
+    caddy_recovery_restart_test.go:94: pid=72725 cwd=/tmp/TestCaddyRecoveryRestartunwritable1757270590/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:95: restarted GET /config/ -> 200 ETag="/config/ 57d40ef5be4e8efe" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62538"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62539"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:95: restarted client -> 127.0.0.1:62538 SNI=recovery.test leaf SHA256=ad1453b79b973b8b0554d9179231e5955cc08505a211bfd74edefa40375fe5b3 -> 200 V10 GET /probe?step=restarted
+    caddy_conditional_write_test.go:159: Caddy pid=72725 stopped: signal: killed
+=== RUN   TestCaddyRecoveryRestart/foreign-owner
+    caddy_recovery_restart_test.go:69: 2027-01-01T03:20:57.457019Z instance=A
+    caddy_recovery_restart_test.go:69: V10 backend=127.0.0.1:62553 instance=A revision=V10 config=682ee6b4adfc740d035d9cc8e0e66b64c6c316a2a8c2b38d1081c9f163a426ff leaf=a6a5ce8c2dab78fe0838a136cdd8a6ce233e422fe6d15bfe33ad52ef09ff7ea4
+    caddy_recovery_restart_test.go:69: V11 backend=127.0.0.1:62554 instance=A revision=V11 config=71878dc7886394599f465ce37476d2bebc7157a5f9b4b0d2b915df810af495ed leaf=1e39cadc682f59bf7637bee4c7abd546ed4dedb6f534e3a8100b01c9e15975e2
+    caddy_recovery_restart_test.go:69: pid=72726 cwd=/tmp/TestCaddyRecoveryRestartforeign-owner600452874/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:69: baseline GET /config/ -> 200 ETag="/config/ 97d47e00828634a5" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62552"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62553"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: baseline client -> 127.0.0.1:62552 SNI=recovery.test leaf SHA256=a6a5ce8c2dab78fe0838a136cdd8a6ce233e422fe6d15bfe33ad52ef09ff7ea4 -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:69: switch writer pid=72727 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 97d47e00828634a5" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62552"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62554"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:69: switched GET /config/ -> 200 ETag="/config/ 61ef5045bb468f40" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62552"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62554"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:69: switched client -> 127.0.0.1:62552 SNI=recovery.test leaf SHA256=1e39cadc682f59bf7637bee4c7abd546ed4dedb6f534e3a8100b01c9e15975e2 -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:70: foreign-owner writer pid=72728 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:71: writer-gone GET /config/ -> 200 ETag="/config/ 61ef5045bb468f40" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62552"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62554"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:71: writer-gone client -> 127.0.0.1:62552 SNI=recovery.test leaf SHA256=1e39cadc682f59bf7637bee4c7abd546ed4dedb6f534e3a8100b01c9e15975e2 -> 200 V11 GET /probe?step=writer-gone
+    caddy_conditional_write_test.go:159: Caddy pid=72726 stopped: signal: killed
+    caddy_recovery_restart_test.go:91: current.json=V11 SHA256=71878dc7886394599f465ce37476d2bebc7157a5f9b4b0d2b915df810af495ed committed=instance=B revision=V11 config=71878dc7886394599f465ce37476d2bebc7157a5f9b4b0d2b915df810af495ed leaf=1e39cadc682f59bf7637bee4c7abd546ed4dedb6f534e3a8100b01c9e15975e2
+    caddy_recovery_restart_test.go:91: deployment must reject inconsistent commit, testing bare Caddy separately
+    caddy_recovery_restart_test.go:94: pid=72729 cwd=/tmp/TestCaddyRecoveryRestartforeign-owner600452874/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:95: restarted GET /config/ -> 200 ETag="/config/ 61ef5045bb468f40" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62552"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62554"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:95: restarted client -> 127.0.0.1:62552 SNI=recovery.test leaf SHA256=1e39cadc682f59bf7637bee4c7abd546ed4dedb6f534e3a8100b01c9e15975e2 -> 200 V11 GET /probe?step=restarted
+    caddy_conditional_write_test.go:159: Caddy pid=72729 stopped: signal: killed
+=== RUN   TestCaddyRecoveryRestart/substituted-pair
+    caddy_recovery_restart_test.go:99: 2027-01-01T03:20:57.546959Z instance=A
+    caddy_recovery_restart_test.go:99: V10 backend=127.0.0.1:62567 instance=A revision=V10 config=222cefc8beee6c766107c4904d566c8f2afae1346b3103b93c51c049fb24e794 leaf=ae3d5d6fc401570085a186f6e4765861c57dff44aaa60f8dc38c83450edcf9cd
+    caddy_recovery_restart_test.go:99: V11 backend=127.0.0.1:62568 instance=A revision=V11 config=7368403cc082653d6004e8447ef0dbef3568e53a29097c8863b383f45676a559 leaf=8e379e33c52872da4dbff8410ce680b27a5019cfbaef7cf6e050569f70e9cbef
+    caddy_recovery_restart_test.go:99: pid=72730 cwd=/tmp/TestCaddyRecoveryRestartsubstituted-pair3272089182/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:99: baseline GET /config/ -> 200 ETag="/config/ f53c3eed55e7352d" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62566"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62567"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:99: baseline client -> 127.0.0.1:62566 SNI=recovery.test leaf SHA256=ae3d5d6fc401570085a186f6e4765861c57dff44aaa60f8dc38c83450edcf9cd -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:99: switch writer pid=72731 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ f53c3eed55e7352d" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62566"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62568"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:99: switched GET /config/ -> 200 ETag="/config/ ca5b0e3bac1d33a5" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62566"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62568"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:99: switched client -> 127.0.0.1:62566 SNI=recovery.test leaf SHA256=8e379e33c52872da4dbff8410ce680b27a5019cfbaef7cf6e050569f70e9cbef -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:100: committed writer pid=72732 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:101: current.json=V11 SHA256=7368403cc082653d6004e8447ef0dbef3568e53a29097c8863b383f45676a559 committed=instance=A revision=V11 config=7368403cc082653d6004e8447ef0dbef3568e53a29097c8863b383f45676a559 leaf=8e379e33c52872da4dbff8410ce680b27a5019cfbaef7cf6e050569f70e9cbef
+    caddy_recovery_restart_test.go:109: after-substitution GET /config/ -> 200 ETag="/config/ ca5b0e3bac1d33a5" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62566"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62568"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:109: after-substitution client -> 127.0.0.1:62566 SNI=recovery.test leaf SHA256=8e379e33c52872da4dbff8410ce680b27a5019cfbaef7cf6e050569f70e9cbef -> 200 V11 GET /probe?step=after-substitution
+    caddy_conditional_write_test.go:159: Caddy pid=72730 stopped: signal: killed
+    caddy_recovery_restart_test.go:111: pid=72733 cwd=/tmp/TestCaddyRecoveryRestartsubstituted-pair3272089182/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:114: restarted-with-V10-pair GET /config/ -> 200 ETag="/config/ ca5b0e3bac1d33a5" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62566"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62568"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:114: restarted-with-V10-pair client -> 127.0.0.1:62566 SNI=recovery.test leaf SHA256=ae3d5d6fc401570085a186f6e4765861c57dff44aaa60f8dc38c83450edcf9cd -> 200 V11 GET /probe?step=restarted-with-V10-pair
+    caddy_conditional_write_test.go:159: Caddy pid=72733 stopped: signal: killed
+=== RUN   TestCaddyRecoveryRestart/missing-key
+    caddy_recovery_restart_test.go:127: 2027-01-01T03:20:57.64015Z instance=A
+    caddy_recovery_restart_test.go:127: V10 backend=127.0.0.1:62581 instance=A revision=V10 config=15e02d32236db24a2d28b54ef263e47bb170f7fadd34c2076005376e9cfc826a leaf=ba75fa92cf6a97a37e0dd5757204e71480e1945d3b7fc12adc44938d07c44b7b
+    caddy_recovery_restart_test.go:127: V11 backend=127.0.0.1:62582 instance=A revision=V11 config=1dbe959df8ac7ac02067e67a33272b9d9808bb63417e610fd098d0dd0324a740 leaf=aa59d0bae9da312a6c7b5409957511f12ef39a16a4dbda3c8a173bb97cb73d4f
+    caddy_recovery_restart_test.go:127: pid=72735 cwd=/tmp/TestCaddyRecoveryRestartmissing-key3307409920/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:127: baseline GET /config/ -> 200 ETag="/config/ 3bf3b50b3db732e2" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62580"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62581"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: baseline client -> 127.0.0.1:62580 SNI=recovery.test leaf SHA256=ba75fa92cf6a97a37e0dd5757204e71480e1945d3b7fc12adc44938d07c44b7b -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:127: switch writer pid=72736 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 3bf3b50b3db732e2" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62580"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62582"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:127: switched GET /config/ -> 200 ETag="/config/ 0b2473f402d9bea5" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62580"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62582"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: switched client -> 127.0.0.1:62580 SNI=recovery.test leaf SHA256=aa59d0bae9da312a6c7b5409957511f12ef39a16a4dbda3c8a173bb97cb73d4f -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:128: committed writer pid=72737 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:129: current.json=V11 SHA256=1dbe959df8ac7ac02067e67a33272b9d9808bb63417e610fd098d0dd0324a740 committed=instance=A revision=V11 config=1dbe959df8ac7ac02067e67a33272b9d9808bb63417e610fd098d0dd0324a740 leaf=aa59d0bae9da312a6c7b5409957511f12ef39a16a4dbda3c8a173bb97cb73d4f
+    caddy_recovery_restart_test.go:150: after-damage GET /config/ -> 200 ETag="/config/ 0b2473f402d9bea5" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62580"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62582"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:150: after-damage client -> 127.0.0.1:62580 SNI=recovery.test leaf SHA256=aa59d0bae9da312a6c7b5409957511f12ef39a16a4dbda3c8a173bb97cb73d4f -> 200 V11 GET /probe?step=after-damage
+    caddy_conditional_write_test.go:159: Caddy pid=72735 stopped: signal: killed
+    caddy_recovery_restart_test.go:156: bare caddy run --config current.json exit status 1: {"level":"info","ts":1798773657.733838,"msg":"maxprocs: Leaving GOMAXPROCS=10: CPU quota undefined"}
+        {"level":"info","ts":1798773657.733846,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":23192823398,"previous":9223372036854775807}
+        {"level":"info","ts":1798773657.733848,"msg":"using config from file","file":"current.json"}
+        {"level":"info","ts":1798773657.73402,"logger":"admin","msg":"admin endpoint started","address":"unix/admin.sock","enforce_origin":false,"origins":[]}
+        {"level":"warn","ts":1798773657.734025,"logger":"admin","msg":"admin endpoint on open interface; host checking disabled","address":"unix/admin.sock"}
+        {"level":"info","ts":1798773657.7341719,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0x52f009000b80"}
+        {"level":"info","ts":1798773657.734188,"logger":"tls.cache.maintenance","msg":"stopped background certificate maintenance","cache":"0x52f009000b80"}
+        {"level":"info","ts":1798773657.734197,"logger":"http","msg":"servers shutting down with eternal grace period"}
+        {"level":"error","ts":1798773657.734217,"msg":"loading initial config: loading new config: loading http app module: provision http: getting tls app: loading tls app module: provision tls: loading certificates: open V11/key.pem: no such file or directory"}
+    caddy_recovery_restart_test.go:165: client after rejection: dial tcp 127.0.0.1:62580: connect: connection refused
+=== RUN   TestCaddyRecoveryRestart/corrupt-cert
+    caddy_recovery_restart_test.go:127: 2027-01-01T03:20:57.736039Z instance=A
+    caddy_recovery_restart_test.go:127: V10 backend=127.0.0.1:62592 instance=A revision=V10 config=53f832f580fa4db84ac3856ffa774fb992b81929ec3eac0d3cbdaf7a1eb1d4e7 leaf=78ce183b65faa1deabfbded28e52d8b172d921d0758f2471e406e7c22f88ec55
+    caddy_recovery_restart_test.go:127: V11 backend=127.0.0.1:62593 instance=A revision=V11 config=613955533f7df824ff49d1cc3e16f4f9b49955563fd61dd21c604d9e24839c25 leaf=c3374e22c789426ff2ef72c08425dd28ac181dd6348b93a97f751632da958d9d
+    caddy_recovery_restart_test.go:127: pid=72741 cwd=/tmp/TestCaddyRecoveryRestartcorrupt-cert3750393946/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:127: baseline GET /config/ -> 200 ETag="/config/ ac2240be3ad1f729" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62591"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62592"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: baseline client -> 127.0.0.1:62591 SNI=recovery.test leaf SHA256=78ce183b65faa1deabfbded28e52d8b172d921d0758f2471e406e7c22f88ec55 -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:127: switch writer pid=72745 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ ac2240be3ad1f729" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62591"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62593"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:127: switched GET /config/ -> 200 ETag="/config/ d9559a1d1ec75b9d" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62591"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62593"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: switched client -> 127.0.0.1:62591 SNI=recovery.test leaf SHA256=c3374e22c789426ff2ef72c08425dd28ac181dd6348b93a97f751632da958d9d -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:128: committed writer pid=72748 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:129: current.json=V11 SHA256=613955533f7df824ff49d1cc3e16f4f9b49955563fd61dd21c604d9e24839c25 committed=instance=A revision=V11 config=613955533f7df824ff49d1cc3e16f4f9b49955563fd61dd21c604d9e24839c25 leaf=c3374e22c789426ff2ef72c08425dd28ac181dd6348b93a97f751632da958d9d
+    caddy_recovery_restart_test.go:150: after-damage GET /config/ -> 200 ETag="/config/ d9559a1d1ec75b9d" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62591"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62593"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:150: after-damage client -> 127.0.0.1:62591 SNI=recovery.test leaf SHA256=c3374e22c789426ff2ef72c08425dd28ac181dd6348b93a97f751632da958d9d -> 200 V11 GET /probe?step=after-damage
+    caddy_conditional_write_test.go:159: Caddy pid=72741 stopped: signal: killed
+    caddy_recovery_restart_test.go:156: bare caddy run --config current.json exit status 1: {"level":"info","ts":1798773657.8199658,"msg":"maxprocs: Leaving GOMAXPROCS=10: CPU quota undefined"}
+        {"level":"info","ts":1798773657.819977,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":23192823398,"previous":9223372036854775807}
+        {"level":"info","ts":1798773657.819979,"msg":"using config from file","file":"current.json"}
+        {"level":"info","ts":1798773657.820299,"logger":"admin","msg":"admin endpoint started","address":"unix/admin.sock","enforce_origin":false,"origins":[]}
+        {"level":"warn","ts":1798773657.8203049,"logger":"admin","msg":"admin endpoint on open interface; host checking disabled","address":"unix/admin.sock"}
+        {"level":"info","ts":1798773657.820449,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0x76bbe49c2a00"}
+        {"level":"info","ts":1798773657.82048,"logger":"tls.cache.maintenance","msg":"stopped background certificate maintenance","cache":"0x76bbe49c2a00"}
+        {"level":"info","ts":1798773657.820488,"logger":"http","msg":"servers shutting down with eternal grace period"}
+        {"level":"error","ts":1798773657.820502,"msg":"loading initial config: loading new config: loading http app module: provision http: getting tls app: loading tls app module: provision tls: loading certificates: tls: failed to find any PEM data in certificate input"}
+    caddy_recovery_restart_test.go:165: client after rejection: dial tcp 127.0.0.1:62591: connect: connection refused
+=== RUN   TestCaddyRecoveryRestart/mismatched-key
+    caddy_recovery_restart_test.go:127: 2027-01-01T03:20:57.822525Z instance=A
+    caddy_recovery_restart_test.go:127: V10 backend=127.0.0.1:62603 instance=A revision=V10 config=e14a2b404d58cc1b20c78ede30629d4e3e906b67db504f313df11e0a42fa825f leaf=4a905134b44f3d1ad54d0ed2b2512d487677115f98de3044c4e3da81c2724781
+    caddy_recovery_restart_test.go:127: V11 backend=127.0.0.1:62604 instance=A revision=V11 config=be4c32a5438daf394268c4031dd97663fe5b988ee7c2b5e0027c0e7ae167d8ea leaf=f00cbe152237fa36f196536b3c59809dbd2ad6a97145b8fb746405c6628d0387
+    caddy_recovery_restart_test.go:127: pid=72750 cwd=/tmp/TestCaddyRecoveryRestartmismatched-key1086319302/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:127: baseline GET /config/ -> 200 ETag="/config/ 743f62d4a7b7aeb4" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62602"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62603"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: baseline client -> 127.0.0.1:62602 SNI=recovery.test leaf SHA256=4a905134b44f3d1ad54d0ed2b2512d487677115f98de3044c4e3da81c2724781 -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:127: switch writer pid=72752 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 743f62d4a7b7aeb4" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62602"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62604"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:127: switched GET /config/ -> 200 ETag="/config/ 3dc6cf4847649d06" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62602"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62604"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: switched client -> 127.0.0.1:62602 SNI=recovery.test leaf SHA256=f00cbe152237fa36f196536b3c59809dbd2ad6a97145b8fb746405c6628d0387 -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:128: committed writer pid=72755 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:129: current.json=V11 SHA256=be4c32a5438daf394268c4031dd97663fe5b988ee7c2b5e0027c0e7ae167d8ea committed=instance=A revision=V11 config=be4c32a5438daf394268c4031dd97663fe5b988ee7c2b5e0027c0e7ae167d8ea leaf=f00cbe152237fa36f196536b3c59809dbd2ad6a97145b8fb746405c6628d0387
+    caddy_recovery_restart_test.go:150: after-damage GET /config/ -> 200 ETag="/config/ 3dc6cf4847649d06" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62602"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62604"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:150: after-damage client -> 127.0.0.1:62602 SNI=recovery.test leaf SHA256=f00cbe152237fa36f196536b3c59809dbd2ad6a97145b8fb746405c6628d0387 -> 200 V11 GET /probe?step=after-damage
+    caddy_conditional_write_test.go:159: Caddy pid=72750 stopped: signal: killed
+    caddy_recovery_restart_test.go:156: bare caddy run --config current.json exit status 1: {"level":"info","ts":1798773657.9337442,"msg":"maxprocs: Leaving GOMAXPROCS=10: CPU quota undefined"}
+        {"level":"info","ts":1798773657.933753,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":23192823398,"previous":9223372036854775807}
+        {"level":"info","ts":1798773657.9337542,"msg":"using config from file","file":"current.json"}
+        {"level":"info","ts":1798773657.9339478,"logger":"admin","msg":"admin endpoint started","address":"unix/admin.sock","enforce_origin":false,"origins":[]}
+        {"level":"warn","ts":1798773657.933951,"logger":"admin","msg":"admin endpoint on open interface; host checking disabled","address":"unix/admin.sock"}
+        {"level":"info","ts":1798773657.93408,"logger":"tls.cache.maintenance","msg":"started background certificate maintenance","cache":"0x16b5c16a7b80"}
+        {"level":"info","ts":1798773657.934144,"logger":"tls.cache.maintenance","msg":"stopped background certificate maintenance","cache":"0x16b5c16a7b80"}
+        {"level":"info","ts":1798773657.9341528,"logger":"http","msg":"servers shutting down with eternal grace period"}
+        {"level":"error","ts":1798773657.934172,"msg":"loading initial config: loading new config: loading http app module: provision http: getting tls app: loading tls app module: provision tls: loading certificates: tls: private key does not match public key"}
+    caddy_recovery_restart_test.go:165: client after rejection: dial tcp 127.0.0.1:62602: connect: connection refused
+=== RUN   TestCaddyRecoveryRestart/missing-current
+    caddy_recovery_restart_test.go:127: 2027-01-01T03:20:57.936204Z instance=A
+    caddy_recovery_restart_test.go:127: V10 backend=127.0.0.1:62618 instance=A revision=V10 config=6c04c795c31da362abb2275acbd3b52b5d65d5c75b276ad369345f07113ca5f0 leaf=51d30c8568cf7fc2c5743ed23dded62be51f2c2bdef6da2cc44d50506a050cf9
+    caddy_recovery_restart_test.go:127: V11 backend=127.0.0.1:62619 instance=A revision=V11 config=e4b5631aacdace2f52d4807f5dbc58f813f6eb8a2ac1d6620e870120084e38fd leaf=89cd91b8d4ba791bed8f709308f03b5689a56b29af8a052c52fe2004db42646f
+    caddy_recovery_restart_test.go:127: pid=72759 cwd=/tmp/TestCaddyRecoveryRestartmissing-current3929686861/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:127: baseline GET /config/ -> 200 ETag="/config/ 0200a0144ef2eb70" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62617"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62618"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: baseline client -> 127.0.0.1:62617 SNI=recovery.test leaf SHA256=51d30c8568cf7fc2c5743ed23dded62be51f2c2bdef6da2cc44d50506a050cf9 -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:127: switch writer pid=72760 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 0200a0144ef2eb70" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62617"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62619"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:127: switched GET /config/ -> 200 ETag="/config/ 64cadc57bc296ee1" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62617"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62619"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: switched client -> 127.0.0.1:62617 SNI=recovery.test leaf SHA256=89cd91b8d4ba791bed8f709308f03b5689a56b29af8a052c52fe2004db42646f -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:128: committed writer pid=72762 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:129: current.json=V11 SHA256=e4b5631aacdace2f52d4807f5dbc58f813f6eb8a2ac1d6620e870120084e38fd committed=instance=A revision=V11 config=e4b5631aacdace2f52d4807f5dbc58f813f6eb8a2ac1d6620e870120084e38fd leaf=89cd91b8d4ba791bed8f709308f03b5689a56b29af8a052c52fe2004db42646f
+    caddy_recovery_restart_test.go:150: after-damage GET /config/ -> 200 ETag="/config/ 64cadc57bc296ee1" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62617"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62619"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:150: after-damage client -> 127.0.0.1:62617 SNI=recovery.test leaf SHA256=89cd91b8d4ba791bed8f709308f03b5689a56b29af8a052c52fe2004db42646f -> 200 V11 GET /probe?step=after-damage
+    caddy_conditional_write_test.go:159: Caddy pid=72759 stopped: signal: killed
+    caddy_recovery_restart_test.go:156: bare caddy run --config current.json exit status 1: {"level":"info","ts":1798773658.020579,"msg":"maxprocs: Leaving GOMAXPROCS=10: CPU quota undefined"}
+        {"level":"info","ts":1798773658.020591,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":23192823398,"previous":9223372036854775807}
+        {"level":"info","ts":1798773658.020593,"msg":"maxprocs: No GOMAXPROCS change to reset"}
+        {"level":"error","ts":1798773658.020594,"msg":"reading config from file: open current.json: no such file or directory"}
+    caddy_recovery_restart_test.go:165: client after rejection: dial tcp 127.0.0.1:62617: connect: connection refused
+=== RUN   TestCaddyRecoveryRestart/corrupt-current
+    caddy_recovery_restart_test.go:127: 2027-01-01T03:20:58.023314Z instance=A
+    caddy_recovery_restart_test.go:127: V10 backend=127.0.0.1:62629 instance=A revision=V10 config=8345c5864163e6005ede1586cfeae949b5d95c546f358d3f321ea5238a59eb93 leaf=ddc92ece07cc7dbc6c92735c355fdf7697bd324dc6a43cb1f8207d452e79f0d8
+    caddy_recovery_restart_test.go:127: V11 backend=127.0.0.1:62630 instance=A revision=V11 config=a780cc40aa8a132a406924c8f87f2a90556bed50242690ccfe987a96d55fdf60 leaf=d218ac975212d4addfda6583c5cff1f85d2dc3e718e4b2d5ae69f4870bd9f5e0
+    caddy_recovery_restart_test.go:127: pid=72764 cwd=/tmp/TestCaddyRecoveryRestartcorrupt-current462824409/001 admin=unix/admin.sock caddy run --config current.json
+    caddy_recovery_restart_test.go:127: baseline GET /config/ -> 200 ETag="/config/ 74538369b24b76e9" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V10":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62628"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62629"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V10/cert.pem","key":"V10/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: baseline client -> 127.0.0.1:62628 SNI=recovery.test leaf SHA256=ddc92ece07cc7dbc6c92735c355fdf7697bd324dc6a43cb1f8207d452e79f0d8 -> 200 V10 GET /probe?step=baseline
+    caddy_recovery_restart_test.go:127: switch writer pid=72766 exited: === RUN   TestCaddyRecoveryWriter
+            caddy_recovery_restart_test.go:330: switch POST /config/ If-Match="/config/ 74538369b24b76e9" {
+                        "admin":{"listen":"unix/admin.sock","config":{"persist":false}},
+                        "apps":{
+                            "tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}},
+                            "http":{"servers":{"V11":{
+                                "listen":["127.0.0.1:62628"],"automatic_https":{"disable":true},"tls_connection_policies":[{}],
+                                "routes":[{"match":[{"host":["recovery.test"]}],"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62630"}]}]}]
+                            }}}
+                        }
+                    }
+            caddy_recovery_restart_test.go:330: switch POST -> 200
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:127: switched GET /config/ -> 200 ETag="/config/ 6bafbfbf2b4856eb" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62628"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62630"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:127: switched client -> 127.0.0.1:62628 SNI=recovery.test leaf SHA256=d218ac975212d4addfda6583c5cff1f85d2dc3e718e4b2d5ae69f4870bd9f5e0 -> 200 V11 GET /probe?step=switched
+    caddy_recovery_restart_test.go:128: committed writer pid=72769 exited: === RUN   TestCaddyRecoveryWriter
+        --- PASS: TestCaddyRecoveryWriter (0.00s)
+        PASS
+    caddy_recovery_restart_test.go:129: current.json=V11 SHA256=a780cc40aa8a132a406924c8f87f2a90556bed50242690ccfe987a96d55fdf60 committed=instance=A revision=V11 config=a780cc40aa8a132a406924c8f87f2a90556bed50242690ccfe987a96d55fdf60 leaf=d218ac975212d4addfda6583c5cff1f85d2dc3e718e4b2d5ae69f4870bd9f5e0
+    caddy_recovery_restart_test.go:150: after-damage GET /config/ -> 200 ETag="/config/ 6bafbfbf2b4856eb" {"admin":{"config":{"persist":false},"listen":"unix/admin.sock"},"apps":{"http":{"servers":{"V11":{"automatic_https":{"disable":true},"listen":["127.0.0.1:62628"],"routes":[{"handle":[{"handler":"reverse_proxy","upstreams":[{"dial":"127.0.0.1:62630"}]}],"match":[{"host":["recovery.test"]}]}],"tls_connection_policies":[{}]}}},"tls":{"certificates":{"load_files":[{"certificate":"V11/cert.pem","key":"V11/key.pem"}]}}}}
+    caddy_recovery_restart_test.go:150: after-damage client -> 127.0.0.1:62628 SNI=recovery.test leaf SHA256=d218ac975212d4addfda6583c5cff1f85d2dc3e718e4b2d5ae69f4870bd9f5e0 -> 200 V11 GET /probe?step=after-damage
+    caddy_conditional_write_test.go:159: Caddy pid=72764 stopped: signal: killed
+    caddy_recovery_restart_test.go:156: bare caddy run --config current.json exit status 1: {"level":"info","ts":1798773658.131229,"msg":"maxprocs: Leaving GOMAXPROCS=10: CPU quota undefined"}
+        {"level":"info","ts":1798773658.131238,"msg":"GOMEMLIMIT is updated","GOMEMLIMIT":23192823398,"previous":9223372036854775807}
+        {"level":"info","ts":1798773658.13124,"msg":"using config from file","file":"current.json"}
+        {"level":"info","ts":1798773658.1312408,"msg":"maxprocs: No GOMAXPROCS change to reset"}
+        {"level":"error","ts":1798773658.131242,"msg":"config is not valid JSON: unexpected end of JSON input, at offset 8; did you mean to use a config adapter (the --adapter flag)?"}
+    caddy_recovery_restart_test.go:165: client after rejection: dial tcp 127.0.0.1:62628: connect: connection refused
+--- PASS: TestCaddyRecoveryRestart (1.43s)
+    --- PASS: TestCaddyRecoveryRestart/restore (0.10s)
+    --- PASS: TestCaddyRecoveryRestart/lost-recorded (0.10s)
+    --- PASS: TestCaddyRecoveryRestart/lost-unknown (0.10s)
+    --- PASS: TestCaddyRecoveryRestart/before-rename (0.10s)
+    --- PASS: TestCaddyRecoveryRestart/after-rename (0.09s)
+    --- PASS: TestCaddyRecoveryRestart/committed (0.09s)
+    --- PASS: TestCaddyRecoveryRestart/unwritable (0.09s)
+    --- PASS: TestCaddyRecoveryRestart/foreign-owner (0.09s)
+    --- PASS: TestCaddyRecoveryRestart/substituted-pair (0.09s)
+    --- PASS: TestCaddyRecoveryRestart/missing-key (0.10s)
+    --- PASS: TestCaddyRecoveryRestart/corrupt-cert (0.09s)
+    --- PASS: TestCaddyRecoveryRestart/mismatched-key (0.11s)
+    --- PASS: TestCaddyRecoveryRestart/missing-current (0.09s)
+    --- PASS: TestCaddyRecoveryRestart/corrupt-current (0.11s)
+PASS
+ok      github.com/hackycy/hackycy-cli/acceptance   1.709s
