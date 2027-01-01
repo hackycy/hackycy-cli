@@ -44,7 +44,7 @@ ycy proxy server --state-dir ./server --reset-admin admin
 | `POST /activity` | 发送 `{}` 显式报告活动，返回更新后的 `user`。不能延长累计时限 |
 | `POST /logout` | 发送 `{"scope":"current"}` 或 `{"scope":"all"}`，分别退出本次或本人全部会话 |
 
-无效或过期会话返回 401，尚须改密时访问受保护资源返回 403。收到 503 时保留 `requestId` 并核对结果。若错误码为 `logout_pending`，当前访问已阻断，尚未确认持久撤销。运维人员应保留 `control/logout-*.json`，恢复审计写入后重启主控并核对补录结果。
+无效或过期会话返回 401，尚须改密时访问受保护资源返回 403。收到 503 时保留 `requestId` 并核对结果。若错误码为 `logout_pending`，当前访问已阻断，尚未确认持久撤销。运维人员应保留 `control/logout-<requestId>.json`，恢复审计写入后重启主控并核对补录结果。如果审计和本机记录都未能写入，重启可能使原会话重新生效。请先隔离管理入口，核实并撤销受影响的会话后再开放访问。
 
 浏览器先向同源 `GET /session` 取得 HttpOnly、SameSite=Strict 的 Cookie 和 `csrfToken`。HTTPS 下 Cookie 带 Secure。登录及之后的 POST 同时校验 Origin 和 `X-CSRF-Token`。登录成功后使用替换后的 Cookie 与令牌。浏览器刷新或主控重启后可重新初始化。
 

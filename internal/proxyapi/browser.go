@@ -41,7 +41,7 @@ func setCookie(w http.ResponseWriter, r *http.Request, token string) {
 }
 
 func browser(r *http.Request) bool {
-	return r.Header.Get("Cookie") != "" || r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" || r.Header.Get("Sec-Fetch-Mode") != "" || r.Header.Get("X-CSRF-Token") != ""
+	return r.Header.Get("Cookie") != "" || r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" || r.Header.Get("X-CSRF-Token") != ""
 }
 
 func (h *sessionHandler) credentials(r *http.Request, req *proxystate.Request) bool {

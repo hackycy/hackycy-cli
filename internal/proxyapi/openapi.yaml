@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     管理台和脚本共用同一主控。所有响应均禁止缓存。脚本不发送 Cookie、Origin、
-    Sec-Fetch-* 或 CSRF 头。浏览器写请求必须带当前 Cookie、同源 Origin 和绑定的
+    Sec-Fetch-Site 或 CSRF 头。浏览器写请求必须带当前 Cookie、同源 Origin 和绑定的
     X-CSRF-Token。浏览器和脚本凭据不可互换或混用。请求体上限为 8192 字节。
 servers:
   - url: /api/v1

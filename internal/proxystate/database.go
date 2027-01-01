@@ -67,9 +67,17 @@ func (s *State) commit(event audit, change func(*sql.Tx) error) error {
 	if event.id == "" {
 		event.id = rand.Text()
 	}
-	_, err = tx.Exec("INSERT INTO global_audit VALUES(?,?,?,?,?,?,?,?,?)",
-		event.id, s.now().UTC().Format(time.RFC3339Nano), s.id.Generation,
-		"local_server", event.action, event.subject, event.reason, event.outcome, event.related)
+	return s.record(tx, Request{ID: event.id, Source: "local_server"}, event)
+}
+
+// Commit the state change and its audit row in the same transaction.
+func (s *State) record(tx *sql.Tx, req Request, event audit) error {
+	if event.outcome == "" {
+		event.outcome = "committed"
+	}
+	_, err := tx.Exec("INSERT INTO global_audit VALUES(?,?,?,?,?,?,?,?,?)",
+		req.ID, s.now().UTC().Format(time.RFC3339Nano), s.id.Generation,
+		req.Source, event.action, event.subject, event.reason, event.outcome, event.related)
 	if err != nil || tx.Commit() != nil {
 		return errAudit
 	}

@@ -11,19 +11,25 @@ import (
 
 var ErrLogoutPending = errors.New("access blocked, logout audit pending")
 
+type LogoutScope string
+
+func (scope LogoutScope) valid() bool {
+	return scope == "current" || scope == "all"
+}
+
 // Keep only stable IDs and an approved scope in the independent local record.
 // Never persist the cookie or bearer value for use during recovery.
 type pendingLogout struct {
-	Generation string    `json:"generation"`
-	ID         string    `json:"requestId"`
-	Source     string    `json:"source"`
-	User       string    `json:"userId"`
-	Login      string    `json:"loginId"`
-	Scope      string    `json:"scope"`
-	At         time.Time `json:"blockedAt"`
+	Generation string      `json:"generation"`
+	ID         string      `json:"requestId"`
+	Source     string      `json:"source"`
+	User       string      `json:"userId"`
+	Login      string      `json:"loginId"`
+	Scope      LogoutScope `json:"scope"`
+	At         time.Time   `json:"blockedAt"`
 }
 
-func (s *State) Logout(req Request, scope string) error {
+func (s *State) Logout(req Request, scope LogoutScope) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return errDatabase
@@ -33,7 +39,7 @@ func (s *State) Logout(req Request, scope string) error {
 	if err != nil {
 		return err
 	}
-	if scope != "current" && scope != "all" {
+	if !scope.valid() {
 		return s.deny(tx, req, "logout", user, "invalid_scope", ErrInvalidRequest)
 	}
 	pending := pendingLogout{s.id.Generation, req.ID, req.Source, user.UserID, user.loginID, scope, s.now().UTC()}
@@ -60,7 +66,7 @@ func (s *State) finishLogout(tx *sql.Tx, p pendingLogout) error {
 	if err := s.revoke(tx, req, p.User, "logout", p.Login, p.Scope == "all"); err != nil {
 		return err
 	}
-	return s.record(tx, req, audit{action: "logout", subject: p.User, reason: p.Scope, related: p.Login})
+	return s.record(tx, req, audit{action: "logout", subject: p.User, reason: string(p.Scope), related: p.Login})
 }
 
 // The transaction may have committed just before process termination. In
@@ -79,7 +85,7 @@ func (s *State) resumeLogouts() error {
 		data, err := readPrivate(path)
 		if err != nil || json.Unmarshal(data, &p) != nil || entry.Name() != "logout-"+p.ID+".json" ||
 			p.Generation != s.id.Generation || p.Login == "" || p.User == "" || p.At.IsZero() ||
-			(p.Scope != "current" && p.Scope != "all") || (p.Source != "browser" && p.Source != "script") {
+			!p.Scope.valid() || (p.Source != "browser" && p.Source != "script") {
 			return errEmergency
 		}
 		if err = s.resumeLogout(p); err != nil {

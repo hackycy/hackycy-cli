@@ -146,7 +146,11 @@ export default function Console() {
     }
     catch (error) {
       const code = error instanceof api.SessionError ? error.message : ''
-      if (errors[code] && (code !== 'unauthorized' || action === 'login')) {
+      if (error instanceof api.SessionError && code === 'logout_pending') {
+        setView(undefined)
+        setMessage(`当前访问已阻断，尚未确认永久退出。请联系运维人员核查，请求 ID 为 ${error.requestId}。`)
+      }
+      else if (errors[code] && (code !== 'unauthorized' || action === 'login')) {
         setMessage(errors[code])
       }
       else {
@@ -173,7 +177,7 @@ export default function Console() {
           HACKYCY CLI
         </div>
         <h1 className="mt-7 text-2xl font-semibold">代理管理台</h1>
-        {message && <p role="status" className="mt-3 text-sm leading-6 text-teal-800 dark:text-teal-300">{message}</p>}
+        {message && <p role="status" className="mt-3 wrap-anywhere text-sm leading-6 text-teal-800 dark:text-teal-300">{message}</p>}
         {!view && <Button className="mt-5 w-full" onClick={refresh}>重新检查会话</Button>}
         {(signedOut || editing) && (
           <form key={view?.status} className="mt-6 grid gap-4" onSubmit={handleSubmit}>

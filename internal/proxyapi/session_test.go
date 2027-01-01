@@ -344,3 +344,27 @@ func TestPasswordChangeRechecksExpiry(t *testing.T) {
 	c.call("/password", token, change(c.initial, replacement), 401)
 	c.login(c.initial)
 }
+
+func TestScriptFetchWithoutBrowserCredentials(t *testing.T) {
+	c := newConsole(t)
+	body, _ := json.Marshal(credentials(c.initial))
+	req := httptest.NewRequest("POST", "/api/v1/login", strings.NewReader(string(body)))
+	req.Header.Set("Content-Type", "application/json")
+	// Node's built-in fetch supplies this even outside a browser.
+	req.Header.Set("Sec-Fetch-Mode", "cors")
+	w := httptest.NewRecorder()
+	c.handler.ServeHTTP(w, req)
+	var got response
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Token == "" || w.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("expected script login, got %d", w.Code)
+	}
+}
+
+func TestSessionDenialsPrecedeFieldErrors(t *testing.T) {
+	c := newConsole(t)
+	c.call("/password", "", struct{}{}, 401)
+	c.call("/logout", "expired", map[string]string{"extra": "field"}, 401)
+	token := c.login(c.initial).Token
+	c.call("/activity", token, map[string]string{"extra": "field"}, 403)
+	c.call("/logout", token, map[string]string{"extra": "field"}, 400)
+}

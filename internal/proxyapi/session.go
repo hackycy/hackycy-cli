@@ -52,7 +52,7 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reject(h, w, r, 403, "invalid_credentials", "Check authentication method and CSRF token")
 		return
 	}
-	invalid := func() { reject(h, w, r, 400, "invalid_request", "Check request fields and JSON content type") }
+	invalid := func() { sessionError(w, req.ID, h.state.InvalidInput(req, route.action)) }
 	result := map[string]any{"requestId": req.ID}
 	var err error
 	switch route.action {
@@ -77,18 +77,13 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var token string
-		var change bool
-		token, change, err = h.state.Login(req, body.Username, body.Password)
+		token, result["status"], err = h.state.Login(req, body.Username, body.Password)
 		if err == nil {
 			if req.Source == "browser" {
 				setCookie(w, r, token)
 				result["csrfToken"] = h.csrf(r, token)
 			} else {
 				result["token"] = token
-			}
-			result["status"] = "authenticated"
-			if change {
-				result["status"] = "password_change_required"
 			}
 		}
 	case "change_password":
@@ -103,7 +98,7 @@ func (h *sessionHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		result["cleanupPending"], err = h.state.ChangePassword(req, body.CurrentPassword, body.NewPassword)
 	case "logout":
 		var body struct {
-			Scope string `json:"scope"`
+			Scope proxystate.LogoutScope `json:"scope"`
 		}
 		if !decode(w, r, &body) {
 			invalid()

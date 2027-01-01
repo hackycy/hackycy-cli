@@ -55,18 +55,6 @@ func digest(token string) []byte {
 	return sum[:]
 }
 
-func (s *State) record(tx *sql.Tx, req Request, event audit) error {
-	outcome := "committed"
-	if event.outcome != "" {
-		outcome = event.outcome
-	}
-	_, err := tx.Exec("INSERT INTO global_audit VALUES(?,?,?,?,?,?,?,?,?)", req.ID, s.now().UTC().Format(time.RFC3339Nano), s.id.Generation, req.Source, event.action, event.subject, event.reason, outcome, event.related)
-	if err != nil || tx.Commit() != nil {
-		return errAudit
-	}
-	return nil
-}
-
 func (s *State) deny(tx *sql.Tx, req Request, action string, user Session, reason string, denial error) error {
 	if err := s.record(tx, req, audit{action: action, subject: user.UserID, reason: reason, outcome: "refused", related: user.loginID}); err != nil {
 		return err
@@ -74,42 +62,49 @@ func (s *State) deny(tx *sql.Tx, req Request, action string, user Session, reaso
 	return denial
 }
 
-func (s *State) Login(req Request, username, password string) (string, bool, error) {
+func (user Session) status() string {
+	if user.ChangeRequired {
+		return "password_change_required"
+	}
+	return "authenticated"
+}
+
+func (s *State) Login(req Request, username, password string) (token, status string, err error) {
 	var user Session
 	var hash []byte
 	var version string
-	err := s.db.QueryRow("SELECT id,password_hash,credential_version,password_change_required FROM users WHERE username=? AND enabled=1", username).
+	err = s.db.QueryRow("SELECT id,password_hash,credential_version,password_change_required FROM users WHERE username=? AND enabled=1", username).
 		Scan(&user.UserID, &hash, &version, &user.ChangeRequired)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return "", false, errDatabase
+		return "", "", errDatabase
 	}
 	valid := err == nil && len(password) <= 72 && bcrypt.CompareHashAndPassword(hash, []byte(password)) == nil
 	tx, err := s.db.Begin()
 	if err != nil {
-		return "", false, errDatabase
+		return "", "", errDatabase
 	}
 	defer tx.Rollback()
 	if !valid {
-		return "", false, s.deny(tx, req, "login", user, "invalid_credentials", ErrUnauthorized)
+		return "", "", s.deny(tx, req, "login", user, "invalid_credentials", ErrUnauthorized)
 	}
 	if s.blocked(user) {
-		return "", false, s.deny(tx, req, "login", user, "logout_pending", ErrLogoutPending)
+		return "", "", s.deny(tx, req, "login", user, "logout_pending", ErrLogoutPending)
 	}
-	token := rand.Text()
+	token = rand.Text()
 	now := s.now().UnixNano()
 	// Recheck the version after the expensive password comparison.
 	res, err := tx.Exec(`INSERT INTO sessions SELECT ?,?,id,credential_version,?,?,?,? FROM users
  WHERE id=? AND enabled=1 AND credential_version=?`, digest(token), req.ID, s.id.Generation, req.Source, now, now, user.UserID, version)
 	if err != nil {
-		return "", false, errDatabase
+		return "", "", errDatabase
 	}
 	if n, err := res.RowsAffected(); err != nil || n != 1 {
-		return "", false, s.deny(tx, req, "login", user, "credential_changed", ErrUnauthorized)
+		return "", "", s.deny(tx, req, "login", user, "credential_changed", ErrUnauthorized)
 	}
 	if err = s.record(tx, req, audit{action: "login", subject: user.UserID, reason: "password", related: version}); err != nil {
-		return "", false, err
+		return "", "", err
 	}
-	return token, user.ChangeRequired, nil
+	return token, user.status(), nil
 }
 
 func (s *State) Current(req Request, activity bool) (Session, error) {
@@ -164,10 +159,7 @@ func (s *State) BrowserStatus(req Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if user.ChangeRequired {
-		return "password_change_required", nil
-	}
-	return "authenticated", nil
+	return user.status(), nil
 }
 
 func (s *State) lookup(tx *sql.Tx, req Request) (Session, error) {
@@ -277,6 +269,23 @@ func (user *Session) setExpiry(active time.Time) {
 	if limit := user.IssuedAt.Add(lifetime); limit.Before(user.ExpiresAt) {
 		user.ExpiresAt = limit
 	}
+}
+
+// InvalidInput checks access before disclosing malformed fields on protected routes.
+func (s *State) InvalidInput(req Request, action string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return errDatabase
+	}
+	defer tx.Rollback()
+	var user Session
+	if action != "login" {
+		user, err = s.authorize(tx, req, action)
+		if err != nil {
+			return err
+		}
+	}
+	return s.deny(tx, req, action, user, "invalid_request", ErrInvalidRequest)
 }
 
 // Reject records only the route's fixed action and reason, never raw request data.

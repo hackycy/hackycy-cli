@@ -32,9 +32,10 @@ func TestProxySessionInterruption(t *testing.T) {
 	type result struct {
 		RequestID, Token, Status string
 		CleanupPending           bool
+		Error                    struct{ Code, NextAction string }
 		User                     struct {
-			Username      string
-			Administrator bool
+			UserID, Username string
+			Administrator    bool
 		}
 	}
 	call := func(path, token string, body map[string]string, want int) result {
@@ -128,16 +129,40 @@ func TestProxySessionInterruption(t *testing.T) {
 	mustStore(t, db.Exec(`CREATE TRIGGER pause_logout BEFORE INSERT ON global_audit
  WHEN NEW.action='logout' BEGIN SELECT RAISE(ABORT,'audit paused'); END`))
 	pending := call("logout", blocked.Token, map[string]string{"scope": "current"}, 503)
+	if pending.Error.Code != "logout_pending" || pending.Error.NextAction != "contact_operator" {
+		t.Fatal("interrupted logout did not report the block and next step")
+	}
 	call("me", blocked.Token, nil, 401)
 	call("me", unaffected.Token, nil, 200)
 	mustStore(t, db.Exec("DROP TRIGGER pause_logout"))
 	mustStore(t, db.Close())
 	stop(process)
+	control := filepath.Dir(database)
+	marker := "logout-" + pending.RequestID + ".json"
+	checkControlPermissions(t, control, marker)
+	raw, err := os.ReadFile(filepath.Join(control, marker))
+	mustStore(t, err)
+	var record struct {
+		Generation, RequestID, LoginID, UserID, Source, Scope string
+		BlockedAt                                             time.Time
+	}
+	if json.Unmarshal(raw, &record) != nil || record.RequestID != pending.RequestID ||
+		record.LoginID != blocked.RequestID || record.UserID != got.User.UserID || record.Source != "script" ||
+		record.Scope != "current" || record.BlockedAt.IsZero() || record.Generation == "" ||
+		bytes.Contains(raw, []byte(blocked.Token)) || bytes.Contains(raw, []byte(next)) {
+		t.Fatal("missing, inconsistent or unredacted local logout evidence")
+	}
 	process, base = start()
+	if _, err := os.Stat(filepath.Join(control, marker)); !os.IsNotExist(err) {
+		t.Fatal("resolved logout marker remains")
+	}
 	call("me", blocked.Token, nil, 401)
 	call("me", unaffected.Token, nil, 200)
 	stop(process)
 	db = openServer(t, database)
+	if scalar(t, db, "SELECT generation FROM startup_audit WHERE action='recover_logout' AND outcome='blocked' AND related="+sqlite3.Quote(pending.RequestID)) != record.Generation {
+		t.Fatal("recovered logout does not match local evidence")
+	}
 	for _, event := range []struct{ id, action, outcome string }{
 		{rejected.RequestID, "login", "refused"},
 		{first.RequestID, "login", "committed"},

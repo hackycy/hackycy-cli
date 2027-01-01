@@ -83,3 +83,58 @@ ok  	github.com/hackycy/hackycy-cli/acceptance/web	4.759s
 make acceptance (Caddy v2.11.9, physical path)
 ok  	github.com/hackycy/hackycy-cli/acceptance	122.037s
 ok  	github.com/hackycy/hackycy-cli/acceptance/web	12.325s
+
+Review follow-up on macOS arm64, 2027-01-01 UTC, selected results
+CGO_ENABLED=0 go test -count=1 -v ./internal/proxyapi ./pkg/cmd/proxy/server
+--- PASS: TestScriptFetchWithoutBrowserCredentials (0.33s)
+--- PASS: TestSessionDenialsPrecedeFieldErrors (0.33s)
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	5.610s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	1.975s
+
+CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestProxyAdministrator|^TestProxySession|^TestBrowserAcceptanceLoadsRealServices$/^proxy$' ./acceptance ./acceptance/web
+    proxy_sessions_test.go:142: logout-AEFY6AVS73YQZQCIAKTWQBO3YY.json mode=0600
+    proxy_sessions_test.go:182: verified audit rollback, interrupted cleanup, restart, password rejection, four revocations including interrupted logout and no plaintext in database or diagnostics
+--- PASS: TestProxySessionInterruption (2.20s)
+ok  	github.com/hackycy/hackycy-cli/acceptance	34.836s
+    --- PASS: TestBrowserAcceptanceLoadsRealServices/proxy (3.68s)
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	4.816s
+
+make build cross-build command-surface acceptance-web
+      Tests  54 passed (54)
+verified 3 Vite shells and 426 reachable generated assets
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/root	0.728s
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	13.096s
+ycy-linux-arm64
+ycy-linux-x64
+ycy-macos-arm64
+ycy-macos-x64
+ycy-windows-arm64.exe
+ycy-windows-x64.exe
+
+go test -race -count=1 ./internal/proxyapi ./pkg/cmd/proxy/...
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	49.697s
+?   	github.com/hackycy/hackycy-cli/pkg/cmd/proxy	[no test files]
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	10.574s
+
+make acceptance (Caddy v2.11.9, physical path)
+ok  	github.com/hackycy/hackycy-cli/acceptance	125.387s
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	14.063s
+
+Pre-T10 comparison, commit 6f423ee
+CGO_ENABLED=0 go test -count=4 -run '^TestRunRMSmartRichPTYSkipsEmptyTargetSelectionAndExits$' ./pkg/cmd/rm
+--- FAIL: TestRunRMSmartRichPTYSkipsEmptyTargetSelectionAndExits (1.71s)
+--- FAIL: TestRunRMSmartRichPTYSkipsEmptyTargetSelectionAndExits (1.73s)
+FAIL	github.com/hackycy/hackycy-cli/pkg/cmd/rm	7.622s
+
+GOMAXPROCS=2 GOFLAGS=-p=1 make check (final review run, selected results)
+      Tests  54 passed (54)
+verified 3 Vite shells and 426 reachable generated assets
+ok  	github.com/hackycy/hackycy-cli/internal/architecture	1.442s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	(cached)
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	1.387s
+--- FAIL: TestRunRMSmartRichPTYSkipsEmptyTargetSelectionAndExits (1.77s)
+FAIL
+FAIL	github.com/hackycy/hackycy-cli/pkg/cmd/rm	13.764s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/zip	(cached)
+FAIL
+make: *** [check-go] Error 1

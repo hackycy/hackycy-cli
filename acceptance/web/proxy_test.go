@@ -13,6 +13,7 @@ import (
 
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
+	"github.com/ncruces/go-sqlite3"
 )
 
 func startProxyService(t *testing.T, binary string) (*runningService, string) {
@@ -85,14 +86,37 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	checkWidth()
 	run(chromedp.Reload())
 	ready("总控管理员")
-	// Page loads and synthetic events must not keep an idle browser signed in.
-	run(chromedp.Evaluate(`window.dispatchEvent(new KeyboardEvent("keydown"))`, nil))
-	if observer.hasSuccessfulResponses(pageURL, nil, []string{"/api/v1/activity"}) {
+	// Wait for a new identity query to finish after the focus event. Count
+	// requests, so even a delayed response cannot hide a background renewal.
+	count := func(path string) int {
+		observer.mu.Lock()
+		defer observer.mu.Unlock()
+		total := 0
+		for _, url := range observer.requests {
+			if url == pageURL+"/api/v1/"+path {
+				total++
+			}
+		}
+		return total
+	}
+	var before, after string
+	run(chromedp.Text("dl", &before, chromedp.ByQuery))
+	focus := newBrowserObserver()
+	chromedp.ListenTarget(ctx, focus.observe)
+	run(chromedp.Evaluate(`window.dispatchEvent(new KeyboardEvent("keydown")); window.dispatchEvent(new Event("focus"))`, nil))
+	if err := focus.waitFor(pageURL, nil, []string{"/api/v1/session", "/api/v1/me"}, browserReadyTimeout); err != nil {
+		t.Fatal(err)
+	}
+	run(chromedp.Text("dl", &after, chromedp.ByQuery))
+	if count("activity") != 0 || before != after {
 		t.Fatal("background activity renewed the session")
 	}
 	run(chromedp.Click("h1", chromedp.ByQuery))
 	if err := observer.waitFor(pageURL, nil, []string{"/api/v1/activity"}, browserReadyTimeout); err != nil {
 		t.Fatal(err)
+	}
+	if count("activity") != 1 {
+		t.Fatal("expected one report after trusted input")
 	}
 	var current string
 	run(chromedp.Location(&current), chromedp.Click("#logout"))
@@ -104,6 +128,24 @@ func assertProxyConsole(t *testing.T, pageURL, root string) {
 	ready("总控管理员")
 	run(chromedp.Click("#logoutAll"))
 	ready("已退出全部会话")
+	login(next)
+	ready("总控管理员")
+	db, err := sqlite3.Open(filepath.Join(root, "state", "control", "server.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err = db.Exec(`CREATE TRIGGER pause_logout BEFORE INSERT ON global_audit
+ WHEN NEW.action='logout' BEGIN SELECT RAISE(ABORT,'audit paused'); END`); err != nil {
+		t.Fatal(err)
+	}
+	run(chromedp.Click("#logout"))
+	ready("当前访问已阻断")
+	ready("请联系运维人员")
+	ready("请求 ID")
+	if err = db.Exec("DROP TRIGGER pause_logout"); err != nil {
+		t.Fatal(err)
+	}
 	for _, path := range []string{"session", "login", "password", "me", "activity", "logout"} {
 		if !observer.hasSuccessfulResponses(pageURL, nil, []string{"/api/v1/" + path}) {
 			t.Errorf("no successful browser %s response", path)

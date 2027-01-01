@@ -13,7 +13,11 @@ export interface Session {
   csrfToken: string
 }
 
-export class SessionError extends Error {}
+export class SessionError extends Error {
+  constructor(code: string, readonly requestId: string) {
+    super(code)
+  }
+}
 
 async function request<T>(path: string, csrfToken?: string, data?: object): Promise<T> {
   const response = await fetch(`/api/v1/${path}`, {
@@ -30,7 +34,7 @@ async function request<T>(path: string, csrfToken?: string, data?: object): Prom
   })
   const result = await response.json()
   if (!response.ok)
-    throw new SessionError(result.error?.code)
+    throw new SessionError(result.error?.code, result.requestId)
   return result
 }
 
