@@ -1,0 +1,13 @@
+# ycy proxy
+
+运行代理控制面。直接执行 `ycy proxy` 打印帮助并以退出码 1 结束。使用 `ycy proxy --help` 查看帮助并正常退出。
+
+## 子命令
+
+| 子命令 | 说明 |
+| --- | --- |
+| [`server`](server/README.md) | 在前台启动主控管理入口，可单独开启 Agent mTLS 监听 |
+
+## 相关命令
+
+- [根 README 命令索引](../../../README.md#命令)

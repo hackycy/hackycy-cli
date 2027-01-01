@@ -1,0 +1,16 @@
+ycy proxy server
+Run the proxy control plane in the foreground
+Usage:
+  ycy proxy server [flags]
+Flags:
+  -a, --address	Management bind address (default 127.0.0.1, HTTPS required off loopback)
+  --agent-listen	Enable a separate Agent mTLS listener at host:port
+  --caddy-admin	Caddy admin loopback URL or private unix:///path
+  -h, --help	help for server
+  --instance-dir	Local Caddy instance directory
+  -p, --port	Management port (default 1206, 0 selects a free port)
+  --state-dir	Server state directory
+  --log-format	Diagnostic format: text or json
+  --log-level	Log level: debug, info, warn, or error
+  --quiet	Only emit error diagnostics (short form: -q)
+  -v, --verbose	Enable debug diagnostics

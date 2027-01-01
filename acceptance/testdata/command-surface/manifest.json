@@ -1704,6 +1704,132 @@
       ]
     },
     {
+      "path": "ycy proxy",
+      "use": "proxy",
+      "aliases": [],
+      "hidden": false,
+      "deprecated": "",
+      "flags": [
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "noOptDefault": "true",
+          "scope": "local"
+        },
+        {
+          "name": "log-format",
+          "type": "string",
+          "default": "",
+          "scope": "inherited"
+        },
+        {
+          "name": "log-level",
+          "type": "string",
+          "default": "",
+          "scope": "inherited"
+        },
+        {
+          "name": "quiet",
+          "type": "bool",
+          "default": "false",
+          "noOptDefault": "true",
+          "scope": "inherited"
+        },
+        {
+          "name": "verbose",
+          "shorthand": "v",
+          "type": "bool",
+          "default": "false",
+          "noOptDefault": "true",
+          "scope": "inherited"
+        }
+      ]
+    },
+    {
+      "path": "ycy proxy server",
+      "use": "server",
+      "aliases": [],
+      "hidden": false,
+      "deprecated": "",
+      "flags": [
+        {
+          "name": "address",
+          "shorthand": "a",
+          "type": "string",
+          "default": "127.0.0.1",
+          "scope": "local"
+        },
+        {
+          "name": "agent-listen",
+          "type": "string",
+          "default": "",
+          "scope": "local"
+        },
+        {
+          "name": "caddy-admin",
+          "type": "string",
+          "default": "http://127.0.0.1:2019",
+          "scope": "local"
+        },
+        {
+          "name": "help",
+          "shorthand": "h",
+          "type": "bool",
+          "default": "false",
+          "noOptDefault": "true",
+          "scope": "local"
+        },
+        {
+          "name": "instance-dir",
+          "type": "string",
+          "default": "",
+          "scope": "local"
+        },
+        {
+          "name": "log-format",
+          "type": "string",
+          "default": "",
+          "scope": "inherited"
+        },
+        {
+          "name": "log-level",
+          "type": "string",
+          "default": "",
+          "scope": "inherited"
+        },
+        {
+          "name": "port",
+          "shorthand": "p",
+          "type": "string",
+          "default": "1206",
+          "scope": "local"
+        },
+        {
+          "name": "quiet",
+          "type": "bool",
+          "default": "false",
+          "noOptDefault": "true",
+          "scope": "inherited"
+        },
+        {
+          "name": "state-dir",
+          "type": "string",
+          "default": "",
+          "scope": "local"
+        },
+        {
+          "name": "verbose",
+          "shorthand": "v",
+          "type": "bool",
+          "default": "false",
+          "noOptDefault": "true",
+          "scope": "inherited"
+        }
+      ]
+    },
+    {
       "path": "ycy rm",
       "use": "rm [paths...]",
       "aliases": [],

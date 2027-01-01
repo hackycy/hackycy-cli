@@ -399,3 +399,16 @@ func testApp(t *testing.T, environment map[string]string) (*App, *bytes.Buffer, 
 	}
 	return app, output, errors, runtime
 }
+
+func TestProxyDiscoveryAndServerDiagnostics(t *testing.T) {
+	app, out, diagnostics, _ := testApp(t, nil)
+	result := app.Execute(t.Context(), []string{"proxy"})
+	if result.Code != 1 || !strings.Contains(out.String(), "ycy proxy") || !strings.Contains(out.String(), "server") || diagnostics.Len() != 0 {
+		t.Fatalf("proxy = %+v, stdout %q, stderr %q", result, out, diagnostics)
+	}
+	out.Reset()
+	result = app.Execute(t.Context(), []string{"proxy", "server", "-v", "-q", "--port", "bad"})
+	if result.Code != 1 || out.Len() != 0 || !strings.Contains(diagnostics.String(), "mutually exclusive") {
+		t.Fatalf("conflicting diagnostics = %+v, stdout %q, stderr %q", result, out, diagnostics)
+	}
+}

@@ -1,18 +1,24 @@
 # 07: proxy 命令组与主控前台运行
 
-**Status:** ready-for-agent
+**Status:** done
 
 **Blocked by:** None (can start immediately)
 
 **What to build:** 运维人员能在现有 ycy 进程中启动前台主控并可靠退出。无本机 Caddy 时仍可提供管理入口。
 
+## 验证结果
+
+[复现步骤与判定](../evidence/07-proxy-server-command.md) · [独立进程记录](../evidence/07-proxy-server-command.txt) · [命令与证书约定](../../../pkg/cmd/proxy/server/README.md)
+
+macOS arm64 已验证独立主控、传输限制、失败清理和信号退出。六个发布目标均构建成功，其他平台的原生进程验收仍待执行。当前仅提供管理入口的运行响应和独立 mTLS 监听，页面、账号、Agent 登记由后续票交付。
+
 ## 验收判据
 
-- [ ] 根命令只注册 proxy 组，直接执行显示帮助。组仅负责直接子命令，server 使用自身参数、Options 和可替换运行函数，接入完整路径诊断及命令快照。
-- [ ] 默认 127.0.0.1:1206，支持 -a/--address、-p/--port、--state-dir、--instance-dir、--caddy-admin。仅显式 --agent-listen 才允许独立 mTLS 入口，不能开放无认证通道。
-- [ ] 非回环由主控直接提供 HTTPS，证书缺少或无效则非零退出。管理端限本机回环或受保护的本机 Unix Socket，记录实际选定的证书装载约定。
-- [ ] 仿照 fs 完成启动输出确认、取消、等待和幂等释放。监听或呈现失败清理本进程资源，信号退出不停止 Caddy，不另造守护命令。
-- [ ] 通过组装后的程序或部署侧入口测试成功、失败和中断，核对退出或恢复后的可观察结果，敏感值不进入常规输出与日志。
+- [x] 根命令只注册 proxy 组，直接执行显示帮助。组仅负责直接子命令，server 使用自身参数、Options 和可替换运行函数，接入完整路径诊断及命令快照。
+- [x] 默认 127.0.0.1:1206，支持 -a/--address、-p/--port、--state-dir、--instance-dir、--caddy-admin。仅显式 --agent-listen 才允许独立 mTLS 入口，不能开放无认证通道。
+- [x] 非回环由主控直接提供 HTTPS，证书缺少或无效则非零退出。管理端限本机回环或受保护的本机 Unix Socket，记录实际选定的证书装载约定。
+- [x] 仿照 fs 完成启动输出确认、取消、等待和幂等释放。监听或呈现失败清理本进程资源，信号退出不停止 Caddy，不另造守护命令。
+- [x] 通过组装后的程序或部署侧入口测试成功、失败和中断，核对退出或恢复后的可观察结果，敏感值不进入常规输出与日志。
 
 ## 规格验收与协作
 

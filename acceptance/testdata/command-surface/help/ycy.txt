@@ -10,6 +10,7 @@ Commands:
   fs	Browse a directory in a browser
   git	Git utilities
   npm	npm utilities
+  proxy	Manage the proxy control plane
   rm	Remove files/dirs, or smartly clean project artifacts when no path given
   upgrade	Update ycy to the latest release
   zip	Zip a directory into a zip file

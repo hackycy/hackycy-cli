@@ -1,0 +1,12 @@
+ycy proxy
+Manage the proxy control plane
+Usage:
+  ycy proxy [flags]
+Commands:
+  server	Run the proxy control plane in the foreground
+Flags:
+  -h, --help	help for proxy
+  --log-format	Diagnostic format: text or json
+  --log-level	Log level: debug, info, warn, or error
+  --quiet	Only emit error diagnostics (short form: -q)
+  -v, --verbose	Enable debug diagnostics

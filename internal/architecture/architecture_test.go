@@ -62,6 +62,8 @@ var approvedPackageInventory = []string{
 	"pkg/cmd/npm",
 	"pkg/cmd/npm/open",
 	"pkg/cmd/npm/open/packagesettings",
+	"pkg/cmd/proxy",
+	"pkg/cmd/proxy/server",
 	"pkg/cmd/rm",
 	"pkg/cmd/root",
 	"pkg/cmd/upgrade",
