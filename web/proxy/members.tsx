@@ -50,6 +50,8 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
   const canManage = environment.role === 'administrator'
 
   async function load() {
+    if (!canManage)
+      return
     const id = ++sequence.current
     try {
       const { members } = await api.listMembers(environment.environmentId)
@@ -59,7 +61,7 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
       }
     }
     catch (err) {
-      if (id !== action.current)
+      if (id !== sequence.current)
         return
       setMembers(undefined)
       setConfirm(undefined)
@@ -79,12 +81,12 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
   }
 
   useEffect(() => {
-    if (!disabled && !writing.current)
+    if (canManage && !disabled && !writing.current)
       void load()
     return () => {
       ++sequence.current
     }
-  }, [user.userId, user.administrator, environment.environmentId, environment.role, disabled])
+  }, [user.userId, user.administrator, environment.environmentId, environment.role, disabled, canManage])
 
   useEffect(() => {
     ++action.current
@@ -107,11 +109,15 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
   }, [canManage, environment.environmentId])
 
   useEffect(() => {
-    return bus.subscribe(() => {
-      if (!disabled && !writing.current)
+    if (!canManage)
+      return
+    return bus.subscribe((event) => {
+      if (disabled || writing.current)
+        return
+      if (!event || event.type === 'members')
         void load()
     })
-  }, [bus, disabled])
+  }, [bus, disabled, canManage])
 
   async function submit(change: MemberChange) {
     if (writing.current || disabled)

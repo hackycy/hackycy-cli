@@ -239,7 +239,7 @@ func (s *State) finishMember(tx *sql.Tx, w memberWrite, change memberChange) (Me
 		}
 		s.announce(
 			announcement{event: global, users: []string{change.userID}},
-			announcement{event: newEvent(EventMembers, w.environmentID, change.userID), environmentID: w.environmentID},
+			announcement{event: newEvent(EventMembers, w.environmentID, change.userID), environmentID: w.environmentID, audience: s.environmentAdministrators(w.environmentID)},
 		)
 	}
 	if change.failure != nil {

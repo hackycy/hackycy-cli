@@ -23,7 +23,6 @@ export interface LiveHandlers {
 export interface LiveOptions {
   environmentId?: string
   create?: (url: string) => LiveSource
-  recentLimit?: number
 }
 
 const eventNames = ['session', 'environment', 'members']
@@ -70,7 +69,7 @@ export function connectEvents(url: string, handlers: LiveHandlers, options: Live
   const source = create(url)
   const seen = new Set<string>()
   const order: string[] = []
-  const limit = options.recentLimit ?? 64
+  const limit = 64
   let stopped = false
   let disconnected = false
 

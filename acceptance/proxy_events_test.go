@@ -168,6 +168,7 @@ func TestProxyEventStreams(t *testing.T) {
 	global := openProxyStream(t, s.base, "me/events", lee)
 	alphaStream := openProxyStream(t, s.base, "environments/"+alpha+"/events", lee)
 	betaStream := openProxyStream(t, s.base, "environments/"+beta+"/events", lee)
+	adminAlpha := openProxyStream(t, s.base, "environments/"+alpha+"/events", s.admin)
 
 	// Polling, reconnects and open subscriptions never renew session activity.
 	activeQuery := "SELECT active FROM sessions WHERE user_id=" + sqlite3.Quote(leeID)
@@ -195,10 +196,10 @@ func TestProxyEventStreams(t *testing.T) {
 	}
 
 	// A role change notifies the affected user globally and the environment
-	// subscribers, with only stable identifiers, and leaves other
-	// environments untouched.
+	// administrators, with only stable identifiers, and leaves other
+	// environments and non-administrator subscribers untouched.
 	s.memberCall("PUT", "environments/"+alpha+"/members", s.admin, rand.Text(), map[string]string{"username": "lee", "role": "editor"}, 200)
-	members := alphaStream.event(t)
+	members := adminAlpha.event(t)
 	membersPayload := members.payload(t)
 	if members.ID == "" || members.Type != "members" || membersPayload["eventId"] != members.ID ||
 		membersPayload["type"] != "members" || membersPayload["environmentId"] != alpha || membersPayload["relatedId"] != leeID || len(membersPayload) != 4 {
@@ -212,6 +213,7 @@ func TestProxyEventStreams(t *testing.T) {
 	if strings.Contains(members.Data, "lee") || strings.Contains(visible.Data, "Alpha") {
 		t.Fatal("notification disclosed a username or environment name")
 	}
+	alphaStream.expectNothing(t)
 	betaStream.expectNothing(t)
 	if got := s.memberCall("GET", "environments/"+alpha, lee, "", nil, 200)["environment"].(map[string]any)["role"]; got != "editor" {
 		t.Fatalf("script did not see the new role: %v", got)
@@ -225,6 +227,10 @@ func TestProxyEventStreams(t *testing.T) {
 		t.Fatalf("revocation event leaked identifiers: %#v %v", removed, removed.payload(t))
 	}
 	alphaStream.expectEnd(t)
+	revoked := adminAlpha.event(t)
+	if revoked.Type != "members" || revoked.payload(t)["environmentId"] != alpha || revoked.payload(t)["relatedId"] != leeID {
+		t.Fatalf("unexpected administrator revocation event: %#v %v", revoked, revoked.payload(t))
+	}
 	s.memberCall("GET", "environments/"+alpha, lee, "", nil, 404)
 	if got := s.memberCall("GET", "environments/"+beta, lee, "", nil, 200)["environment"].(map[string]any)["role"]; got != "viewer" {
 		t.Fatalf("other environment became unavailable: %v", got)

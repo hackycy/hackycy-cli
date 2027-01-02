@@ -1,4 +1,4 @@
-Sat Jan  2 14:03:21 CST 2027
+Sat Jan  2 14:25:20 CST 2027
 go version go1.27.5 darwin/arm64
 ProductName:		macOS
 ProductVersion:		26.5.1
@@ -14,26 +14,28 @@ pnpm --dir web run test
        Tests  60 passed (60)
 pnpm --dir web run build
   verified 3 Vite shells and 426 reachable generated assets
+gofmt -l internal/proxyapi internal/proxystate acceptance acceptance/web
+  (no output)
 GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go vet ./...
   exit 0
 GOMAXPROCS=2 GOFLAGS=-p=1 GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -count=1 ./... (selected results)
-ok  	github.com/hackycy/hackycy-cli/internal/architecture	1.624s
-ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	38.476s
+ok  	github.com/hackycy/hackycy-cli/internal/architecture	1.562s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	39.048s
 ?   	github.com/hackycy/hackycy-cli/internal/proxystate	[no test files]
 ?   	github.com/hackycy/hackycy-cli/pkg/cmd/proxy	[no test files]
-ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	1.616s
-ok  	github.com/hackycy/hackycy-cli/pkg/cmd/rm	13.986s
-ok  	github.com/hackycy/hackycy-cli/pkg/cmd/root	0.738s
-ok  	github.com/hackycy/hackycy-cli/pkg/cmd/zip	5.999s
-ok  	github.com/hackycy/hackycy-cli/web	0.557s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/proxy/server	1.629s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/rm	14.065s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/root	0.733s
+ok  	github.com/hackycy/hackycy-cli/pkg/cmd/zip	6.038s
+ok  	github.com/hackycy/hackycy-cli/web	0.540s
 EXIT=0
 GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -count=1 -v -run '^TestEventStream' ./internal/proxyapi
 === RUN   TestEventStreamAccessAndFraming
---- PASS: TestEventStreamAccessAndFraming (1.30s)
+--- PASS: TestEventStreamAccessAndFraming (1.72s)
 === RUN   TestEventStreamContractShape
---- PASS: TestEventStreamContractShape (0.75s)
+--- PASS: TestEventStreamContractShape (0.74s)
 === RUN   TestEventStreamAccessLossAndIsolation
---- PASS: TestEventStreamAccessLossAndIsolation (1.14s)
+--- PASS: TestEventStreamAccessLossAndIsolation (1.34s)
 === RUN   TestEventStreamSessionRevocation
 --- PASS: TestEventStreamSessionRevocation (0.81s)
 === RUN   TestEventStreamDoesNotExtendSessionDeadlines
@@ -45,36 +47,41 @@ GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -count=1 -v -run '^TestEve
 === RUN   TestEventStreamUserChanges
 --- PASS: TestEventStreamUserChanges (0.72s)
 === RUN   TestEventStreamAuditAndInterruption
---- PASS: TestEventStreamAuditAndInterruption (1.13s)
+--- PASS: TestEventStreamAuditAndInterruption (1.12s)
 === RUN   TestEventStreamPasswordChangeAndOriginAudit
 --- PASS: TestEventStreamPasswordChangeAndOriginAudit (0.83s)
 === RUN   TestEventStreamPendingLogoutAndRestrictionCloseStreams
 --- PASS: TestEventStreamPendingLogoutAndRestrictionCloseStreams (0.76s)
 PASS
-ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	9.574s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	10.426s
 GOTOOLCHAIN=go1.27.5 GOWORK=off go test -race -count=1 -run '^TestEventStream' ./internal/proxyapi
-ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	81.062s
+ok  	github.com/hackycy/hackycy-cli/internal/proxyapi	80.855s
 GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestProxyEventStreams$' ./acceptance
 === RUN   TestProxyEventStreams
-    proxy_events_test.go:259: lee=UWUJJLVKQMI2PNJVC6RWVMPXSH alpha=SMTMGGMTSZZEPITHOKLZRYU5HN beta=QOCK2Y7CRR36BZQ5BTUSCEAV4X gamma=OIETNWEEA45M4BT5OE5WMBZCCS audit(denied:committed)=1:0
---- PASS: TestProxyEventStreams (3.43s)
+    proxy_events_test.go:265: lee=FGWJYEJ7EJVHGMMHI6HBM4SCBW alpha=7BWF6QXTU5ES2KTUVEFKEHKV4F beta=OEXPM6MPYDEMIOMAYYUGRYSJFB gamma=3EI4WMVAMEN6YPMTPJQ56DIWN5 audit(denied:committed)=1:0
+--- PASS: TestProxyEventStreams (2.84s)
 PASS
-ok  	github.com/hackycy/hackycy-cli/acceptance	4.161s
-GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestBrowserProxyEvents' ./acceptance/web
+ok  	github.com/hackycy/hackycy-cli/acceptance	3.569s
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestBrowserProxy(Events.*|Members)$' ./acceptance/web
 === RUN   TestBrowserProxyEventsLive
-    proxy_events_test.go:171: verified live global and environment subscriptions, immediate downgrade, stale response isolation, complete access loss and other environment continuity
---- PASS: TestBrowserProxyEventsLive (4.50s)
+    proxy_events_test.go:176: verified live global and environment subscriptions, immediate downgrade, stale response isolation, complete access loss and other environment continuity
+--- PASS: TestBrowserProxyEventsLive (5.35s)
 === RUN   TestBrowserProxyEventsSimulated
-    proxy_events_test.go:341: verified duplicate notification dedupe without submissions, lost notification focus requery, disconnect pause and recovery, reconnect requery, subscription stop and late notification isolation
---- PASS: TestBrowserProxyEventsSimulated (4.84s)
-PASS
-ok  	github.com/hackycy/hackycy-cli/acceptance/web	9.784s
-GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestBrowserProxyMembers$' ./acceptance/web
+    proxy_events_test.go:346: verified duplicate notification dedupe without submissions, lost notification focus requery, disconnect pause and recovery, reconnect requery, subscription stop and late notification isolation
+--- PASS: TestBrowserProxyEventsSimulated (4.81s)
 === RUN   TestBrowserProxyMembers
-    proxy_members_test.go:280: generation=RFBARPKPT2LMXGXMTPQLKL2GGP alpha=K45BMPTD22OJFQW377CRPTPY56 beta=HNI2X4XBXKQCG3JIQON3A5XKBU gamma=2HUPCRLDA5QKCLKR4L4XAMOHC5 browserMemberRequest=DPPMBPWWQGXBBXFCEESIRMX3M5
+    proxy_members_test.go:280: generation=6Z3ZHVOBTIKYEUQLW5T4U5KDRC alpha=DVT3QPKIOB4WQEUTPWR7GQMVGR beta=FDSXU6Y67CIAFQZQ3HOPIETBJI gamma=A2QZHY2Y4USIPWGWN3QH7PG3KN browserMemberRequest=55XMYKXMAUW5JAYLRUYNXA3NZV
     proxy_members_test.go:281: verified browser creation with initial administrator, role grant/change/removal, last explicit administrator notice, viewer and invisible deep links, narrow layout and script parity
---- PASS: TestBrowserProxyMembers (7.27s)
+--- PASS: TestBrowserProxyMembers (7.18s)
 PASS
-ok  	github.com/hackycy/hackycy-cli/acceptance/web	7.711s
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	17.782s
+GOTOOLCHAIN=go1.27.5 GOWORK=off CGO_ENABLED=0 go test -tags=acceptance -count=1 -v -run '^TestBrowserAcceptanceLoadsRealServices/proxy$' ./acceptance/web
+=== RUN   TestBrowserAcceptanceLoadsRealServices
+=== RUN   TestBrowserAcceptanceLoadsRealServices/proxy
+    proxy_environments_test.go:165: generation=X33EEE26VNO4LG7ULALLOGFQTM browserCreation=IXRVW3XPOBL26KAKASDQLXLUEB effect=CV7JUGT5XBYNS7FOYXELSKSANX browserUpdate=YLKLO2JJXNBC6TLWOJ4PQWKJTN scriptEnvironment=C3N3DZTRJFBYHKON6I656WAHQG
+    proxy_environments_test.go:198: two tabs, refresh, delayed read, rename, stay and discard verified, unbound environments north=C3N3DZTRJFBYHKON6I656WAHQG south=D6RTD23JLGPOI4IPZO6IMPHDVR
+--- PASS: TestBrowserAcceptanceLoadsRealServices (11.74s)
+PASS
+ok  	github.com/hackycy/hackycy-cli/acceptance/web	11.956s
 ALL FINAL CHECKS PASSED
 EXIT=0

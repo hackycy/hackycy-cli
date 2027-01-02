@@ -91,15 +91,20 @@ func TestBrowserProxyEventsLive(t *testing.T) {
 	}
 
 	// A downgrade arrives through the subscriptions and removes member data,
-	// pending confirmations and controls without a focus event or a refused write.
+	// pending confirmations and controls without a focus event, a refused write
+	// or further member-list reads.
 	run(chromedp.Click(`[data-member-username="lee"] [data-action="remove-member"]`, chromedp.ByQuery))
 	run(chromedp.WaitVisible("#confirmMemberRemove", chromedp.ByQuery))
+	memberReads := observer.requestCount("/api/v1/environments/" + alpha + "/members")
 	proxyAPICall(t, t.Context(), pageURL, "PUT", "environments/"+alpha+"/members", adminToken, rand.Text(), map[string]string{"username": "lee", "role": "editor"}, 200)
 	ready("仅环境管理员可查看和变更本环境成员。")
 	var cleared bool
 	run(chromedp.Evaluate(`!document.querySelector('[data-member-username], #confirmMemberRemove, #saveMember, a[href$="/members"]')`, &cleared))
 	if !cleared {
 		t.Fatal("downgraded administrator retained member data, confirmation or controls")
+	}
+	if after := observer.requestCount("/api/v1/environments/" + alpha + "/members"); after != memberReads {
+		t.Fatalf("demoted editor kept reading environment members: %d -> %d", memberReads, after)
 	}
 
 	// Restoring the role brings the data back live.

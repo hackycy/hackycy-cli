@@ -266,6 +266,7 @@ func TestEventStreamAccessAndFraming(t *testing.T) {
 	// browser requests are rejected before authentication.
 	leeStream := c.openStream(server.URL+"/api/v1/me/events", lee)
 	alphaStream := c.openStream(server.URL+"/api/v1/environments/"+alpha+"/events", lee)
+	adminStream := c.openStream(server.URL+"/api/v1/environments/"+alpha+"/events", admin)
 	b := browser{console: c, origin: "https://console.example"}
 	b.visit("/session", nil, 200)
 	b.visit("/login", credentials(replacement), 200)
@@ -281,34 +282,34 @@ func TestEventStreamAccessAndFraming(t *testing.T) {
 		t.Fatalf("cross-site stream: %d %q", resp.StatusCode, body)
 	}
 
-	// A role change emits one members event to environment subscribers and one
-	// environment event to the affected user. Payloads contain only the
-	// stable identifiers allowed by the contract.
-	changed := c.members(admin, alpha, "PUT", "lee-editor", `{"username":"lee","role":"editor"}`, 200)
+	// A role change emits one members event to environment administrators and
+	// one environment event to the affected user. Viewers and editors do not
+	// receive member events, and payloads contain only the stable identifiers
+	// allowed by the contract.
+	c.members(admin, alpha, "PUT", "lee-editor", `{"username":"lee","role":"editor"}`, 200)
 	global := leeStream.expectEvent(t)
 	payload := global.payload(t)
 	if global.ID == "" || global.Type != "environment" || payload["eventId"] != global.ID || payload["type"] != "environment" ||
 		payload["environmentId"] != alpha || len(payload) != 3 {
 		t.Fatalf("unexpected global event: %#v %v", global, payload)
 	}
-	for _, stream := range []*liveStream{alphaStream} {
-		environmentEvent := stream.expectEvent(t)
-		environmentPayload := environmentEvent.payload(t)
-		if environmentEvent.ID == "" || environmentEvent.Type != "members" ||
-			environmentPayload["eventId"] != environmentEvent.ID || environmentPayload["type"] != "members" ||
-			environmentPayload["environmentId"] != alpha || environmentPayload["relatedId"] != leeID || len(environmentPayload) != 4 {
-			t.Fatalf("unexpected environment event: %#v %v", environmentEvent, environmentPayload)
-		}
+	environmentEvent := adminStream.expectEvent(t)
+	environmentPayload := environmentEvent.payload(t)
+	if environmentEvent.ID == "" || environmentEvent.Type != "members" ||
+		environmentPayload["eventId"] != environmentEvent.ID || environmentPayload["type"] != "members" ||
+		environmentPayload["environmentId"] != alpha || environmentPayload["relatedId"] != leeID || len(environmentPayload) != 4 {
+		t.Fatalf("unexpected environment event: %#v %v", environmentEvent, environmentPayload)
 	}
 	if strings.Contains(global.Data, "lee") || strings.Contains(global.Data, "Alpha") {
 		t.Fatal("event disclosed a username or environment name")
 	}
-	_ = changed
+	alphaStream.expectNothing(t)
 
 	// An unchanged role and a replayed request emit no notifications.
 	c.members(admin, alpha, "PUT", "lee-editor-again", `{"username":"lee","role":"editor"}`, 200)
 	leeStream.expectNothing(t)
 	alphaStream.expectNothing(t)
+	adminStream.expectNothing(t)
 }
 
 func TestEventStreamContractShape(t *testing.T) {
@@ -318,7 +319,7 @@ func TestEventStreamContractShape(t *testing.T) {
 	alpha := c.environments(admin, "POST", "", "add-alpha", `{"name":"Alpha"}`, 201).EnvironmentID
 	c.members(admin, alpha, "PUT", "lee-viewer", `{"username":"lee","role":"viewer"}`, 200)
 	server := c.eventServer()
-	stream := c.openStream(server.URL+"/api/v1/environments/"+alpha+"/events", lee)
+	stream := c.openStream(server.URL+"/api/v1/environments/"+alpha+"/events", admin)
 	global := c.openStream(server.URL+"/api/v1/me/events", lee)
 	c.members(admin, alpha, "PUT", "lee-editor", `{"username":"lee","role":"editor"}`, 200)
 	event := stream.expectEvent(t)
@@ -338,11 +339,13 @@ func TestEventStreamAccessLossAndIsolation(t *testing.T) {
 	global := c.openStream(server.URL+"/api/v1/me/events", lee)
 	alphaStream := c.openStream(server.URL+"/api/v1/environments/"+alpha+"/events", lee)
 	betaStream := c.openStream(server.URL+"/api/v1/environments/"+beta+"/events", lee)
+	adminStream := c.openStream(server.URL+"/api/v1/environments/"+alpha+"/events", admin)
 
-	// Downgrading to editor keeps the environment subscription open and
-	// notifies both streams without touching the other environment.
+	// Downgrading to editor keeps the environment subscription open but stops
+	// member events for the downgraded user; the affected user learns about
+	// the role change on the global stream and other environments stay silent.
 	c.members(admin, alpha, "PUT", "lee-alpha-editor", `{"username":"lee","role":"editor"}`, 200)
-	envEvent := alphaStream.expectEvent(t)
+	envEvent := adminStream.expectEvent(t)
 	envPayload := envEvent.payload(t)
 	if envEvent.Type != "members" || envPayload["environmentId"] != alpha || envPayload["relatedId"] != leeID {
 		t.Fatalf("unexpected downgrade event: %#v %v", envEvent, envPayload)
@@ -351,6 +354,7 @@ func TestEventStreamAccessLossAndIsolation(t *testing.T) {
 	if globalEvent.Type != "environment" || globalEvent.payload(t)["environmentId"] != alpha {
 		t.Fatalf("unexpected global downgrade event: %#v", globalEvent)
 	}
+	alphaStream.expectNothing(t)
 	betaStream.expectNothing(t)
 	if got := c.environments(lee, "GET", alpha, "", "", 200).Environment.Role; got != "editor" {
 		t.Fatalf("script did not see immediate role change: %s", got)
@@ -532,7 +536,7 @@ func TestEventStreamAuditAndInterruption(t *testing.T) {
 	db := c.environmentFixture()
 
 	c.openStream(server.URL+"/api/v1/me/events", lee)
-	stream := c.openStream(server.URL+"/api/v1/environments/"+alpha+"/events", lee)
+	stream := c.openStream(server.URL+"/api/v1/environments/"+alpha+"/events", admin)
 	c.getJSON(server, "/environments/"+beta+"/events", lee, 404)
 	c.getJSON(server, "/me/events", "not-a-session", 401)
 	var denied, subscribed int

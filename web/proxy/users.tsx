@@ -84,10 +84,10 @@ export default function UserDirectory({ user, csrf, refresh, bus, paused }: Prop
 
   useEffect(() => {
     return bus.subscribe(() => {
-      if (!writing.current)
+      if (!paused && !writing.current)
         void load()
     })
-  }, [bus])
+  }, [bus, paused])
 
   useEffect(() => {
     if (!paused && !writing.current)

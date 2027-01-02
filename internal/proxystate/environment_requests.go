@@ -145,9 +145,11 @@ func (s *State) ChangeEnvironment(req Request, id, key string, change Environmen
 	w.changedFields = strings.Join(fields, ",")
 	result, err := s.finishEnvironment(tx, w, id, "committed", "")
 	if err == nil && result.Changed {
-		item := announcement{event: newEvent(EventEnvironment, id, ""), users: s.environmentAudience(id)}
+		audience := s.environmentAudience(id)
+		item := announcement{event: newEvent(EventEnvironment, id, ""), users: audience}
 		if w.current.EnvironmentID != "" {
 			item.environmentID = id
+			item.audience = audience
 		}
 		s.announce(item)
 	}

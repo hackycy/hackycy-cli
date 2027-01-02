@@ -49,7 +49,7 @@ export default function Console() {
   const sequence = useRef(0)
   const writing = useRef(false)
   const lastActivity = useRef(0)
-  const bus = useRef(createLiveBus()).current
+  const [bus] = useState(createLiveBus)
   const streamClosed = useRef(false)
   const [streamEpoch, setStreamEpoch] = useState(0)
   const user = view?.user

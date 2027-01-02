@@ -137,9 +137,7 @@ func (s *State) start(interactive bool, deliver func(string) error) error {
 }
 
 func (s *State) Close() error {
-	if s.hub != nil {
-		s.hub.close()
-	}
+	s.hub.close()
 	var err error
 	if s.started {
 		err = s.changeRun(s.marker(s.run.Run, "stopped"), "stop", "shutdown")

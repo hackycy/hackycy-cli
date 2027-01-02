@@ -160,7 +160,7 @@ func (s *State) applyUser(tx *sql.Tx, req Request, actor Session, change UserCha
 	if err == nil && result.Changed {
 		var items []announcement
 		for _, environmentID := range s.environmentEffects(req.ID) {
-			items = append(items, announcement{event: newEvent(EventMembers, environmentID, u.UserID), environmentID: environmentID})
+			items = append(items, announcement{event: newEvent(EventMembers, environmentID, u.UserID), environmentID: environmentID, audience: s.environmentAdministrators(environmentID)})
 		}
 		s.announce(items...)
 	}
