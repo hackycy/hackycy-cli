@@ -69,6 +69,7 @@ type State struct {
 	phase          phase
 	complete       bool
 	initialDeleted bool
+	hub            *eventHub
 }
 
 func keyID(key []byte) string {
@@ -202,7 +203,7 @@ func Open(root string, now func() time.Time) (*State, error) {
 }
 
 func open(root string, now func() time.Time) (*State, error) {
-	s := &State{dir: filepath.Join(root, "control"), now: now}
+	s := &State{dir: filepath.Join(root, "control"), now: now, hub: newEventHub()}
 	if absent(s.dir) {
 		if err := s.register(root); err != nil {
 			return nil, err

@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
 import type { Environment, EnvironmentRole, Member, MemberChange, MemberReceipt, User } from './api'
+import type { LiveBus } from './live'
 import { RefreshCw, UserPlus, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../shared/components/ui/button'
@@ -24,6 +25,7 @@ interface Props {
   disabled: boolean
   refresh: () => Promise<void>
   onChanged: () => Promise<void>
+  bus: LiveBus
 }
 
 interface Confirm {
@@ -31,7 +33,7 @@ interface Confirm {
   key: string
 }
 
-export default function Members({ environment, user, csrf, disabled, refresh, onChanged }: Props) {
+export default function Members({ environment, user, csrf, disabled, refresh, onChanged, bus }: Props) {
   const [members, setMembers] = useState<Member[]>()
   const [loadError, setLoadError] = useState('')
   const [notice, setNotice] = useState('')
@@ -43,7 +45,9 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
   const [dirty, setDirty] = useState(false)
   const form = useRef<HTMLFormElement>(null)
   const sequence = useRef(0)
+  const action = useRef(0)
   const writing = useRef(false)
+  const canManage = environment.role === 'administrator'
 
   async function load() {
     const id = ++sequence.current
@@ -55,7 +59,7 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
       }
     }
     catch (err) {
-      if (id !== sequence.current)
+      if (id !== action.current)
         return
       setMembers(undefined)
       setConfirm(undefined)
@@ -80,20 +84,47 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
     return () => {
       ++sequence.current
     }
-  }, [user, environment.environmentId, environment.role, disabled])
+  }, [user.userId, user.administrator, environment.environmentId, environment.role, disabled])
+
+  useEffect(() => {
+    ++action.current
+    return () => {
+      ++action.current
+      ++sequence.current
+    }
+  }, [environment.environmentId, environment.role, user.administrator])
+
+  useEffect(() => {
+    if (canManage)
+      return
+    setMembers(undefined)
+    setConfirm(undefined)
+    setPending(undefined)
+    setReceipt(undefined)
+    setNotice('')
+    setError('')
+    setDirty(false)
+  }, [canManage, environment.environmentId])
+
+  useEffect(() => {
+    return bus.subscribe(() => {
+      if (!disabled && !writing.current)
+        void load()
+    })
+  }, [bus, disabled])
 
   async function submit(change: MemberChange) {
     if (writing.current || disabled)
       return
     writing.current = true
-    const id = ++sequence.current
+    const id = ++action.current
     setBusy(true)
     setError('')
     setNotice('')
     setConfirm(undefined)
     try {
       const result = await api.saveMember(csrf, environment.environmentId, change)
-      if (id !== sequence.current)
+      if (id !== action.current)
         return
       setPending(undefined)
       setReceipt(result)
@@ -115,7 +146,7 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
       await load()
     }
     catch (err) {
-      if (id !== sequence.current)
+      if (id !== action.current)
         return
       const code = err instanceof api.SessionError ? err.message : ''
       if (err instanceof api.SessionError && code === 'environment_forbidden') {
@@ -172,6 +203,15 @@ export default function Members({ environment, user, csrf, disabled, refresh, on
   }
 
   const blocked = disabled || busy || !!pending
+
+  if (!canManage) {
+    return (
+      <section className="grid min-w-0 content-start gap-5">
+        <h1 className="text-2xl font-semibold">环境成员</h1>
+        <p role="alert" className="text-sm wrap-anywhere text-red-700 dark:text-red-300">仅环境管理员可查看和变更本环境成员。</p>
+      </section>
+    )
+  }
 
   return (
     <section className="grid min-w-0 content-start gap-5">

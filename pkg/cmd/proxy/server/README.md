@@ -87,6 +87,22 @@ ycy proxy server --state-dir ./server --reset-admin admin
 
 每次成员写入都带独立的 `Idempotency-Key`。成功回执含 `requestId`、`environmentId`、`userId`、`username`、`role`、`changed`、`replayed`、`deduplicateUntil`；撤销或降级最后一位显式环境管理员时另有 `notice: "last_environment_administrator"`。无变化返回 `changed: false`。重送沿用原请求结果与提示。角色不存在或用户名无效返回 422，并以 `details.field` 指向 `role`、`username` 或 `administrators`。
 
+### 实时通知与轮询
+
+浏览器管理台登录后同时订阅全局 `GET /api/v1/me/events` 和当前获权环境的 `GET /api/v1/environments/{envId}/events`（SSE，`text/event-stream`）。脚本可用短期 Bearer 会话订阅，也可完全不用 SSE：收到通知、重连或重新聚焦时按当前权限重查 `GET /me`、`GET /environments`、`GET /environments/{envId}` 和成员列表即可得到同一结果，不依赖事件重放。脚本轮询同样的查询接口也能独立核对权限与状态。
+
+| 事件类型 | 含义 | 可披露标识 |
+| --- | --- | --- |
+| `session` | 当前会话已失效或被撤销（仅全局流） | 无 |
+| `environment` | 可见环境、名称或角色变化 | `environmentId`（失去可见性时省略） |
+| `members` | 环境成员或成员账号权限变化 | `environmentId`、`relatedId`（目标用户稳定 ID） |
+
+每个事件以 `id`、`event`、`data` 三行发送并以空行结束；`data` 与 [OpenAPI 3.1](../../../../internal/proxyapi/openapi.yaml) 的 `Event` 一致，仅含事件 ID、类型和准许披露的环境及关联 ID，不含用户名、环境名称、请求体或会话值。首版不重放丢失的通知。三种环境角色均可订阅本环境事件；环境不可见返回 404，尚未改密返回 403，无有效会话返回 401，均保持 JSON 问题响应。
+
+订阅、轮询、心跳和自动重连都不更新会话活动时间，不延长空闲 2 小时或累计 24 小时期限。会话过期、退出、改密、强制下线或账号禁用时主控发送 `session` 事件并结束全部订阅；失去环境访问权时结束该环境的订阅，其他环境不受影响。服务关闭时释放全部订阅。
+
+浏览器页面收到通知、重连或重新聚焦后重新核对权限与状态；断线时暂停编辑，恢复后重新查询。降为只读时立即移除编辑、确认和超出权限的数据；完全失权时停止该环境订阅并清除页面数据。按旧权限发出或切换环境前的迟到响应不会回填当前页面。SSE 只通知变化，不代替查询和写入时的逐次核权。订阅属于普通浏览，不逐次记审计；无会话、不可见环境、来源不符和权限不足的拒绝与普通 API 一样分别记入全局或该环境审计。需要留痕的变更与审计在同一事务提交，审计失败时不发出事件。
+
 ## 用户管理
 
 总控管理员从总控进入「用户管理」，也可直接打开 `/users`。新建的是普通账号。用户名精确匹配，限 1 至 64 个字符，不含控制字符或首尾空白。创建或重置后请立即安全交付临时密码，确认保存后关闭提示。首次登录须改密。如果丢失响应，请先核对原请求，再按需要发起新的重置。

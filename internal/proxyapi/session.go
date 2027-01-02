@@ -36,6 +36,7 @@ var routes = map[string][]endpoint{
 	"/api/v1/session":      {{"GET", "initialize_session", nil}},
 	"/api/v1/login":        {{"POST", "login", nil}},
 	"/api/v1/me":           {{"GET", "me", nil}},
+	"/api/v1/me/events":    {{"GET", "me_events", (*sessionHandler).streamEvents}},
 	"/api/v1/password":     {{"POST", "change_password", nil}},
 	"/api/v1/activity":     {{"POST", "activity", nil}},
 	"/api/v1/logout":       {{"POST", "logout", nil}},
@@ -53,6 +54,9 @@ func routesFor(path string) ([]endpoint, string) {
 				{"PUT", "set_environment_role", (*sessionHandler).changeMember},
 				{"DELETE", "revoke_environment_role", (*sessionHandler).changeMember},
 			}, id
+		}
+		if id != "" && op == "events" {
+			return []endpoint{{"GET", "environment_events", (*sessionHandler).streamEvents}}, id
 		}
 	}
 	if rest, ok := strings.CutPrefix(path, "/api/v1/users/"); ok {

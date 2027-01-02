@@ -232,6 +232,16 @@ func (s *State) finishMember(tx *sql.Tx, w memberWrite, change memberChange) (Me
 	if err = s.commitMemberTx(tx); err != nil {
 		return MemberResult{}, err
 	}
+	if change.outcome == "committed" {
+		global := newEvent(EventEnvironment, "", "")
+		if s.visibleTo(change.userID, w.environmentID) {
+			global.EnvironmentID = w.environmentID
+		}
+		s.announce(
+			announcement{event: global, users: []string{change.userID}},
+			announcement{event: newEvent(EventMembers, w.environmentID, change.userID), environmentID: w.environmentID},
+		)
+	}
 	if change.failure != nil {
 		return result, change.failure
 	}

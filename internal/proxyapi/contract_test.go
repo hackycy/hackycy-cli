@@ -41,6 +41,37 @@ func readContract(t *testing.T) contract {
 	return doc
 }
 
+func (doc contract) resolve(t *testing.T, schema map[string]any) *jsonschema.Resolved {
+	t.Helper()
+	schema["$defs"] = doc.Components.Schemas
+	raw, err := json.Marshal(schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var root jsonschema.Schema
+	if err = json.Unmarshal([]byte(strings.ReplaceAll(string(raw), "#/components/schemas/", "#/$defs/")), &root); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := root.Resolve(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
+}
+
+// Validate an SSE event data payload against the endpoint's stream schema.
+func (doc contract) validateEvent(t *testing.T, path, data string) {
+	t.Helper()
+	schema := doc.Paths[path]["get"].Responses["200"].Content["text/event-stream"].Schema
+	if schema == nil {
+		t.Fatalf("missing %s event contract", path)
+	}
+	var value any
+	if json.Unmarshal([]byte(data), &value) != nil || doc.resolve(t, schema).Validate(value) != nil {
+		t.Fatalf("%s event violates OpenAPI contract", path)
+	}
+}
+
 // Resolve the OpenAPI components as local JSON Schema definitions. Never
 // print the instance or the validator's error, which can include passwords.
 func (doc contract) validate(t *testing.T, method, path string, body []byte, w *httptest.ResponseRecorder) {
@@ -52,21 +83,8 @@ func (doc contract) validate(t *testing.T, method, path string, body []byte, w *
 		if schema == nil {
 			t.Fatalf("missing %s %s %s contract", method, path, label)
 		}
-		schema["$defs"] = doc.Components.Schemas
-		raw, err := json.Marshal(schema)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var root jsonschema.Schema
-		if err = json.Unmarshal([]byte(strings.ReplaceAll(string(raw), "#/components/schemas/", "#/$defs/")), &root); err != nil {
-			t.Fatal(err)
-		}
-		resolved, err := root.Resolve(nil)
-		if err != nil {
-			t.Fatal(err)
-		}
 		var value any
-		if json.Unmarshal(data, &value) != nil || resolved.Validate(value) != nil {
+		if json.Unmarshal(data, &value) != nil || doc.resolve(t, schema).Validate(value) != nil {
 			t.Fatalf("%s %s %s violates OpenAPI contract", method, path, label)
 		}
 	}

@@ -52,9 +52,13 @@ func (s *State) Logout(req Request, scope LogoutScope) error {
 		if !saved {
 			_ = writeMarker(path, pending)
 		}
+		// Release the sole database connection before revalidating streams.
+		_ = tx.Rollback()
+		s.revalidateSubscriptions()
 		return ErrLogoutPending
 	}
 	s.blocks.Delete(req.ID)
+	s.revalidateSubscriptions()
 	if saved {
 		_ = os.Remove(path)
 	}

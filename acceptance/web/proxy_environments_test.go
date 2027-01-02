@@ -170,17 +170,15 @@ func assertEnvironments(t *testing.T, ctx context.Context, url, token, root stri
 	check(ctx, "North-new", north)
 	run(chromedp.Click("#editEnvironment"), chromedp.SendKeys("#description", kb.End+" again"), chromedp.Evaluate(`{
  const original=window.fetch;
+ window.realFetch=original;
+ window.failReads=true;
  window.fetch=async (...args)=>{
  if(args[1]?.method==='PUT'){
  await original(...args);
- window.fetch=async (...read)=>{
- if(String(read[0]).startsWith('/api/v1/environments/')){
- window.fetch=original;
- throw new TypeError("lost refresh")
- }
- return original(...read)
- };
  throw new TypeError("lost reply")
+ }
+ if(window.failReads && String(args[0]).startsWith('/api/v1/environments/')){
+ throw new TypeError("lost refresh")
  }
  return original(...args)
  }
@@ -193,7 +191,7 @@ func assertEnvironments(t *testing.T, ctx context.Context, url, token, root stri
 	if !paused {
 		t.Fatal("failed read lost pending edit or left it writable")
 	}
-	run(chromedp.Evaluate("window.dispatchEvent(new Event('online'))", nil), chromedp.WaitEnabled("#saveEnvironment"), chromedp.Click("#saveEnvironment"))
+	run(chromedp.Evaluate("window.fetch=window.realFetch; window.dispatchEvent(new Event('online'))", nil), chromedp.WaitEnabled("#saveEnvironment"), chromedp.Click("#saveEnvironment"))
 	ready("原请求结果")
 	ready("Local team updated again")
 	assertLongLeavePrompt(t, other)

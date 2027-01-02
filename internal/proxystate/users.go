@@ -156,5 +156,13 @@ func (s *State) applyUser(tx *sql.Tx, req Request, actor Session, change UserCha
 	if err != nil {
 		return UserResult{}, errDatabase
 	}
-	return s.finishUser(tx, req, actor, change, u, "committed", "")
+	result, err := s.finishUser(tx, req, actor, change, u, "committed", "")
+	if err == nil && result.Changed {
+		var items []announcement
+		for _, environmentID := range s.environmentEffects(req.ID) {
+			items = append(items, announcement{event: newEvent(EventMembers, environmentID, u.UserID), environmentID: environmentID})
+		}
+		s.announce(items...)
+	}
+	return result, err
 }

@@ -1,5 +1,6 @@
 import type { FormEvent } from 'react'
 import type { Account, Receipt, User, UserAction, UserChange } from './api'
+import type { LiveBus } from './live'
 import { ArrowLeft, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../shared/components/ui/button'
@@ -35,9 +36,11 @@ interface Props {
   user: User
   csrf: string
   refresh: () => Promise<void>
+  bus: LiveBus
+  paused?: boolean
 }
 
-export default function UserDirectory({ user, csrf, refresh }: Props) {
+export default function UserDirectory({ user, csrf, refresh, bus, paused }: Props) {
   const createForm = useRef<HTMLFormElement>(null)
   const [loadError, setLoadError] = useState(false)
   const [accounts, setAccounts] = useState<Account[]>()
@@ -47,8 +50,9 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const sequence = useRef(0)
+  const action = useRef(0)
   const writing = useRef(false)
-  const disabled = busy || !!pending || !!receipt?.temporaryPassword
+  const disabled = busy || !!pending || !!receipt?.temporaryPassword || !!paused
 
   async function load() {
     const id = ++sequence.current
@@ -75,17 +79,25 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
 
   useEffect(() => () => {
     ++sequence.current
+    ++action.current
   }, [])
 
   useEffect(() => {
-    if (!writing.current)
+    return bus.subscribe(() => {
+      if (!writing.current)
+        void load()
+    })
+  }, [bus])
+
+  useEffect(() => {
+    if (!paused && !writing.current)
       void load()
-  }, [user])
+  }, [user.userId, user.administrator, paused])
 
   async function submit(change: UserChange) {
     if (writing.current)
       return
-    const id = ++sequence.current
+    const id = ++action.current
     writing.current = true
     setBusy(true)
     setConfirm(undefined)
@@ -93,7 +105,7 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
     setReceipt(undefined)
     try {
       const result = await api.changeUser(csrf, change)
-      if (id !== sequence.current)
+      if (id !== action.current)
         return
       setPending(undefined)
       setReceipt(result)
@@ -110,7 +122,7 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
       await load()
     }
     catch (error) {
-      if (id !== sequence.current)
+      if (id !== action.current)
         return
       const code = error instanceof api.SessionError ? error.message : ''
       if (error instanceof api.SessionError && errors[code]) {
@@ -208,6 +220,7 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
                     setReceipt(undefined)
                     setNotice('')
                     void refresh()
+                    void load()
                   }}
                 >
                   我已保存
@@ -217,6 +230,7 @@ export default function UserDirectory({ user, csrf, refresh }: Props) {
             {pending && <Button className="w-fit" disabled={busy} onClick={() => submit(pending)}>核对原请求</Button>}
           </section>
         )}
+        {paused && <p role="alert">连接已中断，已暂停操作。请检查连接后刷新列表。</p>}
         {loadError && <p role="alert">无法核实账号列表，请检查会话后刷新。</p>}
         <ul className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white shadow-sm dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {accounts?.map(account => (

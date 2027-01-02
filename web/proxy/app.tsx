@@ -6,6 +6,7 @@ import { Button } from '../shared/components/ui/button'
 import { Input } from '../shared/components/ui/input'
 import * as api from './api'
 import Environments from './environments'
+import { connectEvents, createLiveBus } from './live'
 import UserDirectory from './users'
 
 type View = Session & { user?: User, paused?: boolean }
@@ -48,6 +49,9 @@ export default function Console() {
   const sequence = useRef(0)
   const writing = useRef(false)
   const lastActivity = useRef(0)
+  const bus = useRef(createLiveBus()).current
+  const streamClosed = useRef(false)
+  const [streamEpoch, setStreamEpoch] = useState(0)
   const user = view?.user
   const required = view?.status === 'password_change_required'
   const editing = required || (user && change)
@@ -60,6 +64,10 @@ export default function Console() {
     try {
       const current = await readSession()
       if (id === sequence.current) {
+        if (streamClosed.current && current.user) {
+          streamClosed.current = false
+          setStreamEpoch(previous => previous + 1)
+        }
         setView(current)
         if (!current.user)
           setChange(false)
@@ -69,24 +77,56 @@ export default function Console() {
       if (id !== sequence.current)
         return
       const transient = !(error instanceof api.SessionError) || error.message === 'session_unavailable'
-      setView(previous => transient && previous?.user && window.location.pathname !== '/users' ? { ...previous, paused: true } : undefined)
+      setView(previous => transient && previous?.user ? { ...previous, paused: true } : undefined)
     }
   }
+
+  const viewStatus = view?.status
+  const csrfToken = view?.csrfToken
+  const userId = user?.userId
+
+  useEffect(() => {
+    if (viewStatus !== 'authenticated' || !csrfToken || !userId)
+      return
+    streamClosed.current = false
+    return connectEvents('/api/v1/me/events', {
+      onNotify(event) {
+        bus.emit(event)
+        void refresh()
+      },
+      onReconnect() {
+        bus.emit()
+        void refresh()
+      },
+      onDisconnect(closed) {
+        if (closed) {
+          streamClosed.current = true
+          void refresh()
+          return
+        }
+        setView(previous => previous?.user ? { ...previous, paused: true } : previous)
+      },
+    })
+  }, [viewStatus, csrfToken, userId, streamEpoch])
 
   useEffect(() => {
     function offline() {
       ++sequence.current
-      setView(previous => previous?.user && window.location.pathname !== '/users' ? { ...previous, paused: true } : previous)
+      setView(previous => previous?.user ? { ...previous, paused: true } : previous)
+    }
+    function resume() {
+      bus.emit()
+      void refresh()
     }
     void refresh()
     window.addEventListener('offline', offline)
-    window.addEventListener('focus', refresh)
-    window.addEventListener('online', refresh)
+    window.addEventListener('focus', resume)
+    window.addEventListener('online', resume)
     return () => {
       sequence.current++
       window.removeEventListener('offline', offline)
-      window.removeEventListener('focus', refresh)
-      window.removeEventListener('online', refresh)
+      window.removeEventListener('focus', resume)
+      window.removeEventListener('online', resume)
     }
   }, [])
 
@@ -180,7 +220,7 @@ export default function Console() {
   }
 
   if (view && user?.administrator && window.location.pathname === '/users')
-    return <UserDirectory key={view.csrfToken} user={user} csrf={view.csrfToken} refresh={refresh} />
+    return <UserDirectory key={view.csrfToken} user={user} csrf={view.csrfToken} refresh={refresh} bus={bus} paused={view.paused} />
 
   const sessionActions = (
     <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-700">
@@ -194,7 +234,7 @@ export default function Console() {
 
   if (view && user && !editing) {
     return (
-      <Environments key={view.csrfToken} user={user} csrf={view.csrfToken} refresh={refresh} paused={view.paused}>
+      <Environments key={view.csrfToken} user={user} csrf={view.csrfToken} refresh={refresh} bus={bus} paused={view.paused}>
         <section className="min-w-0 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="grid gap-4">
             <h2 className="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">

@@ -101,6 +101,32 @@ paths:
         '403': *forbidden
         '405': *method
         '503': *unavailable
+  /me/events:
+    get:
+      operationId: streamMyEvents
+      summary: 以 SSE 通知会话、环境可见范围和角色变化，不续期也不重放
+      description: |
+        仅发送事件类型、事件 ID 和可披露的环境及关联 ID。data 为 Event JSON，同时在 SSE 的
+        id 与 event 字段重复事件 ID 和类型。通知不是状态：收到、重连或重新聚焦后应按当前权限
+        重查 /me 与 /environments。订阅、轮询与自动重连均不延长空闲或绝对期限。首版不依赖事件重放；
+        无权限、会话过期或撤销时返回对应 JSON 问题或结束当前流。
+      security:
+        - bearer: []
+        - browser: []
+      responses:
+        '200':
+          description: 事件流。每个事件以 id、event、data 行发送并以空行结束
+          headers:
+            Cache-Control: &eventCache
+              description: no-store
+              schema: {type: string}
+          content:
+            text/event-stream:
+              schema: {$ref: '#/components/schemas/Event'}
+        '401': *unauthorized
+        '403': *forbidden
+        '405': *method
+        '503': *unavailable
   /password:
     post:
       operationId: changePassword
@@ -483,12 +509,46 @@ paths:
         '409': *conflict
         '422': *invalidMember
         '503': *unavailable
+  /environments/{envId}/events:
+    get:
+      operationId: streamEnvironmentEvents
+      summary: 以 SSE 通知当前获权环境的成员、版本等变化
+      description: |
+        与全局 /me/events 相同，仅发送事件类型、事件 ID 和可披露的环境及关联 ID。三种环境角色均可订阅。
+        失去本环境访问权、会话过期或撤销时结束订阅；其他获权环境不受影响。客户端收到通知、重连或重新聚焦
+        后按当前权限重查环境与完整状态。
+      parameters: [*envId]
+      security:
+        - bearer: []
+        - browser: []
+      responses:
+        '200':
+          description: 事件流。每个事件以 id、event、data 行发送并以空行结束
+          headers:
+            Cache-Control: *eventCache
+          content:
+            text/event-stream:
+              schema: {$ref: '#/components/schemas/Event'}
+        '401': *unauthorized
+        '403': *forbidden
+        '404': *environmentMissing
+        '405': *method
+        '503': *unavailable
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer, bearerFormat: opaque}
     browser: {type: apiKey, in: cookie, name: ycy_proxy_session}
     csrf: {type: apiKey, in: header, name: X-CSRF-Token}
   schemas:
+    Event:
+      type: object
+      additionalProperties: false
+      required: [eventId, type]
+      properties:
+        eventId: {type: string, minLength: 1}
+        type: {type: string, enum: [session, environment, members]}
+        environmentId: {type: string, minLength: 1, description: 准许披露的环境 ID}
+        relatedId: {type: string, minLength: 1, description: 准许披露的关联对象稳定 ID}
     EnvironmentCreate:
       type: object
       additionalProperties: false

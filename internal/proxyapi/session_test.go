@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +21,7 @@ type console struct {
 	root, initial string
 	now           time.Time
 	elapsed       time.Duration
+	clock         sync.Mutex
 	handler       http.Handler
 	state         *proxystate.State
 }
@@ -33,7 +35,13 @@ func newConsole(t *testing.T) *console {
 }
 
 func (c *console) start() {
-	s, err := proxystate.Open(c.root, func() time.Time { now := c.now; c.now = c.now.Add(c.elapsed); return now })
+	s, err := proxystate.Open(c.root, func() time.Time {
+		c.clock.Lock()
+		defer c.clock.Unlock()
+		now := c.now
+		c.now = c.now.Add(c.elapsed)
+		return now
+	})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -42,6 +50,24 @@ func (c *console) start() {
 		c.t.Fatal(err)
 	}
 	c.handler = proxyapi.SameOrigin(proxyapi.Sessions(s))
+}
+
+func (c *console) current() time.Time {
+	c.clock.Lock()
+	defer c.clock.Unlock()
+	return c.now
+}
+
+func (c *console) setNow(at time.Time) {
+	c.clock.Lock()
+	c.now = at
+	c.clock.Unlock()
+}
+
+func (c *console) advance(d time.Duration) {
+	c.clock.Lock()
+	c.now = c.now.Add(d)
+	c.clock.Unlock()
 }
 
 func (c *console) stop() {

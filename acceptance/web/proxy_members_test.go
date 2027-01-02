@@ -207,7 +207,8 @@ func TestBrowserProxyMembers(t *testing.T) {
 		t.Fatalf("environment administrator removal did not match script: %#v", members)
 	}
 	proxyAPICall(t, ctx, pageURL, "PUT", "environments/"+alpha+"/members", adminToken, "demote-browser-admin", map[string]string{"username": "lee", "role": "editor"}, 200)
-	run(chromedp.Click(`[data-member-username="lee"] [data-action="remove-member"]`), chromedp.Click("#confirmMemberRemove"))
+	// The environment subscription removes member data and controls without a
+	// focus event or a refused write.
 	ready("仅环境管理员可查看和变更本环境成员。")
 	var stale bool
 	run(chromedp.Evaluate(`Boolean(document.querySelector('[data-member-username], #saveMember, a[href$="/members"]'))`, &stale))

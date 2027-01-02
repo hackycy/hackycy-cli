@@ -1,11 +1,13 @@
 import type { FormEvent, ReactNode } from 'react'
 import type { Environment, EnvironmentEdit, EnvironmentReceipt, User } from './api'
+import type { LiveBus } from './live'
 import { ArrowLeft, ArrowRight, Globe, Layers, Monitor, Network, Pencil, RefreshCw, ScrollText, Server, Users } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../shared/components/ui/button'
 import { Input } from '../shared/components/ui/input'
 import * as api from './api'
 import LeavePrompt from './leave'
+import { connectEvents } from './live'
 import Members from './members'
 
 const roles = { viewer: '只读者', editor: '配置编辑者', administrator: '环境管理员' }
@@ -22,6 +24,7 @@ interface Props {
   user: User
   csrf: string
   refresh: () => Promise<void>
+  bus: LiveBus
   paused?: boolean
   children: ReactNode
 }
@@ -30,7 +33,7 @@ const panel = 'min-w-0 rounded-xl border border-zinc-200 bg-white shadow-sm dark
 const muted = 'text-sm leading-6 text-zinc-600 dark:text-zinc-400'
 const link = 'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 aria-current:bg-teal-50 aria-current:text-teal-800 dark:aria-current:bg-teal-950 dark:aria-current:text-teal-300'
 
-export default function Environments({ user, csrf, refresh, paused, children }: Props) {
+export default function Environments({ user, csrf, refresh, bus, paused, children }: Props) {
   const path = window.location.pathname
   const [, id, host] = path.match(/^\/environments\/([\w-]+)\/hosts(?:\/([\w-]+))?$/) ?? []
   const [, membersId] = path.match(/^\/environments\/([\w-]+)\/members$/) ?? []
@@ -44,21 +47,29 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
   const [offline, setOffline] = useState(false)
   const [mode, setMode] = useState<'local' | 'remote'>()
   const [receipt, setReceipt] = useState<EnvironmentReceipt>()
+  const [streamEpoch, setStreamEpoch] = useState(0)
   const sequence = useRef(0)
+  const streamClosed = useRef(false)
   const blocked = offline || !!paused
 
   async function load() {
     const version = ++sequence.current
     try {
       const result = environmentId ? await api.getEnvironment(environmentId) : await api.listEnvironments()
-      if (sequence.current === version) {
-        if ('environment' in result)
-          setEnvironment(result.environment)
-        else
-          setList(result.environments)
-        setMissing(false)
-        setOffline(false)
+      if (sequence.current !== version)
+        return
+      if ('environment' in result) {
+        setEnvironment(result.environment)
+        if (streamClosed.current) {
+          streamClosed.current = false
+          setStreamEpoch(previous => previous + 1)
+        }
       }
+      else {
+        setList(result.environments)
+      }
+      setMissing(false)
+      setOffline(false)
     }
     catch (error) {
       if (sequence.current !== version)
@@ -71,6 +82,7 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
       setEditing(false)
       setReceipt(undefined)
       if (error.message === 'environment_not_found') {
+        streamClosed.current = false
         setMissing(true)
         setOffline(false)
         return
@@ -87,7 +99,50 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
     return () => {
       ++sequence.current
     }
-  }, [user, directory, environmentId, paused])
+  }, [user.userId, user.administrator, directory, environmentId, paused])
+
+  useEffect(() => {
+    if (!user.administrator) {
+      setEditing(false)
+      setMode(undefined)
+    }
+  }, [user.administrator])
+
+  useEffect(() => {
+    return bus.subscribe(() => {
+      if (directory || environmentId)
+        void load()
+    })
+  }, [bus, directory, environmentId])
+
+  const liveEnvironment = environment?.environmentId
+  useEffect(() => {
+    if (!liveEnvironment || liveEnvironment !== environmentId)
+      return
+    let active = true
+    const stop = connectEvents(`/api/v1/environments/${liveEnvironment}/events`, {
+      onNotify() {
+        bus.emit()
+      },
+      onReconnect() {
+        bus.emit()
+      },
+      onDisconnect(closed) {
+        if (!active)
+          return
+        if (closed) {
+          streamClosed.current = true
+          void load()
+          return
+        }
+        setOffline(true)
+      },
+    }, { environmentId: liveEnvironment })
+    return () => {
+      active = false
+      stop()
+    }
+  }, [bus, liveEnvironment, environmentId, streamEpoch])
 
   function start(kind: 'local' | 'remote') {
     setMode(kind)
@@ -154,10 +209,10 @@ export default function Environments({ user, csrf, refresh, paused, children }: 
           </nav>
           <div className="grid min-w-0 content-start gap-5">
             {unavailable}
-            {editing
+            {editing && user.administrator
               ? <EnvironmentForm mode="edit" environment={environment} csrf={csrf} disabled={blocked} onSave={saved} cancel={() => setEditing(false)} refresh={refresh} />
               : members
-                ? <Members environment={environment} user={user} csrf={csrf} disabled={blocked} refresh={refresh} onChanged={load} />
+                ? <Members environment={environment} user={user} csrf={csrf} disabled={blocked} refresh={refresh} onChanged={load} bus={bus} />
                 : (
                     <>
                       <h1 className="text-2xl font-semibold">Hosts</h1>

@@ -256,6 +256,7 @@ func (s *State) ChangePassword(req Request, current, next string) (cleanupPendin
 	if err = s.record(tx, req, audit{action: action, subject: user.UserID, reason: "self", related: user.loginID}); err != nil {
 		return false, err
 	}
+	s.revalidateSubscriptions()
 	if cleanup {
 		return s.cleanupInitial(filepath.Join(filepath.Dir(s.dir), PasswordFile)) != nil, nil
 	}

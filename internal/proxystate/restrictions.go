@@ -36,6 +36,9 @@ func (s *State) restrict(tx *sql.Tx, req Request, actor Session, change UserChan
 		if !saved {
 			_ = writeMarker(path, p)
 		}
+		// Release the sole database connection before revalidating streams.
+		_ = tx.Rollback()
+		s.revalidateSubscriptions()
 		return UserResult{}, ErrRestrictionPending
 	}
 	s.restrictions.Delete(u.UserID)

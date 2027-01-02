@@ -36,7 +36,7 @@ powershell -c "irm https://raw.githubusercontent.com/hackycy/hackycy-cli/main/sc
 | [`fs`](pkg/cmd/fs/README.md) | 在浏览器中浏览目录 |
 | [`git`](pkg/cmd/git/README.md) | Git 工具集 |
 | [`npm`](pkg/cmd/npm/README.md) | npm 工具集 |
-| [`proxy`](pkg/cmd/proxy/README.md) | 运行代理控制面和内嵌管理台，管理本地账号、总控权限、环境成员角色及浏览器和脚本会话 |
+| [`proxy`](pkg/cmd/proxy/README.md) | 运行代理控制面和内嵌管理台，管理本地账号、总控权限、环境成员角色、实时通知及浏览器和脚本会话 |
 | [`rm`](pkg/cmd/rm/README.md) | 删除文件/目录；不带路径时智能清理项目产物 |
 | [`upgrade`](pkg/cmd/upgrade/README.md) | 更新 ycy 到最新版本 |
 | [`zip`](pkg/cmd/zip/README.md) | 将目录打包为 zip 文件 |

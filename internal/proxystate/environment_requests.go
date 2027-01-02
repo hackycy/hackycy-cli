@@ -143,7 +143,15 @@ func (s *State) ChangeEnvironment(req Request, id, key string, change Environmen
 		fields = append(fields, "description")
 	}
 	w.changedFields = strings.Join(fields, ",")
-	return s.finishEnvironment(tx, w, id, "committed", "")
+	result, err := s.finishEnvironment(tx, w, id, "committed", "")
+	if err == nil && result.Changed {
+		item := announcement{event: newEvent(EventEnvironment, id, ""), users: s.environmentAudience(id)}
+		if w.current.EnvironmentID != "" {
+			item.environmentID = id
+		}
+		s.announce(item)
+	}
+	return result, err
 }
 
 func (s *State) validateAdministrators(tx *sql.Tx, w *environmentWrite, usernames []string) error {
